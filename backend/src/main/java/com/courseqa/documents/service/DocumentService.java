@@ -221,71 +221,69 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         return new FileSystemResource(file);
     }
 
-    // 解析切分入口：页与片段在短事务内落库；PDF 解析与切分在事务外。
+    // 解析切分入口：页与片段在短事务内落库；容量检查与预留共用全局写锁，避免并发超额。
     public void parseAndStore(UUID documentId) {
         DocumentEntity document = getById(key(documentId));
         if (document == null) throw notFound("资料不存在");
         locks.withLock(UUID.fromString(document.getKnowledgeBaseId()), () -> {
-            List<ParsedPage> pages;
-            List<ChunkDraft> chunks;
             try {
-                pages = extractor.extract(documentId, resolved(document.getStorageRelpath()));
-                chunks = chunker.split(documentId, pages);
-                checkChunkCapacity(chunks.size());
+                List<ParsedPage> pages = extractor.extract(documentId, resolved(document.getStorageRelpath()));
+                List<ChunkDraft> chunks = chunker.split(documentId, pages);
+                transactions.execute(() -> {
+                    // 检查与预留必须在同一全局写事务内，否则不同课程同时通过检查后各自预留会突破上限。
+                    checkChunkCapacity(chunks.size());
+                    pageService.lambdaUpdate()
+                            .eq(DocumentPageEntity::getDocumentId, key(documentId))
+                            .remove();
+                    chunkService.lambdaUpdate()
+                            .eq(ChunkEntity::getDocumentId, key(documentId))
+                            .remove();
+                    for (ParsedPage page : pages) {
+                        DocumentPageEntity entity = new DocumentPageEntity();
+                        entity.setId(UUID.randomUUID().toString().toLowerCase(Locale.ROOT));
+                        entity.setDocumentId(key(documentId));
+                        entity.setPageNo(page.pageNo());
+                        entity.setText(page.text());
+                        entity.setCharCount(page.text().codePointCount(0, page.text().length()));
+                        entity.setExtractionStatus(page.extractionStatus());
+                        pageService.save(entity);
+                    }
+                    Instant now = Instant.now();
+                    for (ChunkDraft chunk : chunks) {
+                        ChunkEntity entity = new ChunkEntity();
+                        entity.setId(chunk.chunkId().toString().toLowerCase(Locale.ROOT));
+                        entity.setDocumentId(key(documentId));
+                        entity.setOrdinal(chunk.ordinal());
+                        entity.setPageNo(chunk.pageNo());
+                        entity.setCharStart(chunk.charStart());
+                        entity.setCharEnd(chunk.charEnd());
+                        entity.setText(chunk.text());
+                        entity.setSearchText(chunk.searchText());
+                        entity.setCreatedAt(now);
+                        chunkService.save(entity);
+                    }
+                    document.setPageCount(pages.size());
+                    document.setChunkCount(chunks.size());
+                    document.setReservedChunkCount(chunks.size());
+                    document.setWarningsJson(ModelJson.MAPPER.writeValueAsString(warnings(pages)));
+                    document.setStatus("indexing");
+                    document.setUpdatedAt(now);
+                    updateById(document);
+                    ImportJobEntity job = jobService.getById(document.getActiveJobId());
+                    if (job != null) {
+                        job.setStatus("running");
+                        job.setStage("indexing");
+                        job.setPagesProcessed(pages.size());
+                        job.setPagesTotal(pages.size());
+                        job.setChunksTotal(chunks.size());
+                        job.setStartedAt(now);
+                        jobService.updateById(job);
+                    }
+                    return null;
+                });
             } catch (ServiceException failure) {
                 markFailed(document, failure.asError());
-                return null;
             }
-            transactions.execute(() -> {
-                pageService.lambdaUpdate()
-                        .eq(DocumentPageEntity::getDocumentId, key(documentId))
-                        .remove();
-                chunkService.lambdaUpdate()
-                        .eq(ChunkEntity::getDocumentId, key(documentId))
-                        .remove();
-                for (ParsedPage page : pages) {
-                    DocumentPageEntity entity = new DocumentPageEntity();
-                    entity.setId(UUID.randomUUID().toString().toLowerCase(Locale.ROOT));
-                    entity.setDocumentId(key(documentId));
-                    entity.setPageNo(page.pageNo());
-                    entity.setText(page.text());
-                    entity.setCharCount(page.text().codePointCount(0, page.text().length()));
-                    entity.setExtractionStatus(page.extractionStatus());
-                    pageService.save(entity);
-                }
-                Instant now = Instant.now();
-                for (ChunkDraft chunk : chunks) {
-                    ChunkEntity entity = new ChunkEntity();
-                    entity.setId(chunk.chunkId().toString().toLowerCase(Locale.ROOT));
-                    entity.setDocumentId(key(documentId));
-                    entity.setOrdinal(chunk.ordinal());
-                    entity.setPageNo(chunk.pageNo());
-                    entity.setCharStart(chunk.charStart());
-                    entity.setCharEnd(chunk.charEnd());
-                    entity.setText(chunk.text());
-                    entity.setSearchText(chunk.searchText());
-                    entity.setCreatedAt(now);
-                    chunkService.save(entity);
-                }
-                document.setPageCount(pages.size());
-                document.setChunkCount(chunks.size());
-                document.setReservedChunkCount(chunks.size());
-                document.setWarningsJson(ModelJson.MAPPER.writeValueAsString(warnings(pages)));
-                document.setStatus("indexing");
-                document.setUpdatedAt(now);
-                updateById(document);
-                ImportJobEntity job = jobService.getById(document.getActiveJobId());
-                if (job != null) {
-                    job.setStatus("running");
-                    job.setStage("indexing");
-                    job.setPagesProcessed(pages.size());
-                    job.setPagesTotal(pages.size());
-                    job.setChunksTotal(chunks.size());
-                    job.setStartedAt(now);
-                    jobService.updateById(job);
-                }
-                return null;
-            });
             return null;
         });
     }

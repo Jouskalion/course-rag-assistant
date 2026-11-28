@@ -7,11 +7,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.text.PDFTextStripper;
 @Service
 public class PdfPageExtractor {
@@ -39,6 +39,9 @@ public class PdfPageExtractor {
                 throw pdfError("PDF_NO_TEXT", "PDF 没有可用文字");
             }
             return List.copyOf(pages);
+        } catch (InvalidPasswordException exception) {
+            // 需要密码的 PDF 在 loadPDF 阶段就抛异常，先于 isEncrypted 分支。
+            throw pdfError("PDF_ENCRYPTED", "PDF 已加密或禁止提取文字");
         } catch (IOException exception) {
             throw parseFailed("PDF 解析失败");
         }
