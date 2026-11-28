@@ -109,6 +109,8 @@ public class ImportWorker {
                     .in(DocumentEntity::getStatus, List.of("queued", "parsing", "indexing"))
                     .list();
             for (DocumentEntity document : active) {
+                // 先留住中断前状态：它是"页与片段是否已落库"的权威来源，用来回推任务阶段。
+                String previousStatus = document.getStatus();
                 document.setStatus("interrupted");
                 document.setErrorJson(interrupted);
                 document.setReservedChunkCount(0);
@@ -118,7 +120,7 @@ public class ImportWorker {
                     ImportJobEntity job = jobs.getById(document.getActiveJobId());
                     if (job != null && ("queued".equals(job.getStatus()) || "running".equals(job.getStatus()))) {
                         job.setStatus("interrupted");
-                        job.setStage("indexing");
+                        job.setStage(recoveredStage(previousStatus, job.getStage()));
                         job.setErrorJson(interrupted);
                         job.setFinishedAt(now);
                         jobs.updateById(job);
@@ -218,6 +220,26 @@ public class ImportWorker {
     private static boolean isTerminal(String status) {
         return "completed".equals(status) || "failed".equals(status)
                 || "interrupted".equals(status) || "cancelled".equals(status);
+    }
+
+    /**
+     * 中断恢复时的任务阶段：按中断前资料状态回推，而不是无条件写 indexing。
+     * parseAndStore 在 PDF 提取期间不推进阶段，若强行标成 indexing，
+     * 轮询会看到"已开始向量化"的假进度（此时没有任何页与片段落库）。
+     */
+    private static String recoveredStage(String previousStatus, String jobStage) {
+        return switch (previousStatus == null ? "" : previousStatus) {
+            case "parsing" -> "parsing";
+            case "indexing" -> "indexing";
+            case "queued" -> "queued";
+            // 资料状态不是已知在途值时，沿用任务已落库的阶段，仅对缺失/非法值兜底为 queued。
+            default -> isKnownStage(jobStage) ? jobStage : "queued";
+        };
+    }
+
+    private static boolean isKnownStage(String stage) {
+        return "queued".equals(stage) || "parsing".equals(stage)
+                || "indexing".equals(stage) || "publishing".equals(stage);
     }
 
     private Path resolved(String relpath) {
