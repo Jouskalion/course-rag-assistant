@@ -24,11 +24,13 @@ public class PageChunker {
                 if (end - start > MAX) end = start + MAX;
                 String slice = slice(text, start, end);
                 String search = searchText(slice);
-                if (search.isEmpty()) continue;
-                chunks.add(new ChunkDraft(
-                        UUID.randomUUID(),
-                        documentId, ordinal++, page.pageNo(), start, end,
-                        slice, search));
+                if (!search.isEmpty()) {
+                    chunks.add(new ChunkDraft(
+                            UUID.randomUUID(),
+                            documentId, ordinal++, page.pageNo(), start, end,
+                            slice, search));
+                }
+                // 跳过纯空白切片时也必须推进 start，否则会原地死循环占住课程锁。
                 if (end >= length) break;
                 start = Math.max(start + 1, end - OVERLAP);
             }
