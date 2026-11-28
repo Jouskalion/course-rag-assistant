@@ -50,6 +50,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
     private final PageChunker chunker;
     private final WriteTransactions transactions;
     private final CourseLocks locks;
+    private final ImportWorker importWorker;
 
     public DocumentService(KnowledgeBaseService knowledgeBaseService,
                            DocumentPageService pageService,
@@ -59,6 +60,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
                            PageChunker chunker,
                            WriteTransactions transactions,
                            CourseLocks locks,
+                           ImportWorker importWorker,
                            @Value("${app.home}") String appHome,
                            @Value("${app.data-dir}") String dataDir) {
         this.knowledgeBaseService = knowledgeBaseService;
@@ -69,6 +71,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         this.chunker = chunker;
         this.transactions = transactions;
         this.locks = locks;
+        this.importWorker = importWorker;
         this.dataRoot = Path.of(appHome).toAbsolutePath().normalize().resolve(dataDir).normalize();
     }
 
@@ -103,8 +106,11 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
             return new UploadResult(false, replay(prior, bytes, fileName));
         }
         // PDF 解析在事务外执行，产物落库在 parseAndStore 的短事务内。
-        parseAndStore(UUID.fromString(accepted.document().getId()));
+        UUID documentId = UUID.fromString(accepted.document().getId());
+        parseAndStore(documentId);
         DocumentEntity fresh = getById(accepted.document().getId());
+        // 解析成功进入 indexing 才投递向量任务；失败资料由 parseAndStore 自行标记。
+        if ("indexing".equals(fresh.getStatus())) importWorker.enqueue(documentId);
         return new UploadResult(true,
                 new ImportAccepted(toDto(fresh), toJob(jobService.getById(fresh.getActiveJobId()))));
     }
@@ -178,6 +184,12 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         DocumentEntity entity = getById(key(documentId));
         if (entity == null) throw notFound("资料不存在");
         return toDto(entity);
+    }
+
+    public ImportJob getJob(UUID jobId) {
+        ImportJobEntity job = jobService.getById(key(jobId));
+        if (job == null) throw notFound("导入任务不存在");
+        return toJob(job);
     }
 
     public ChunkList listChunks(UUID documentId, int page, int pageSize) {
