@@ -1,12 +1,89 @@
+// 负责人 B。
 package com.courseqa.documents.repository;
-import com.courseqa.contracts.port.*;
-import com.courseqa.contracts.dto.*;
-import com.courseqa.contracts.internal.*;
-import com.courseqa.common.FeatureNotImplementedException;
-import java.util.UUID;
+import com.courseqa.contracts.internal.CatalogChunk;
+import com.courseqa.contracts.internal.CatalogData;
+import com.courseqa.contracts.port.CatalogReadPort;
+import com.courseqa.documents.entity.ChunkEmbeddingEntity;
+import com.courseqa.documents.entity.ChunkEntity;
+import com.courseqa.documents.entity.DocumentEntity;
+import com.courseqa.documents.service.ChunkEmbeddingService;
+import com.courseqa.documents.service.ChunkService;
+import com.courseqa.documents.service.DocumentQueryService;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
-import java.util.function.BooleanSupplier;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Repository;
+@Repository
 public class JdbcCatalogReader implements CatalogReadPort {
-    @Override public CatalogData load(UUID knowledgeBaseId) { throw new FeatureNotImplementedException("B","load"); }
+    private static final Logger LOG = LoggerFactory.getLogger(JdbcCatalogReader.class);
+    private static final int DIMENSIONS = 1024;
+    private final DocumentQueryService documents;
+    private final ChunkService chunks;
+    private final ChunkEmbeddingService embeddings;
+
+    public JdbcCatalogReader(DocumentQueryService documents, ChunkService chunks,
+                             ChunkEmbeddingService embeddings) {
+        this.documents = documents;
+        this.chunks = chunks;
+        this.embeddings = embeddings;
+    }
+
+    /** 调用方 C 的快照注册表已持有同一课程锁；只读取 ready 且启用的资料。 */
+    @Override
+    public CatalogData load(UUID knowledgeBaseId) {
+        String courseKey = key(knowledgeBaseId);
+        List<DocumentEntity> ready = documents.lambdaQuery()
+                .eq(DocumentEntity::getKnowledgeBaseId, courseKey)
+                .eq(DocumentEntity::getStatus, "ready")
+                .eq(DocumentEntity::getEnabled, 1)
+                .isNull(DocumentEntity::getDeletedAt)
+                .list();
+        if (ready.isEmpty()) return new CatalogData(knowledgeBaseId, List.of());
+        Map<String, DocumentEntity> byId = ready.stream()
+                .collect(Collectors.toMap(DocumentEntity::getId, Function.identity()));
+        List<ChunkEntity> rows = chunks.lambdaQuery()
+                .in(ChunkEntity::getDocumentId, byId.keySet())
+                .list();
+        if (rows.isEmpty()) return new CatalogData(knowledgeBaseId, List.of());
+        List<String> chunkIds = rows.stream().map(ChunkEntity::getId).toList();
+        Map<String, ChunkEmbeddingEntity> vectors = embeddings.lambdaQuery()
+                .in(ChunkEmbeddingEntity::getChunkId, chunkIds)
+                .list().stream()
+                .collect(Collectors.toMap(ChunkEmbeddingEntity::getChunkId, Function.identity()));
+        List<CatalogChunk> result = new ArrayList<>();
+        for (ChunkEntity row : rows) {
+            DocumentEntity document = byId.get(row.getDocumentId());
+            ChunkEmbeddingEntity stored = vectors.get(row.getId());
+            if (document == null || stored == null) continue;
+            float[] vector = decode(stored.getVector());
+            if (vector == null) continue;
+            result.add(new CatalogChunk(knowledgeBaseId,
+                    UUID.fromString(document.getId()), UUID.fromString(row.getId()),
+                    document.getFileName(), row.getPageNo(), row.getCharStart(), row.getCharEnd(),
+                    row.getText(), row.getSearchText(), stored.getModel(), stored.getDimensions(), vector));
+        }
+        if (result.size() < rows.size()) {
+            LOG.warn("课程 {} 有 {} 个片段缺少可用向量，已排除出检索快照", knowledgeBaseId, rows.size() - result.size());
+        }
+        return new CatalogData(knowledgeBaseId, List.copyOf(result));
+    }
+
+    /** B03 以小端 float32 写入；只接纳维度正确的向量。 */
+    private static float[] decode(byte[] bytes) {
+        if (bytes == null || bytes.length != DIMENSIONS * Float.BYTES) return null;
+        ByteBuffer buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        float[] values = new float[DIMENSIONS];
+        for (int i = 0; i < values.length; i++) values[i] = buffer.getFloat();
+        return values;
+    }
+
+    private static String key(UUID id) { return id.toString().toLowerCase(Locale.ROOT); }
 }
