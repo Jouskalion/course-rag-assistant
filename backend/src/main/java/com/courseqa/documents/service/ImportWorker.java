@@ -179,8 +179,11 @@ public class ImportWorker {
                     current.setStatus("deleted");
                     current.setDeletedAt(now);
                     current.setUpdatedAt(now);
-                    current.setErrorJson(null);
                     documents.updateById(current);
+                    // MP 默认 updateById 忽略 null 字段；失败资料的 error_json 非空，
+                    // 必须显式 SET error_json = NULL，否则墓碑上残留旧的失败信息。
+                    documents.lambdaUpdate().eq(DocumentEntity::getId, current.getId())
+                            .set(DocumentEntity::getErrorJson, null).update();
                     if (current.getActiveJobId() != null) {
                         ImportJobEntity job = jobs.getById(current.getActiveJobId());
                         if (job != null && !isTerminal(job.getStatus())) {
