@@ -1,4 +1,4 @@
-// 负责人 B。业务未实现时明确返回 501，不返回虚构业务数据。
+// 负责人 B。
 package com.courseqa.documents.controller;
 import com.courseqa.contracts.dto.ChunkList;
 import com.courseqa.contracts.dto.Document;
@@ -6,7 +6,6 @@ import com.courseqa.contracts.dto.DocumentList;
 import com.courseqa.contracts.dto.DocumentPage;
 import com.courseqa.contracts.dto.DocumentUpdate;
 import com.courseqa.contracts.dto.ImportAccepted;
-import com.courseqa.common.FeatureNotImplementedException;
 import com.courseqa.documents.service.DocumentService;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -60,12 +59,13 @@ public class DocumentController {
     public ResponseEntity<Document> updateDocument(
             @PathVariable(value = "document_id") UUID documentId,
             @Valid @RequestBody DocumentUpdate body) {
-        throw new FeatureNotImplementedException("B", "updateDocument");
+        return ResponseEntity.ok(service.update(documentId, body.enabled()));
     }
 
     @DeleteMapping(value = "/documents/{document_id}")
     public ResponseEntity<Document> deleteDocument(@PathVariable(value = "document_id") UUID documentId) {
-        throw new FeatureNotImplementedException("B", "deleteDocument");
+        DocumentService.MutationResult result = service.delete(documentId);
+        return ResponseEntity.status(result.created() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(result.document());
     }
 
     @GetMapping(value = "/documents/{document_id}/chunks")
@@ -90,6 +90,7 @@ public class DocumentController {
 
     @PostMapping(value = "/documents/{document_id}/retry")
     public ResponseEntity<Document> retryDocument(@PathVariable(value = "document_id") UUID documentId) {
-        throw new FeatureNotImplementedException("B", "retryDocument");
+        DocumentService.MutationResult result = service.retry(documentId);
+        return ResponseEntity.status(result.created() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(result.document());
     }
 }
