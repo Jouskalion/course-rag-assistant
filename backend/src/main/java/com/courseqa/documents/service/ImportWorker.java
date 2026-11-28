@@ -74,27 +74,30 @@ public class ImportWorker {
     }
 
     private void run(UUID documentId) {
-        DocumentEntity document = documents.getById(key(documentId));
-        if (document == null || !"indexing".equals(document.getStatus())
-                || document.getActiveJobId() == null) return;
-        String jobId = document.getActiveJobId();
-        UUID courseId = UUID.fromString(document.getKnowledgeBaseId());
-        List<ChunkDraft> drafts = drafts(documentId);
-        // C 对每个片段都检查取消标记；节流读取，避免大资料反复查库。
-        long[] lastCheck = {Long.MIN_VALUE};
-        boolean[] lastActive = {true};
-        BooleanSupplier cancelled = () -> {
-            long now = System.nanoTime();
-            if (now - lastCheck[0] >= ACTIVE_CHECK_INTERVAL) {
-                lastActive[0] = active(documentId, jobId);
-                lastCheck[0] = now;
-            }
-            return !lastActive[0];
-        };
+        String jobId = null;
         try {
+            // 初始读取也放在保护范围内：瞬时读失败必须走 fail，不能让资料卡在 indexing。
+            DocumentEntity document = documents.getById(key(documentId));
+            if (document == null || !"indexing".equals(document.getStatus())
+                    || document.getActiveJobId() == null) return;
+            jobId = document.getActiveJobId();
+            String activeJob = jobId;
+            UUID courseId = UUID.fromString(document.getKnowledgeBaseId());
+            List<ChunkDraft> drafts = drafts(documentId);
+            // C 对每个片段都检查取消标记；节流读取，避免大资料反复查库。
+            long[] lastCheck = {Long.MIN_VALUE};
+            boolean[] lastActive = {true};
+            BooleanSupplier cancelled = () -> {
+                long now = System.nanoTime();
+                if (now - lastCheck[0] >= ACTIVE_CHECK_INTERVAL) {
+                    lastActive[0] = active(documentId, activeJob);
+                    lastCheck[0] = now;
+                }
+                return !lastActive[0];
+            };
             EmbeddingBuildSummary summary = index.embed(drafts,
-                    batch -> saveBatch(documentId, jobId, batch), cancelled);
-            publish(documentId, courseId, jobId, drafts.size(), summary.completed());
+                    batch -> saveBatch(documentId, activeJob, batch), cancelled);
+            publish(documentId, courseId, activeJob, drafts.size(), summary.completed());
         } catch (CancellationException ex) {
             // 资料被删除或任务编号失效时，删除流程负责清理，不覆盖其状态。
         } catch (FeatureNotImplementedException ex) {
@@ -185,8 +188,10 @@ public class ImportWorker {
     private void fail(UUID documentId, String jobId, ServiceException failure) {
         transactions.execute(() -> {
             DocumentEntity current = documents.getById(key(documentId));
-            if (current == null || !jobId.equals(current.getActiveJobId())
-                    || !"indexing".equals(current.getStatus())) return null;
+            if (current == null || !"indexing".equals(current.getStatus())) return null;
+            String activeJob = current.getActiveJobId();
+            // jobId 为空表示失败发生在初始读取：仍以资料当前活动任务为保护条件。
+            if (activeJob == null || (jobId != null && !jobId.equals(activeJob))) return null;
             ApiError error = failure.asError();
             boolean interrupted = "TASK_INTERRUPTED".equals(error.code());
             String endStatus = interrupted ? "interrupted" : "failed";
@@ -201,7 +206,7 @@ public class ImportWorker {
             if (!ids.isEmpty()) {
                 embeddings.lambdaUpdate().in(ChunkEmbeddingEntity::getChunkId, ids).remove();
             }
-            ImportJobEntity job = jobs.getById(jobId);
+            ImportJobEntity job = jobs.getById(activeJob);
             if (job != null) {
                 job.setStatus(endStatus);
                 job.setStage("indexing");
