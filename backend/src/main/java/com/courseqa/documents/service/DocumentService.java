@@ -289,6 +289,9 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
                 DocumentEntity retrying = getById(key(documentId));
                 if (retrying == null || !("failed".equals(retrying.getStatus())
                         || "interrupted".equals(retrying.getStatus()))) return null;
+                // 文档必须与任务在同一事务内离开终态，否则轮询会看到无错误的 failed/interrupted，
+                // 且进程在 parseAndStore 提交前退出时 recover 只扫 queued/parsing/indexing，会漏掉该资料。
+                retrying.setStatus("queued");
                 retrying.setErrorJson(null);
                 retrying.setUpdatedAt(Instant.now());
                 updateById(retrying);

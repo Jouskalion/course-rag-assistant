@@ -162,35 +162,42 @@ public class ImportWorker {
             markCleanupFailed(documentId);
             return;
         }
-        locks.withLock(courseId, () -> {
-            transactions.execute(() -> {
-                DocumentEntity current = documents.getById(key(documentId));
-                if (current == null || !"deleting".equals(current.getStatus())) return null;
-                List<String> ids = chunkIds(documentId);
-                if (!ids.isEmpty()) {
-                    embeddings.lambdaUpdate().in(ChunkEmbeddingEntity::getChunkId, ids).remove();
-                }
-                chunks.lambdaUpdate().eq(ChunkEntity::getDocumentId, key(documentId)).remove();
-                pages.lambdaUpdate().eq(DocumentPageEntity::getDocumentId, key(documentId)).remove();
-                Instant now = Instant.now();
-                current.setStatus("deleted");
-                current.setDeletedAt(now);
-                current.setUpdatedAt(now);
-                current.setErrorJson(null);
-                documents.updateById(current);
-                if (current.getActiveJobId() != null) {
-                    ImportJobEntity job = jobs.getById(current.getActiveJobId());
-                    if (job != null && !isTerminal(job.getStatus())) {
-                        job.setStatus("cancelled");
-                        job.setFinishedAt(now);
-                        jobs.updateById(job);
+        // 原文件已删除，衍生数据的数据库清理同样可能失败；必须落 DELETE_FAILED 并保持 deleting 可重试，
+        // 否则异常逃逸执行器后资料会无声地卡在 deleting，调用方无法区分活跃清理与已放弃清理。
+        try {
+            locks.withLock(courseId, () -> {
+                transactions.execute(() -> {
+                    DocumentEntity current = documents.getById(key(documentId));
+                    if (current == null || !"deleting".equals(current.getStatus())) return null;
+                    List<String> ids = chunkIds(documentId);
+                    if (!ids.isEmpty()) {
+                        embeddings.lambdaUpdate().in(ChunkEmbeddingEntity::getChunkId, ids).remove();
                     }
-                }
+                    chunks.lambdaUpdate().eq(ChunkEntity::getDocumentId, key(documentId)).remove();
+                    pages.lambdaUpdate().eq(DocumentPageEntity::getDocumentId, key(documentId)).remove();
+                    Instant now = Instant.now();
+                    current.setStatus("deleted");
+                    current.setDeletedAt(now);
+                    current.setUpdatedAt(now);
+                    current.setErrorJson(null);
+                    documents.updateById(current);
+                    if (current.getActiveJobId() != null) {
+                        ImportJobEntity job = jobs.getById(current.getActiveJobId());
+                        if (job != null && !isTerminal(job.getStatus())) {
+                            job.setStatus("cancelled");
+                            job.setFinishedAt(now);
+                            jobs.updateById(job);
+                        }
+                    }
+                    return null;
+                });
+                index.invalidate(courseId);
                 return null;
             });
-            index.invalidate(courseId);
-            return null;
-        });
+        } catch (RuntimeException ex) {
+            LOG.error("资料 {} 衍生数据清理失败", documentId, ex);
+            markCleanupFailed(documentId);
+        }
     }
 
     private void markCleanupFailed(UUID documentId) {
