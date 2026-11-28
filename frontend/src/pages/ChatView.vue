@@ -1,4 +1,7 @@
 <script setup lang="ts">
-import HealthPanel from "../components/HealthPanel.vue";
+import WorkspacePage from '../components/WorkspacePage.vue';
 </script>
-<template><h2>课程问答</h2><p>由 A 在本页面接入 D 的会话与问答接口。</p><p>当前为开发骨架，业务功能尚未实现。</p><HealthPanel /></template>
+
+<template>
+  <WorkspacePage title="课程问答" status="提问、会话历史和引用查看将在后续阶段开放。" />
+</template>
