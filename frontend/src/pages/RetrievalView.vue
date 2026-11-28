@@ -1,4 +1,7 @@
 <script setup lang="ts">
-import HealthPanel from "../components/HealthPanel.vue";
+import WorkspacePage from '../components/WorkspacePage.vue';
 </script>
-<template><h2>检索调试</h2><p>由 A 在本页面接入 C 的统一检索接口。</p><p>当前为开发骨架，业务功能尚未实现。</p><HealthPanel /></template>
+
+<template>
+  <WorkspacePage title="检索调试" status="关键词、向量与混合检索的对比将在后续阶段开放。" />
+</template>

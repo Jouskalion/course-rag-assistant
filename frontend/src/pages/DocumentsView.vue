@@ -1,4 +1,7 @@
 <script setup lang="ts">
-import HealthPanel from "../components/HealthPanel.vue";
+import WorkspacePage from '../components/WorkspacePage.vue';
 </script>
-<template><h2>资料管理</h2><p>由 A 在本页面接入上传、状态、片段和原文接口。</p><p>当前为开发骨架，业务功能尚未实现。</p><HealthPanel /></template>
+
+<template>
+  <WorkspacePage title="资料管理" status="PDF 上传、导入进度和原文预览将在后续阶段开放。" />
+</template>
