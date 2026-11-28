@@ -32,6 +32,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -39,6 +41,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 @Service
 public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEntity> {
+    private static final Logger LOG = LoggerFactory.getLogger(DocumentService.class);
     private static final int MAX_FILE_BYTES = 20 * 1024 * 1024;
     private static final int MAX_DOCUMENTS = 100;
     private static final int MAX_CHUNKS = 5000;
@@ -292,26 +295,48 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
                 // 文档必须与任务在同一事务内离开终态，否则轮询会看到无错误的 failed/interrupted，
                 // 且进程在 parseAndStore 提交前退出时 recover 只扫 queued/parsing/indexing，会漏掉该资料。
                 retrying.setStatus("queued");
-                retrying.setErrorJson(null);
                 retrying.setUpdatedAt(Instant.now());
                 updateById(retrying);
+                // MP 默认 updateById 忽略 null 字段，setXxx(null) 不会写库；必须显式 SET col = NULL。
+                lambdaUpdate().eq(DocumentEntity::getId, retrying.getId())
+                        .set(DocumentEntity::getErrorJson, null).update();
                 if (retrying.getActiveJobId() != null) {
                     ImportJobEntity job = jobService.getById(retrying.getActiveJobId());
                     if (job != null) {
                         job.setStatus("queued");
                         job.setStage("queued");
-                        job.setErrorJson(null);
+                        job.setPagesProcessed(0);
                         job.setChunksEmbedded(0);
-                        job.setStartedAt(null);
-                        job.setFinishedAt(null);
                         jobService.updateById(job);
+                        // 所有 attempt-specific 进度与时间一并复位，否则 queued 任务带着上次的页数与总数，
+                        // 进程在重新解析前退出时这些旧值会留在 interrupted 任务上误导轮询。
+                        jobService.lambdaUpdate().eq(ImportJobEntity::getId, job.getId())
+                                .set(ImportJobEntity::getErrorJson, null)
+                                .set(ImportJobEntity::getPagesTotal, null)
+                                .set(ImportJobEntity::getChunksTotal, null)
+                                .set(ImportJobEntity::getStartedAt, null)
+                                .set(ImportJobEntity::getFinishedAt, null)
+                                .update();
                     }
                 }
                 started[0] = true;
                 return null;
             });
             // parseAndStore 自行取同一课程锁（可重入），解析和切分仍在事务外。
-            if (started[0]) parseAndStore(documentId);
+            if (started[0]) {
+                try {
+                    parseAndStore(documentId);
+                } catch (RuntimeException ex) {
+                    // parseAndStore 只消化 ServiceException；DB 故障等意外异常会逃逸，此时前置事务
+                    // 已把资料置为 queued 并清空错误，若不落终态错误会留下"活跃但无 worker"的资料直到重启。
+                    LOG.error("资料 {} 重试解析失败", documentId, ex);
+                    DocumentEntity retryFailed = getById(key(documentId));
+                    if (retryFailed != null && "queued".equals(retryFailed.getStatus())) {
+                        markFailed(retryFailed, new ServiceException(
+                                "INTERNAL_ERROR", 500, "重试解析失败，请查看本机服务日志", false).asError());
+                    }
+                }
+            }
             return null;
         });
         if (started[0]) importWorker.enqueue(documentId);
