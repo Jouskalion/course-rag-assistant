@@ -39,7 +39,8 @@ onUnmounted(() => healthRequest?.abort());
   <section class="health-panel" aria-label="后端状态">
     <div aria-live="polite">
       <p class="health-label">
-        <span class="health-dot" :class="{ 'is-ready': !pending && health?.database_ready }"
+        <span class="health-indicator"
+          :data-state="pending ? 'pending' : health?.database_ready ? 'ready' : 'attention'"
           aria-hidden="true"></span>
         {{ label }}
       </p>

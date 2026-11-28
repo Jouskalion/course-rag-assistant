@@ -251,17 +251,29 @@ async function submit() {
 </script>
 
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>课程管理</h1>
-      <p>选择一门课程，进入该课程的资料与问答工作区。</p>
+  <header class="course-hero" aria-labelledby="course-hero-title">
+    <div class="course-hero-art" aria-hidden="true">
+      <span class="course-hero-orbit"></span>
+      <span class="course-hero-trace"></span>
+      <div class="course-hero-book">
+        <span class="course-hero-leaf course-hero-leaf--left"></span>
+        <span class="course-hero-leaf course-hero-leaf--right"></span>
+      </div>
     </div>
-    <button class="button button--primary" type="button"
-      :disabled="!!listError || !list || saving || !!workspace.unconfirmedCourseName"
-      @click="openDialog({ kind: 'create' })">
-      <span aria-hidden="true">＋</span> 新建课程
-    </button>
-  </div>
+    <div class="course-hero-copy">
+      <h1 id="course-hero-title">课程管理</h1>
+      <p>选择一门课程，进入该课程的资料与问答工作区。</p>
+      <button class="button button--primary course-hero-action" type="button"
+        :disabled="!!listError || !list || saving || !!workspace.unconfirmedCourseName"
+        @click="openDialog({ kind: 'create' })">
+        <span aria-hidden="true">＋</span> 新建课程
+      </button>
+      <div class="workspace-context workspace-context--hero">
+        <span>当前课程</span>
+        <strong>{{ workspace.course?.name ?? '未选择' }}</strong>
+      </div>
+    </div>
+  </header>
 
   <div v-if="workspace.unconfirmedCourseName" class="request-error notice">
     <p role="alert">
