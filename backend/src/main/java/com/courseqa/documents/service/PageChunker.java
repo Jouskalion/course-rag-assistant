@@ -23,10 +23,12 @@ public class PageChunker {
                 int end = Math.min(start + TARGET, length);
                 if (end - start > MAX) end = start + MAX;
                 String slice = slice(text, start, end);
+                String search = searchText(slice);
+                if (search.isEmpty()) continue;
                 chunks.add(new ChunkDraft(
                         UUID.randomUUID(),
                         documentId, ordinal++, page.pageNo(), start, end,
-                        slice, searchText(slice)));
+                        slice, search));
                 if (end >= length) break;
                 start = Math.max(start + 1, end - OVERLAP);
             }

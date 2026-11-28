@@ -73,7 +73,6 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
     }
 
     public UploadResult upload(UUID knowledgeBaseId, MultipartFile file, UUID clientRequestId) {
-        validateKnowledgeBase(knowledgeBaseId);
         String fileName = file.getOriginalFilename();
         if (fileName == null || fileName.isBlank()
                 || fileName.codePointCount(0, fileName.length()) > 255) throw invalid("文件名须为 1 至 255 码点");
@@ -83,6 +82,8 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         }
         String requestId = key(clientRequestId);
         Accepted accepted = locks.withLock(knowledgeBaseId, () -> transactions.execute(() -> {
+            // 课程校验与建资料共用锁和事务，避免检查后被删导致外键失败与孤儿文件。
+            validateKnowledgeBase(knowledgeBaseId);
             DocumentEntity prior = lambdaQuery()
                     .eq(DocumentEntity::getKnowledgeBaseId, key(knowledgeBaseId))
                     .eq(DocumentEntity::getUploadClientRequestId, requestId)

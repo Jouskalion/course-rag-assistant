@@ -24,14 +24,17 @@ public class PdfPageExtractor {
             int pageCount = pdf.getNumberOfPages();
             if (pageCount > MAX_PAGES) throw pdfError("PDF_TOO_MANY_PAGES", "PDF 超过 200 页上限");
             PDFTextStripper stripper = new PDFTextStripper();
+            // 默认 pageEnd 是平台换行符，会让无字形页也带一个换行；置空后空白页才是真正空文本。
+            stripper.setPageStart("");
+            stripper.setPageEnd("");
             List<ParsedPage> pages = new ArrayList<>(pageCount);
             for (int pageNo = 1; pageNo <= pageCount; pageNo++) {
                 stripper.setStartPage(pageNo);
                 stripper.setEndPage(pageNo);
                 String text = normalize(stripper.getText(pdf));
-                int codePoints = text.codePointCount(0, text.length());
-                String status = codePoints == 0 ? "empty"
-                        : (codePoints < LOW_TEXT_CODE_POINTS ? "low_text" : "text");
+                int meaningful = meaningfulCodePoints(text);
+                String status = meaningful == 0 ? "empty"
+                        : (meaningful < LOW_TEXT_CODE_POINTS ? "low_text" : "text");
                 pages.add(new ParsedPage(documentId, pageNo, text, status));
             }
             if (pages.stream().noneMatch(page -> "text".equals(page.extractionStatus())
@@ -49,6 +52,16 @@ public class PdfPageExtractor {
     // PDFTextStripper 用平台换行，统一成 LF 再定位码点。
     private String normalize(String text) {
         return text.replace("\r\n", "\n").replace('\r', '\n');
+    }
+    // 只有非空白码点算有效文字，避免纯空白页被判成 low_text。
+    private int meaningfulCodePoints(String text) {
+        int count = 0;
+        for (int offset = 0; offset < text.length();) {
+            int codePoint = text.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            if (!Character.isWhitespace(codePoint)) count++;
+        }
+        return count;
     }
     private ServiceException pdfError(String code, String message) {
         return new ServiceException(code, 415, message, false);
