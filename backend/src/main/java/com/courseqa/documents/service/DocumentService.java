@@ -155,6 +155,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
 
     public DocumentList list(UUID knowledgeBaseId, int page, int pageSize) {
         requirePage(page, pageSize);
+        validateKnowledgeBase(knowledgeBaseId);
         long total = lambdaQuery()
                 .eq(DocumentEntity::getKnowledgeBaseId, key(knowledgeBaseId))
                 .ne(DocumentEntity::getStatus, "deleted")
