@@ -292,6 +292,14 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
                 DocumentEntity retrying = getById(key(documentId));
                 if (retrying == null || !("failed".equals(retrying.getStatus())
                         || "interrupted".equals(retrying.getStatus()))) return null;
+                // 失败原因可能被标记为不可主动重试（如 PDF_ENCRYPTED、PDF_NO_TEXT、CHUNK_LIMIT_EXCEEDED、
+                // INTERNAL_ERROR），必须尊重持久化的 retryable，否则 IMPORT_NOT_RETRYABLE 形同虚设。
+                ApiError previous = retrying.getErrorJson() == null ? null
+                        : ModelJson.MAPPER.readValue(retrying.getErrorJson(), ApiError.class);
+                if (previous != null && Boolean.FALSE.equals(previous.retryable())) {
+                    throw new ServiceException("IMPORT_NOT_RETRYABLE", 409,
+                            "该失败原因不支持主动重试：" + previous.message(), false);
+                }
                 // 文档必须与任务在同一事务内离开终态，否则轮询会看到无错误的 failed/interrupted，
                 // 且进程在 parseAndStore 提交前退出时 recover 只扫 queued/parsing/indexing，会漏掉该资料。
                 retrying.setStatus("queued");
