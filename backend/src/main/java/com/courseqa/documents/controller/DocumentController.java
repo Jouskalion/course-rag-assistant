@@ -1,59 +1,95 @@
 // 负责人 B。业务未实现时明确返回 501，不返回虚构业务数据。
 package com.courseqa.documents.controller;
-import com.courseqa.contracts.dto.*;
+import com.courseqa.contracts.dto.ChunkList;
+import com.courseqa.contracts.dto.Document;
+import com.courseqa.contracts.dto.DocumentList;
+import com.courseqa.contracts.dto.DocumentPage;
+import com.courseqa.contracts.dto.DocumentUpdate;
+import com.courseqa.contracts.dto.ImportAccepted;
 import com.courseqa.common.FeatureNotImplementedException;
+import com.courseqa.documents.service.DocumentService;
 import jakarta.validation.Valid;
 import java.util.UUID;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.http.ResponseEntity;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/v1")
 public class DocumentController {
-    // 未删除资料列表
-    @GetMapping(value="/knowledge-bases/{knowledge_base_id}/documents")
-    public ResponseEntity<DocumentList> listDocuments(@PathVariable(value="knowledge_base_id") UUID knowledge_base_id, @RequestParam(value="page", defaultValue="1") Integer page, @RequestParam(value="page_size", defaultValue="20") Integer page_size) {
-        throw new FeatureNotImplementedException("B","listDocuments");
+    private final DocumentService service;
+
+    public DocumentController(DocumentService service) {
+        this.service = service;
     }
-    // 上传单个 PDF
-    @PostMapping(value="/knowledge-bases/{knowledge_base_id}/documents", consumes="multipart/form-data")
-    public ResponseEntity<ImportAccepted> uploadDocument(@PathVariable(value="knowledge_base_id") UUID knowledge_base_id, @RequestPart("file") MultipartFile file, @RequestParam("client_request_id") UUID client_request_id) {
-        throw new FeatureNotImplementedException("B","uploadDocument");
+
+    @GetMapping(value = "/knowledge-bases/{knowledge_base_id}/documents")
+    public ResponseEntity<DocumentList> listDocuments(
+            @PathVariable(value = "knowledge_base_id") UUID knowledgeBaseId,
+            @RequestParam(value = "page", defaultValue = "1") Integer page,
+            @RequestParam(value = "page_size", defaultValue = "20") Integer pageSize) {
+        return ResponseEntity.ok(service.list(knowledgeBaseId, page, pageSize));
     }
-    // 读取资料 含删除墓碑
-    @GetMapping(value="/documents/{document_id}")
-    public ResponseEntity<Document> getDocument(@PathVariable(value="document_id") UUID document_id) {
-        throw new FeatureNotImplementedException("B","getDocument");
+
+    @PostMapping(value = "/knowledge-bases/{knowledge_base_id}/documents", consumes = "multipart/form-data")
+    public ResponseEntity<ImportAccepted> uploadDocument(
+            @PathVariable(value = "knowledge_base_id") UUID knowledgeBaseId,
+            @RequestPart("file") MultipartFile file,
+            @RequestParam("client_request_id") UUID clientRequestId) {
+        DocumentService.UploadResult result = service.upload(knowledgeBaseId, file, clientRequestId);
+        return ResponseEntity.status(result.created() ? HttpStatus.ACCEPTED : HttpStatus.OK)
+                .body(result.accepted());
     }
-    // 启用或停用 ready 资料
-    @PatchMapping(value="/documents/{document_id}")
-    public ResponseEntity<Document> updateDocument(@PathVariable(value="document_id") UUID document_id, @Valid @RequestBody DocumentUpdate body) {
-        throw new FeatureNotImplementedException("B","updateDocument");
+
+    @GetMapping(value = "/documents/{document_id}")
+    public ResponseEntity<Document> getDocument(@PathVariable(value = "document_id") UUID documentId) {
+        return ResponseEntity.ok(service.get(documentId));
     }
-    // 退出检索并异步清理
-    @DeleteMapping(value="/documents/{document_id}")
-    public ResponseEntity<Document> deleteDocument(@PathVariable(value="document_id") UUID document_id) {
-        throw new FeatureNotImplementedException("B","deleteDocument");
+
+    @PatchMapping(value = "/documents/{document_id}")
+    public ResponseEntity<Document> updateDocument(
+            @PathVariable(value = "document_id") UUID documentId,
+            @Valid @RequestBody DocumentUpdate body) {
+        throw new FeatureNotImplementedException("B", "updateDocument");
     }
-    // 预览已保存片段
-    @GetMapping(value="/documents/{document_id}/chunks")
-    public ResponseEntity<ChunkList> listChunks(@PathVariable(value="document_id") UUID document_id, @RequestParam(value="page", defaultValue="1") Integer page, @RequestParam(value="page_size", defaultValue="20") Integer page_size) {
-        throw new FeatureNotImplementedException("B","listChunks");
+
+    @DeleteMapping(value = "/documents/{document_id}")
+    public ResponseEntity<Document> deleteDocument(@PathVariable(value = "document_id") UUID documentId) {
+        throw new FeatureNotImplementedException("B", "deleteDocument");
     }
-    // 读取一页提取文字
-    @GetMapping(value="/documents/{document_id}/pages/{page_no}")
-    public ResponseEntity<DocumentPage> getDocumentPage(@PathVariable(value="document_id") UUID document_id, @PathVariable(value="page_no") Integer page_no) {
-        throw new FeatureNotImplementedException("B","getDocumentPage");
+
+    @GetMapping(value = "/documents/{document_id}/chunks")
+    public ResponseEntity<ChunkList> listChunks(
+            @PathVariable(value = "document_id") UUID documentId,
+            @RequestParam(value = "page", defaultValue = "1") Integer page,
+            @RequestParam(value = "page_size", defaultValue = "20") Integer pageSize) {
+        return ResponseEntity.ok(service.listChunks(documentId, page, pageSize));
     }
-    // 完整读取原 PDF 不实现 Range
-    @GetMapping(value="/documents/{document_id}/file")
-    public ResponseEntity<Resource> getDocumentFile(@PathVariable(value="document_id") UUID document_id) {
-        throw new FeatureNotImplementedException("B","getDocumentFile");
+
+    @GetMapping(value = "/documents/{document_id}/pages/{page_no}")
+    public ResponseEntity<DocumentPage> getDocumentPage(
+            @PathVariable(value = "document_id") UUID documentId,
+            @PathVariable(value = "page_no") Integer pageNo) {
+        return ResponseEntity.ok(service.getPage(documentId, pageNo));
     }
-    // 重试 failed interrupted 导入；deleting 则继续清理
-    @PostMapping(value="/documents/{document_id}/retry")
-    public ResponseEntity<Document> retryDocument(@PathVariable(value="document_id") UUID document_id) {
-        throw new FeatureNotImplementedException("B","retryDocument");
+
+    @GetMapping(value = "/documents/{document_id}/file")
+    public ResponseEntity<Resource> getDocumentFile(@PathVariable(value = "document_id") UUID documentId) {
+        return ResponseEntity.ok(service.getFile(documentId));
+    }
+
+    @PostMapping(value = "/documents/{document_id}/retry")
+    public ResponseEntity<Document> retryDocument(@PathVariable(value = "document_id") UUID documentId) {
+        throw new FeatureNotImplementedException("B", "retryDocument");
     }
 }

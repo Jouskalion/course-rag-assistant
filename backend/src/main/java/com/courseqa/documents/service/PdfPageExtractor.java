@@ -1,11 +1,56 @@
 // 负责人 B。
 package com.courseqa.documents.service;
-import com.courseqa.contracts.dto.*;
-import com.courseqa.contracts.internal.*;
-import com.courseqa.common.FeatureNotImplementedException;
+import com.courseqa.common.ServiceException;
+import com.courseqa.contracts.internal.ParsedPage;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+@Service
 public class PdfPageExtractor {
-    public List<ParsedPage> extract(UUID documentId, Path file) { throw new FeatureNotImplementedException("B","PdfPageExtractor"); }
+    private static final int MAX_PAGES = 200;
+    private static final int LOW_TEXT_CODE_POINTS = 20;
+    public List<ParsedPage> extract(UUID documentId, Path file) {
+        if (!Files.isRegularFile(file)) throw parseFailed("原文件不存在");
+        try (PDDocument pdf = Loader.loadPDF(file.toFile())) {
+            if (pdf.isEncrypted()) throw pdfError("PDF_ENCRYPTED", "PDF 已加密或禁止提取文字");
+            int pageCount = pdf.getNumberOfPages();
+            if (pageCount > MAX_PAGES) throw pdfError("PDF_TOO_MANY_PAGES", "PDF 超过 200 页上限");
+            PDFTextStripper stripper = new PDFTextStripper();
+            List<ParsedPage> pages = new ArrayList<>(pageCount);
+            for (int pageNo = 1; pageNo <= pageCount; pageNo++) {
+                stripper.setStartPage(pageNo);
+                stripper.setEndPage(pageNo);
+                String text = normalize(stripper.getText(pdf));
+                int codePoints = text.codePointCount(0, text.length());
+                String status = codePoints == 0 ? "empty"
+                        : (codePoints < LOW_TEXT_CODE_POINTS ? "low_text" : "text");
+                pages.add(new ParsedPage(documentId, pageNo, text, status));
+            }
+            if (pages.stream().noneMatch(page -> "text".equals(page.extractionStatus())
+                    || "low_text".equals(page.extractionStatus()))) {
+                throw pdfError("PDF_NO_TEXT", "PDF 没有可用文字");
+            }
+            return List.copyOf(pages);
+        } catch (IOException exception) {
+            throw parseFailed("PDF 解析失败");
+        }
+    }
+    // PDFTextStripper 用平台换行，统一成 LF 再定位码点。
+    private String normalize(String text) {
+        return text.replace("\r\n", "\n").replace('\r', '\n');
+    }
+    private ServiceException pdfError(String code, String message) {
+        return new ServiceException(code, 415, message, false);
+    }
+    private ServiceException parseFailed(String message) {
+        return new ServiceException("PDF_PARSE_FAILED", 415, message, false);
+    }
 }
