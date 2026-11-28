@@ -27,9 +27,16 @@ function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
       isRecord(detail) && typeof detail.field === 'string' && typeof detail.message === 'string');
 }
 
-export async function request<T = void>(path: string, { json, ...init }: RequestOptions = {}): Promise<T> {
+export function request(path: string, options: RequestOptions & { responseType: 'arrayBuffer' }): Promise<ArrayBuffer>;
+export function request<T = void>(path: string, options?: RequestOptions): Promise<T>;
+export async function request(
+  path: string,
+  { json, responseType = 'json', ...init }: RequestOptions & { responseType?: 'json' | 'arrayBuffer' } = {},
+): Promise<unknown> {
   const headers = new Headers(init.headers);
-  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+  if (!headers.has('Accept')) {
+    headers.set('Accept', responseType === 'arrayBuffer' ? 'application/pdf, application/json' : 'application/json');
+  }
   const body = json === undefined ? init.body : JSON.stringify(json);
   if (typeof body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -43,7 +50,16 @@ export async function request<T = void>(path: string, { json, ...init }: Request
     throw new ApiFailure('无法连接后端，请确认服务已启动后重试。', null);
   }
 
-  if (response.status === 204) return undefined as T;
+  if (response.ok && responseType === 'arrayBuffer') {
+    if (response.status !== 200) throw new ApiFailure('后端未返回完整的 PDF 文件。', response.status);
+    try {
+      return await response.arrayBuffer();
+    } catch (error) {
+      if (init.signal?.aborted) throw error;
+      throw new ApiFailure('无法读取 PDF 文件。', response.status);
+    }
+  }
+  if (response.status === 204) return;
 
   let payload: unknown;
   try {
@@ -61,5 +77,5 @@ export async function request<T = void>(path: string, { json, ...init }: Request
       envelope,
     );
   }
-  return payload as T;
+  return payload;
 }
