@@ -15,6 +15,7 @@ import com.courseqa.contracts.dto.ImportAccepted;
 import com.courseqa.contracts.dto.ImportJob;
 import com.courseqa.contracts.internal.ChunkDraft;
 import com.courseqa.contracts.internal.ParsedPage;
+import com.courseqa.contracts.port.IndexPort;
 import com.courseqa.db.WriteTransactions;
 import com.courseqa.documents.entity.ChunkEntity;
 import com.courseqa.documents.entity.DocumentEntity;
@@ -31,6 +32,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -38,6 +41,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 @Service
 public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEntity> {
+    private static final Logger LOG = LoggerFactory.getLogger(DocumentService.class);
     private static final int MAX_FILE_BYTES = 20 * 1024 * 1024;
     private static final int MAX_DOCUMENTS = 100;
     private static final int MAX_CHUNKS = 5000;
@@ -51,6 +55,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
     private final WriteTransactions transactions;
     private final CourseLocks locks;
     private final ImportWorker importWorker;
+    private final IndexPort index;
 
     public DocumentService(KnowledgeBaseService knowledgeBaseService,
                            DocumentPageService pageService,
@@ -61,6 +66,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
                            WriteTransactions transactions,
                            CourseLocks locks,
                            ImportWorker importWorker,
+                           IndexPort index,
                            @Value("${app.home}") String appHome,
                            @Value("${app.data-dir}") String dataDir) {
         this.knowledgeBaseService = knowledgeBaseService;
@@ -72,6 +78,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         this.transactions = transactions;
         this.locks = locks;
         this.importWorker = importWorker;
+        this.index = index;
         this.dataRoot = Path.of(appHome).toAbsolutePath().normalize().resolve(dataDir).normalize();
     }
 
@@ -192,6 +199,158 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         return toJob(job);
     }
 
+    /** 启停只作用于 ready 资料；状态提交后在同一课程锁内使检索缓存失效。 */
+    public Document update(UUID documentId, Boolean enabled) {
+        if (enabled == null) throw invalid("enabled 不能为空");
+        DocumentEntity found = getById(key(documentId));
+        if (found == null) throw notFound("资料不存在");
+        UUID courseId = UUID.fromString(found.getKnowledgeBaseId());
+        locks.withLock(courseId, () -> {
+            transactions.execute(() -> {
+                DocumentEntity current = getById(key(documentId));
+                if (current == null) throw notFound("资料不存在");
+                if (!"ready".equals(current.getStatus())) {
+                    throw new ServiceException("DOCUMENT_NOT_READY", 409, "只有已就绪资料可以启停", false);
+                }
+                current.setEnabled(enabled ? 1 : 0);
+                current.setUpdatedAt(Instant.now());
+                updateById(current);
+                return null;
+            });
+            index.invalidate(courseId);
+            return null;
+        });
+        return toDto(getById(key(documentId)));
+    }
+
+    /** 删除先退出检索并取消导入，再异步清理文件与衍生数据；重复调用返回 200。 */
+    public MutationResult delete(UUID documentId) {
+        DocumentEntity found = getById(key(documentId));
+        if (found == null) throw notFound("资料不存在");
+        if ("deleted".equals(found.getStatus()) || "deleting".equals(found.getStatus())) {
+            importWorker.enqueueCleanup(documentId);
+            return new MutationResult(toDto(found), false);
+        }
+        UUID courseId = UUID.fromString(found.getKnowledgeBaseId());
+        boolean[] changed = {false};
+        locks.withLock(courseId, () -> {
+            transactions.execute(() -> {
+                DocumentEntity current = getById(key(documentId));
+                if (current == null || "deleted".equals(current.getStatus())
+                        || "deleting".equals(current.getStatus())) return null;
+                Instant now = Instant.now();
+                current.setEnabled(0);
+                current.setStatus("deleting");
+                current.setReservedChunkCount(0);
+                current.setUpdatedAt(now);
+                updateById(current);
+                if (current.getActiveJobId() != null) {
+                    ImportJobEntity job = jobService.getById(current.getActiveJobId());
+                    if (job != null && ("queued".equals(job.getStatus()) || "running".equals(job.getStatus()))) {
+                        job.setStatus("cancelled");
+                        job.setFinishedAt(now);
+                        jobService.updateById(job);
+                    }
+                }
+                changed[0] = true;
+                return null;
+            });
+            // 资料已禁用，必须让当前课程的检索快照失效，避免继续命中待删片段。
+            if (changed[0]) index.invalidate(courseId);
+            return null;
+        });
+        importWorker.enqueueCleanup(documentId);
+        return new MutationResult(toDto(getById(key(documentId))), changed[0]);
+    }
+
+    /** failed/interrupted 重新导入；deleting 继续清理；已有活动任务不重复投递。 */
+    public MutationResult retry(UUID documentId) {
+        DocumentEntity found = getById(key(documentId));
+        if (found == null) throw notFound("资料不存在");
+        if ("deleted".equals(found.getStatus())) return new MutationResult(toDto(found), false);
+        if ("deleting".equals(found.getStatus())) {
+            importWorker.enqueueCleanup(documentId);
+            return new MutationResult(toDto(found), false);
+        }
+        UUID courseId = UUID.fromString(found.getKnowledgeBaseId());
+        boolean[] started = {false};
+        locks.withLock(courseId, () -> {
+            DocumentEntity current = getById(key(documentId));
+            if (current == null) throw notFound("资料不存在");
+            String status = current.getStatus();
+            if ("deleted".equals(status)) return null;
+            if ("deleting".equals(status)) {
+                importWorker.enqueueCleanup(documentId);
+                return null;
+            }
+            if ("ready".equals(status)) {
+                throw new ServiceException("IMPORT_NOT_RETRYABLE", 409, "已就绪资料不能重试", false);
+            }
+            // queued/parsing/indexing 说明已有活动任务，复用其编号而不重复投递。
+            if ("queued".equals(status) || "parsing".equals(status) || "indexing".equals(status)) return null;
+            transactions.execute(() -> {
+                DocumentEntity retrying = getById(key(documentId));
+                if (retrying == null || !("failed".equals(retrying.getStatus())
+                        || "interrupted".equals(retrying.getStatus()))) return null;
+                // 失败原因可能被标记为不可主动重试（如 PDF_ENCRYPTED、PDF_NO_TEXT、CHUNK_LIMIT_EXCEEDED、
+                // INTERNAL_ERROR），必须尊重持久化的 retryable，否则 IMPORT_NOT_RETRYABLE 形同虚设。
+                ApiError previous = retrying.getErrorJson() == null ? null
+                        : ModelJson.MAPPER.readValue(retrying.getErrorJson(), ApiError.class);
+                if (previous != null && Boolean.FALSE.equals(previous.retryable())) {
+                    throw new ServiceException("IMPORT_NOT_RETRYABLE", 409,
+                            "该失败原因不支持主动重试：" + previous.message(), false);
+                }
+                // 文档必须与任务在同一事务内离开终态，否则轮询会看到无错误的 failed/interrupted，
+                // 且进程在 parseAndStore 提交前退出时 recover 只扫 queued/parsing/indexing，会漏掉该资料。
+                retrying.setStatus("queued");
+                retrying.setUpdatedAt(Instant.now());
+                updateById(retrying);
+                // MP 默认 updateById 忽略 null 字段，setXxx(null) 不会写库；必须显式 SET col = NULL。
+                lambdaUpdate().eq(DocumentEntity::getId, retrying.getId())
+                        .set(DocumentEntity::getErrorJson, null).update();
+                if (retrying.getActiveJobId() != null) {
+                    ImportJobEntity job = jobService.getById(retrying.getActiveJobId());
+                    if (job != null) {
+                        job.setStatus("queued");
+                        job.setStage("queued");
+                        job.setPagesProcessed(0);
+                        job.setChunksEmbedded(0);
+                        jobService.updateById(job);
+                        // 所有 attempt-specific 进度与时间一并复位，否则 queued 任务带着上次的页数与总数，
+                        // 进程在重新解析前退出时这些旧值会留在 interrupted 任务上误导轮询。
+                        jobService.lambdaUpdate().eq(ImportJobEntity::getId, job.getId())
+                                .set(ImportJobEntity::getErrorJson, null)
+                                .set(ImportJobEntity::getPagesTotal, null)
+                                .set(ImportJobEntity::getChunksTotal, null)
+                                .set(ImportJobEntity::getStartedAt, null)
+                                .set(ImportJobEntity::getFinishedAt, null)
+                                .update();
+                    }
+                }
+                started[0] = true;
+                return null;
+            });
+            // parseAndStore 自行取同一课程锁（可重入），解析和切分仍在事务外。
+            if (started[0]) {
+                try {
+                    parseAndStore(documentId);
+                } catch (RuntimeException ex) {
+                    // parseAndStore 只消化 ServiceException；DB 故障等意外异常会逃逸，此时前置事务
+                    // 已把资料置为 queued 并清空错误，若不落终态错误会留下"活跃但无 worker"的资料直到重启。
+                    LOG.error("资料 {} 重试解析失败", documentId, ex);
+                    DocumentEntity retryFailed = getById(key(documentId));
+                    if (retryFailed != null && "queued".equals(retryFailed.getStatus())) {
+                        markFailed(retryFailed, new ServiceException(
+                                "INTERNAL_ERROR", 500, "重试解析失败，请查看本机服务日志", false).asError());
+                    }
+                }
+            }
+            return null;
+        });
+        if (started[0]) importWorker.enqueue(documentId);
+        return new MutationResult(toDto(getById(key(documentId))), started[0]);
+    }
+
     public ChunkList listChunks(UUID documentId, int page, int pageSize) {
         requirePage(page, pageSize);
         DocumentEntity document = getById(key(documentId));
@@ -239,7 +398,15 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
     public void parseAndStore(UUID documentId) {
         DocumentEntity document = getById(key(documentId));
         if (document == null) throw notFound("资料不存在");
+        // 上传或重试之外的状态（例如已被删除）不得重新落页和片段，避免复活墓碑。
+        String status = document.getStatus();
+        if (!"queued".equals(status) && !"failed".equals(status) && !"interrupted".equals(status)) return;
         locks.withLock(UUID.fromString(document.getKnowledgeBaseId()), () -> {
+            // 锁内复核：若删除先提交，旧对象不能把 deleting 复活为 indexing。
+            DocumentEntity locked = getById(key(documentId));
+            String lockedStatus = locked == null ? null : locked.getStatus();
+            if (!"queued".equals(lockedStatus) && !"failed".equals(lockedStatus)
+                    && !"interrupted".equals(lockedStatus)) return null;
             try {
                 List<ParsedPage> pages = extractor.extract(documentId, resolved(document.getStorageRelpath()));
                 List<ChunkDraft> chunks = chunker.split(documentId, pages);
@@ -443,5 +610,8 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
     }
 
     public record UploadResult(boolean created, ImportAccepted accepted) {
+    }
+
+    public record MutationResult(Document document, boolean created) {
     }
 }

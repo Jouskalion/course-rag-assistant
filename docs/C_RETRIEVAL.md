@@ -2,7 +2,7 @@
 
 本模块实现 START.md 中的 C01、C02、C03，负责片段向量化、三种检索策略、课程索引快照和检索调试接口。初版随 PR #8 合入 main，本次 C01、C03 修订以合并提交 `020a390ff78c4a479df3b26c2cc5a6044cceba9a` 为基线。HTTP 字段、内部 port 签名、交换 record、数据库迁移及依赖版本均沿用现有定义。
 
-C 的业务实现已补齐；真实 PDF 导入和问答联调仍依赖 B 的 ScopePort、CatalogReadPort、导入发布流程，以及 D 的 ModelHttpClient。这些依赖在当前基线中尚未实现，也未注册为可用的 Spring Bean。缺少依赖时明确报告对应负责人的 FEATURE_NOT_IMPLEMENTED，不返回虚构检索结果或模拟向量。
+C 的业务实现已补齐；B 的 ScopePort、CatalogReadPort、导入发布流程，以及 D 的 ModelHttpClient 均已实现并注册为 Spring Bean。真实 PDF 导入和问答联调仍待真实课件与本机模型配置。依赖缺失时明确报告对应负责人的 FEATURE_NOT_IMPLEMENTED，不返回虚构检索结果或模拟向量。
 
 ## 任务与实现文件
 
@@ -91,7 +91,7 @@ ModelHttpClient 保留现有 post(endpoint, jsonBody, deadline) 签名，并注�
 
 向量适配只对 HTTP 429 对应的 `MODEL_RATE_LIMITED` 和 HTTP 5xx 对应的 `MODEL_UNAVAILABLE` 等待 1 秒，最多重试一次。第一次失败时，若剩余时间大于 0 且不超过 1 秒，直接传回该次供应商错误及其 HTTP 状态。期限已经耗尽或等待期间到期时返回 `MODEL_TIMEOUT`。第二次仍遇到可重试的供应商错误时返回 `EMBEDDING_FAILED`。鉴权、缺配置、超时、网络 I/O、解析和向量校验错误仍按各自语义处理。
 
-对接时 D 需要保留可识别的错误来源：HTTP 429 的 ServiceException.httpStatus 为 429；HTTP 5xx 保留 5xx 状态；网络 I/O 失败保留 IOException 异常链，线程中断保留中断状态并使用 TASK_INTERRUPTED。C 通过现有状态、code 与异常链区分网络错误和 HTTP 5xx，没有新增公共字段或方法。D 当前尚无实现，这项错误映射需在真实联调时核对，不能仅凭编译通过认定供应商错误处理已接通。
+对接时 D 需要保留可识别的错误来源：HTTP 429 的 ServiceException.httpStatus 为 429；HTTP 5xx 保留 5xx 状态；网络 I/O 失败保留 IOException 异常链，线程中断保留中断状态并使用 TASK_INTERRUPTED。C 通过现有状态、code 与异常链区分网络错误和 HTTP 5xx，没有新增公共字段或方法。D 的 ModelHttpClient 已实现并注册，这项错误映射仍需在真实联调时核对，不能仅凭编译通过认定供应商错误处理已接通。
 
 输入问题使用 `INVALID_REQUEST` 或 `EMPTY_SCOPE`。重建快照时，片段声明的模型或维度不匹配使用 `EMBEDDING_MODEL_MISMATCH`。声明正确但已存向量缺失、长度错误、含非有限值或全零时，返回 HTTP 500 的 `INTERNAL_ERROR`，`retryable=false`。本机日志记录课程、资料和片段编号，供定位并修复持久化数据。供应商当次返回的无效向量仍使用 `EMBEDDING_FAILED`。错误经 ApiExceptionHandler 转为 ErrorEnvelope，后台由 B、D 保存对应状态。
 
@@ -99,10 +99,10 @@ ModelHttpClient 保留现有 post(endpoint, jsonBody, deadline) 签名，并注�
 
 | 提供方 | 需要交付的内容 | 当前情况 |
 | --- | --- | --- |
-| B | ScopePort、CatalogReadPort 的实现及 Bean；真实 ChunkDraft、保存回调、取消状态、发布与失效流程 | 基线仍是未实现骨架，等待 B 接入 |
-| D | ModelHttpClient 的实现及 Bean；原有期限、HTTP 错误语义；通过 Retriever 调用并保存检索快照 | 基线仍是未实现骨架，等待 D 接入 |
-| A | 使用现有 SearchRequest/SearchResult 接入检索页 | HTTP 入口已接到统一检索服务，真实结果依赖 B/D |
-| C | EmbeddingProvider、IndexPort、Retriever 及快照管理的 Bean | 本分支已提供实现 |
+| B | ScopePort、CatalogReadPort 的实现及 Bean；真实 ChunkDraft、保存回调、取消状态、发布与失效流程 | B01–B04 已合入 main，实现与 Bean 均已提供 |
+| D | ModelHttpClient 的实现及 Bean；原有期限、HTTP 错误语义；通过 Retriever 调用并保存检索快照 | D01–D03 已合入 main，实现与 Bean 均已提供 |
+| A | 使用现有 SearchRequest/SearchResult 接入检索页 | HTTP 入口已接到统一检索服务，真实结果依赖本机模型配置与真实课件 |
+| C | EmbeddingProvider、IndexPort、Retriever 及快照管理的 Bean | C01–C03 已合入 main，实现与 Bean 均已提供 |
 
 缺失 B/D Bean 时通过 ObjectProvider 在调用点明确报出缺少的依赖，保持分阶段开发；不自行实例化其他成员的骨架，不用默认假实现填补缺口。B/D 完成并注册既定类型的 Bean 后直接接入，无需替换 C 的接口。
 
