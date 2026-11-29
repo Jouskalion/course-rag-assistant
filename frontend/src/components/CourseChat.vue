@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
-import { listDocuments } from '../api/documents';
+import { listAllDocuments } from '../api/documents';
 import type { Conversation, ConversationCreate, ConversationList, Document } from '../api/generated';
 import { assertConversation, listConversations } from '../api/qa';
 import { useDocumentRead } from '../composables/useDocumentRead';
@@ -16,7 +16,6 @@ const conversations = useDocumentRead<ConversationList>();
 const documents = useDocumentRead<Document[]>();
 const page = ref(1);
 const pageSize = 20;
-const documentPageSize = 100;
 const maxSelectedDocuments = 100;
 const localDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 const pageCount = computed(() => Math.max(1, Math.ceil((conversations.data.value?.total ?? 0) / pageSize)));
@@ -61,40 +60,8 @@ async function readConversations(nextPage = page.value) {
   }, keepData);
 }
 
-async function readDocumentPages(signal: AbortSignal) {
-  const items = new Map<string, Document>();
-  let total = 0;
-  let lastPage = 1;
-  for (let number = 1; number <= lastPage; number++) {
-    signal.throwIfAborted();
-    const result = await listDocuments(courseId, number, documentPageSize, signal);
-    signal.throwIfAborted();
-    if (result.page !== number || result.page_size !== documentPageSize || !Number.isSafeInteger(result.total)
-      || result.total < 0 || result.items.some(doc => !doc.id || doc.knowledge_base_id !== courseId)) {
-      throw new Error('资料分页响应与当前课程或请求页不一致，请重新读取。');
-    }
-    if (number === 1) {
-      total = result.total;
-      lastPage = Math.max(1, Math.ceil(total / documentPageSize));
-    }
-    const expected = Math.min(documentPageSize, total - (number - 1) * documentPageSize);
-    if (result.total !== total || result.items.length !== expected) return null;
-    for (const doc of result.items) {
-      if (items.has(doc.id)) return null;
-      items.set(doc.id, doc);
-    }
-  }
-  return [...items.values()];
-}
-
 function readDocuments() {
-  return documents.load(async signal => {
-    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(15_000)]);
-    // Offset pages can shift during an upload or deletion. Retry from page one once.
-    const items = await readDocumentPages(requestSignal) ?? await readDocumentPages(requestSignal);
-    if (!items) throw new Error('读取期间资料列表发生变化，请重新读取。');
-    return items;
-  }, true);
+  return documents.load(signal => listAllDocuments(courseId, AbortSignal.any([signal, AbortSignal.timeout(15_000)])), true);
 }
 
 function selectConversation(conversation: Conversation) {
