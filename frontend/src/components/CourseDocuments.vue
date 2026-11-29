@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, shallowReactive, watch } from 'vue';
-import { getDocument, getDocumentPage, listDocumentChunks, listDocuments } from '../api/documents';
-import type { ChunkList, Document, DocumentList, DocumentPage, ImportJob } from '../api/generated';
+import { assertDocumentIdentity, getDocument, getDocumentPage, listDocumentChunks, listDocuments } from '../api/documents';
+import type { ChunkList, Document, DocumentList, DocumentPage, ImportAccepted, ImportJob } from '../api/generated';
+import { useDocumentCleanup } from '../composables/useDocumentCleanup';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import {
   documentStatus, isActiveJob, isImporting, jobStage, jobStatus, useImportProgress, type ImportTarget,
 } from '../composables/useImportProgress';
+import {
+  canRetryImport, cleanupFailed, instantKey, isCleaning, useDocumentActions, type DocumentAction,
+} from '../stores/documentActions';
 import { useDocumentUploads } from '../stores/documentUploads';
 import PdfViewer from './PdfViewer.vue';
 import RequestError from './RequestError.vue';
@@ -16,6 +20,7 @@ const courseId = props.courseId;
 const pageSize = 20;
 const chunkPageSize = 20;
 const uploads = useDocumentUploads();
+const actions = useDocumentActions();
 const observed = shallowReactive(new Map<string, Document>());
 const list = useDocumentRead<DocumentList>();
 const detail = useDocumentRead<Document>();
@@ -28,10 +33,22 @@ const chunkPage = ref(1);
 const pageNumber = ref(1);
 const selectedId = ref<string | null>(null);
 const showingPdf = ref(false);
+const deleteDialog = ref<HTMLDialogElement | null>(null);
+const deleteTarget = ref<Document | null>(null);
+const deleteNotice = ref('');
 const totalListPages = computed(() => Math.max(1, Math.ceil((list.data.value?.total ?? 0) / pageSize)));
 const totalChunkPages = computed(() => Math.max(1, Math.ceil((chunks.data.value?.total ?? 0) / chunkPageSize)));
-const document = detail.data;
+const listItems = computed(() => (list.data.value?.items ?? [])
+  .map(item => observed.get(item.id) ?? item).filter(item => item.status !== 'deleted'));
+const document = computed(() => detail.data.value && (observed.get(detail.data.value.id) ?? detail.data.value));
 const extractedPages = computed(() => document.value?.page_count ?? 0);
+const readable = computed(() => !!document.value && !isCleaning(document.value));
+const courseActions = computed(() => [...actions.results.values()].filter(item => item.before.knowledge_base_id === courseId));
+const selectedAction = computed(() => selectedId.value ? actions.results.get(selectedId.value) : undefined);
+const actionLocked = computed(() => selectedAction.value?.phase === 'pending' || selectedAction.value?.phase === 'checking'
+  || selectedAction.value?.phase === 'unknown' || selectedAction.value?.phase === 'trackingCleanup');
+const disabledActions = computed(() => actionLocked.value || detail.pending.value);
+const deletedDocuments = computed(() => new Set([...observed.values()].filter(doc => doc.status === 'deleted').map(doc => doc.id)));
 const acceptances = computed(() => (uploads.batches[courseId] ?? []).flatMap(entry => entry.accepted ? [entry.accepted] : []));
 let disposed = false;
 onScopeDispose(() => { disposed = true; });
@@ -42,15 +59,39 @@ function assertCourse(doc: Document) {
   }
 }
 
+function rememberDocument(doc: Document, checkImportTransition = true) {
+  const previous = observed.get(doc.id);
+  if (previous && (previous.status === 'deleted' || instantKey(previous.updated_at) > instantKey(doc.updated_at))) {
+    return previous;
+  }
+  observed.set(doc.id, doc);
+  actions.recordCleanupOutcome(doc);
+  const job = progress.jobs.get(doc.id);
+  if (checkImportTransition && doc.active_job_id && isImporting(doc) && (
+    (previous && !isImporting(previous))
+    || (job?.id === doc.active_job_id && job.finished_at && !isActiveJob(job)
+      && instantKey(doc.updated_at) > instantKey(job.finished_at))
+  )) {
+    progress.restart({ documentId: doc.id, jobId: doc.active_job_id });
+  }
+  if (selectedId.value === doc.id && isCleaning(doc) && (!previous || !isCleaning(previous))) {
+    deleteDialog.value?.close();
+    clearReading();
+  }
+  if (doc.status === 'deleted') {
+    if (selectedId.value === doc.id) selectDocument(null);
+    deleteNotice.value = `已删除「${doc.file_name}」，清理完成。`;
+  }
+  return doc;
+}
+
 async function readList(page = listPage.value) {
   const keepData = page === listPage.value;
   listPage.value = page;
   const loaded = await list.load(async signal => {
     const result = await listDocuments(courseId, page, pageSize, signal);
     result.items.forEach(assertCourse);
-    if (!signal.aborted) {
-      for (const doc of result.items) observed.set(doc.id, doc);
-    }
+    if (!signal.aborted) result.items.forEach(doc => rememberDocument(doc));
     return result;
   }, keepData);
   if (!disposed && loaded) {
@@ -67,17 +108,23 @@ function readDetail() {
   if (!id) return;
   void detail.load(async signal => {
     const doc = await getDocument(id, signal);
-    assertCourse(doc);
-    if (doc.id !== id) throw new Error('资料详情与当前选择不一致。');
-    if (!signal.aborted) observed.set(doc.id, doc);
-    return doc;
+    assertDocumentIdentity(doc, courseId, id);
+    if (signal.aborted) return doc;
+    const latest = rememberDocument(doc);
+    if (latest.status === 'deleted') void readList();
+    return latest;
   }, true);
+}
+
+function refreshVisibleDocuments() {
+  void readList();
+  readDetail();
 }
 
 function readPageText() {
   const id = selectedId.value;
   const page = pageNumber.value;
-  if (!id || page > extractedPages.value) {
+  if (!id || !readable.value || page > extractedPages.value) {
     pageText.reset();
     return;
   }
@@ -90,7 +137,8 @@ function readPageText() {
 
 function readChunks(page = chunkPage.value) {
   const id = selectedId.value;
-  if (!id) return;
+  const current = id ? observed.get(id) : undefined;
+  if (!id || (current && isCleaning(current))) return;
   chunkPage.value = page;
   void chunks.load(async signal => {
     const result = await listDocumentChunks(id, page, chunkPageSize, signal);
@@ -101,17 +149,23 @@ function readChunks(page = chunkPage.value) {
   });
 }
 
-function selectDocument(id: string) {
-  if (id === selectedId.value) return;
-  detail.reset();
+function clearReading() {
   pageText.reset();
   chunks.reset();
-  selectedId.value = id;
   pageNumber.value = 1;
   chunkPage.value = 1;
   showingPdf.value = false;
-  readDetail();
-  readChunks();
+}
+
+function selectDocument(id: string | null) {
+  if (id === selectedId.value || (id && deletedDocuments.value.has(id))) return;
+  detail.reset();
+  clearReading();
+  selectedId.value = id;
+  if (id) {
+    readDetail();
+    readChunks();
+  }
 }
 
 const targets = computed<ImportTarget[]>(() => {
@@ -139,23 +193,115 @@ const progress = useImportProgress(targets, documentId => {
   }
 });
 
-function jobFor(doc: Document, accepted?: ImportJob) {
+const cleanupTargets = computed(() => {
+  const targets = new Map<string, number | undefined>();
+  for (const doc of observed.values()) {
+    if (doc.status !== 'deleting') continue;
+    const result = actions.results.get(doc.id);
+    if (result?.phase === 'trackingCleanup') {
+      targets.set(doc.id, result.deadline);
+    } else if (!cleanupFailed(doc) || (result?.phase === 'accepted' && result.action === 'cleanup'
+      && doc.updated_at === result.before.updated_at)) {
+      // B04 returns the previous DELETE_FAILED snapshot when cleanup is requeued.
+      targets.set(doc.id, undefined);
+    }
+  }
+  return targets;
+});
+
+const cleanup = useDocumentCleanup(courseId, cleanupTargets, doc => {
+  const previous = observed.get(doc.id);
+  const latest = rememberDocument(doc);
+  if (latest.updated_at !== previous?.updated_at && (latest.status === 'deleted' || cleanupFailed(latest))) void readList();
+}, actions.expireCleanupCheck);
+
+watch(courseActions, (results, previous) => {
+  let refresh = false;
+  for (const result of results) {
+    if (previous?.includes(result)) continue;
+    if (result.phase === 'accepted' || result.phase === 'checked' || result.phase === 'trackingCleanup') {
+      const verifyRetriedImport = result.action === 'retry' && (result.phase === 'accepted'
+        || (result.phase === 'checked' && instantKey(result.document.updated_at) > instantKey(result.before.updated_at)));
+      const doc = rememberDocument(result.document, !verifyRetriedImport);
+      if (verifyRetriedImport && doc.active_job_id && !isCleaning(doc)) {
+        progress.restart({ documentId: doc.id, jobId: doc.active_job_id }, true);
+      }
+      if (result.phase === 'trackingCleanup') actions.recordCleanupOutcome(doc);
+      if (doc.status === 'deleting') cleanup.retry(doc.id);
+      if (doc.id === selectedId.value) {
+        readDetail();
+        if (!isCleaning(doc) && result.action === 'retry') {
+          readPageText();
+          readChunks();
+        }
+      }
+      refresh = true;
+    } else if (result.phase === 'rejected') {
+      if (result.before.id === selectedId.value) readDetail();
+      refresh = true;
+    }
+  }
+  if (refresh) void readList();
+}, { immediate: true });
+
+function runAction(action: DocumentAction) {
+  const doc = document.value;
+  if (!doc || disabledActions.value) return;
+  if ((action === 'enable' || action === 'disable') && (doc.status !== 'ready' || doc.enabled === (action === 'enable'))) return;
+  if (action === 'retry' && !canRetryImport(doc)) return;
+  if (action === 'cleanup' && (!cleanupFailed(doc) || cleanupTargets.value.has(doc.id))) return;
+  if (action === 'delete' && isCleaning(doc)) return;
+  void actions.run(doc, action);
+}
+
+function confirmDelete() {
+  const doc = document.value;
+  if (!doc || disabledActions.value || isCleaning(doc)) return;
+  deleteTarget.value = doc;
+  deleteDialog.value?.showModal();
+}
+
+function submitDelete() {
+  if (!document.value || deleteTarget.value?.id !== document.value.id || disabledActions.value) return;
+  deleteDialog.value?.close();
+  runAction('delete');
+}
+
+function documentLabel(doc: Document) {
+  if (doc.status === 'deleting') {
+    const phase = actions.results.get(doc.id)?.phase;
+    if (phase === 'trackingCleanup') return '正在核对清理结果';
+    if (phase === 'cleanupUnconfirmed') return '清理结果待确认';
+    if (cleanupFailed(doc) && !cleanupTargets.value.has(doc.id)) return '清理失败';
+  }
+  const status = documentStatus[doc.status];
+  return doc.status === 'ready' ? `${status} · ${doc.enabled ? '已启用' : '已停用'}` : status;
+}
+
+function jobFor(doc: Document, accepted?: ImportAccepted) {
+  if (isCleaning(doc)) return;
   const observedJob = progress.jobs.get(doc.id);
-  const matches = (job: ImportJob | undefined) => job
-    && (doc.active_job_id === null || doc.active_job_id === job.id)
-    && (isImporting(doc) || !isActiveJob(job));
-  return matches(observedJob) ? observedJob : matches(accepted) ? accepted : undefined;
+  const matches = (job: ImportJob | undefined) => {
+    if (!job || (doc.active_job_id !== null && doc.active_job_id !== job.id)) return false;
+    if (isImporting(doc)) return isActiveJob(job);
+    if (doc.status === 'ready') return job.status === 'completed';
+    // B records the same instant on the document and job when import fails or is interrupted.
+    return job.status === doc.status && !!job.finished_at && instantKey(job.finished_at) === instantKey(doc.updated_at);
+  };
+  const uploadJob = accepted?.document.updated_at === doc.updated_at ? accepted.job : undefined;
+  return matches(observedJob) ? observedJob : matches(uploadJob) ? uploadJob : undefined;
 }
 
 const selectedJob = computed(() => {
   const doc = document.value;
   if (!doc) return;
-  return jobFor(doc, acceptances.value.find(item => item.document.id === doc.id)?.job);
+  return jobFor(doc, acceptances.value.find(item => item.document.id === doc.id));
 });
-const uploadStatuses = computed(() => Object.fromEntries(acceptances.value.map(({ document: uploaded, job }) => {
+const uploadStatuses = computed(() => Object.fromEntries(acceptances.value.map(accepted => {
+  const uploaded = accepted.document;
   const latest = observed.get(uploaded.id) ?? uploaded;
-  const task = jobFor(latest, job);
-  return [latest.id, isImporting(latest) && task ? jobStatus[task.status] : documentStatus[latest.status]];
+  const task = jobFor(latest, accepted);
+  return [latest.id, isImporting(latest) && task ? jobStatus[task.status] : documentLabel(latest)];
 })));
 
 watch([selectedId, pageNumber, extractedPages], readPageText);
@@ -173,14 +319,16 @@ function discoverImports() {
     result.items.forEach(assertCourse);
     if (!signal.aborted) {
       for (const doc of result.items) {
-        if (isImporting(doc) && !observed.has(doc.id)) observed.set(doc.id, doc);
+        if (isImporting(doc) || doc.status === 'deleting') rememberDocument(doc);
       }
     }
     return result;
   });
 }
 
-onMounted(() => void readList());
+onMounted(() => {
+  if (!list.pending.value) void readList();
+});
 
 function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -191,7 +339,9 @@ function formatFileSize(bytes: number) {
 
 <template>
   <div class="documents-stack">
-    <UploadQueue :course-id="courseId" :import-statuses="uploadStatuses" @inspect="selectDocument" />
+    <UploadQueue :course-id="courseId" :import-statuses="uploadStatuses" :deleted-documents="deletedDocuments"
+      @inspect="selectDocument" />
+    <p v-if="deleteNotice" class="notice" role="status">{{ deleteNotice }}</p>
     <RequestError v-if="discovery.error.value" :error="discovery.error.value"
       unavailable-message="资料列表接口尚未实现（HTTP 501），无法恢复其余分页的导入任务。">
       <button type="button" class="button button--small" @click="discoverImports">重新检查其余分页的任务</button>
@@ -200,13 +350,17 @@ function formatFileSize(bytes: number) {
       unavailable-message="导入进度接口尚未实现（HTTP 501）。已受理的资料仍可从列表查看。">
       <button type="button" class="button button--small" @click="progress.retry">重新查询进度</button>
     </RequestError>
+    <RequestError v-if="cleanup.error.value" :error="cleanup.error.value">
+      <p>暂时无法确认删除清理状态。</p>
+      <button type="button" class="button button--small" @click="cleanup.retry()">重新查询清理状态</button>
+    </RequestError>
 
     <div class="documents-layout">
       <section class="panel" aria-labelledby="documents-list-heading" :aria-busy="list.pending.value">
         <div class="panel-heading">
           <h2 id="documents-list-heading">资料列表</h2>
           <button class="button button--small" type="button" :disabled="list.pending.value"
-            @click="readList()">刷新列表</button>
+            @click="refreshVisibleDocuments">刷新列表</button>
         </div>
         <p v-if="list.pending.value && !list.data.value" class="panel-message" role="status">正在加载资料…</p>
         <RequestError v-else-if="list.error.value" :error="list.error.value"
@@ -214,16 +368,16 @@ function formatFileSize(bytes: number) {
           <button type="button" class="button button--small" @click="readList()">重试</button>
         </RequestError>
         <template v-else-if="list.data.value">
-          <div v-if="!list.data.value.items.length" class="empty-state">
+          <div v-if="!listItems.length" class="empty-state">
             <h3>暂无资料</h3>
             <p>上传课程 PDF 后，可在这里查看导入状态和原文。</p>
           </div>
           <ul v-else class="course-list">
-            <li v-for="item in list.data.value.items" :key="item.id">
+            <li v-for="item in listItems" :key="item.id">
               <button class="button document-row" type="button" :aria-pressed="selectedId === item.id"
                 @click="selectDocument(item.id)">
                 <span class="course-row-name">{{ item.file_name }}</span>
-                <span class="course-row-meta">{{ documentStatus[item.status] }} · {{ formatFileSize(item.file_size_bytes) }}</span>
+                <span class="course-row-meta">{{ documentLabel(item) }} · {{ formatFileSize(item.file_size_bytes) }}</span>
               </button>
             </li>
           </ul>
@@ -240,7 +394,7 @@ function formatFileSize(bytes: number) {
       <section class="panel" aria-labelledby="document-details-heading">
         <div class="panel-heading">
           <h2 id="document-details-heading">资料详情</h2>
-          <button v-if="document && document.status !== 'deleting' && document.status !== 'deleted'"
+          <button v-if="readable"
             class="button button--small" type="button" :aria-expanded="showingPdf"
             @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
         </div>
@@ -256,8 +410,46 @@ function formatFileSize(bytes: number) {
         <div v-else-if="document" class="document-content">
           <div class="document-overview">
             <h3>{{ document.file_name }}</h3>
-            <p class="document-status-note">{{ formatFileSize(document.file_size_bytes) }} · {{ documentStatus[document.status] }}</p>
+            <p class="document-status-note">{{ formatFileSize(document.file_size_bytes) }} · {{ documentLabel(document) }}</p>
           </div>
+          <section class="document-section" aria-labelledby="document-actions-heading"
+            :aria-busy="selectedAction?.phase === 'pending' || selectedAction?.phase === 'checking' || selectedAction?.phase === 'trackingCleanup'">
+            <h4 id="document-actions-heading">资料操作</h4>
+            <div v-if="readable || (cleanupFailed(document) && !cleanupTargets.has(document.id))" class="button-group">
+              <button v-if="document.status === 'ready'" class="button button--small" type="button" :disabled="disabledActions"
+                @click="runAction(document.enabled ? 'disable' : 'enable')">{{ document.enabled ? '停用资料' : '启用资料' }}</button>
+              <button v-if="canRetryImport(document)" class="button button--small" type="button" :disabled="disabledActions"
+                @click="runAction('retry')">重试导入</button>
+              <button v-if="cleanupFailed(document) && !cleanupTargets.has(document.id)" class="button button--small"
+                type="button" :disabled="disabledActions" @click="runAction('cleanup')">重试清理</button>
+              <button v-if="readable" class="button button--small button--danger-text" type="button" :disabled="disabledActions"
+                @click="confirmDelete">删除资料</button>
+            </div>
+            <p v-if="selectedAction?.phase === 'pending'" class="document-status-note" role="status">正在提交资料操作…</p>
+            <p v-else-if="selectedAction?.phase === 'checking'" class="document-status-note" role="status">正在核对资料状态…</p>
+            <p v-else-if="selectedAction?.phase === 'trackingCleanup'" class="document-status-note" role="status">
+              正在查询本次清理结果。核对期间请勿重复提交。
+            </p>
+            <RequestError v-else-if="selectedAction?.phase === 'unknown'" :error="selectedAction.error">
+              <p>操作结果未知，服务端仍可能继续处理。请先读取当前资料状态，再决定是否再次操作。</p>
+              <button class="button button--small" type="button" @click="actions.check(document.id, courseId)">核对资料状态</button>
+            </RequestError>
+            <RequestError v-else-if="selectedAction?.phase === 'cleanupUnconfirmed'" :error="selectedAction.error">
+              <p>服务端仍可能继续清理。可再次核对，或根据当前资料状态决定是否重试清理。</p>
+              <button class="button button--small" type="button" @click="actions.check(document.id, courseId)">再次核对</button>
+            </RequestError>
+            <RequestError v-else-if="selectedAction?.phase === 'rejected'" :error="selectedAction.error" />
+            <p v-else-if="selectedAction?.phase === 'checked'" class="document-status-note" role="status">
+              {{ selectedAction.action === 'cleanup' ? '已核对本次清理结果。'
+                : '已重新读取当前资料状态。原请求仍可能继续处理，请根据当前状态决定下一步。' }}
+            </p>
+            <p v-if="document.status === 'deleting' && cleanupTargets.has(document.id) && selectedAction?.phase !== 'trackingCleanup'"
+              class="notice" role="status">
+              删除已受理，正在清理原文件及衍生数据。
+            </p>
+            <p v-else-if="selectedAction?.phase === 'accepted' && selectedAction.action === 'retry' && isImporting(document)"
+              class="notice" role="status">导入任务已受理，可查看最新进度。</p>
+          </section>
           <div v-if="selectedJob" class="import-progress" :data-state="selectedJob.status" aria-label="导入任务">
             <p>{{ jobStatus[selectedJob.status] }} · {{ jobStage[selectedJob.stage] }}</p>
             <dl>
@@ -265,18 +457,20 @@ function formatFileSize(bytes: number) {
               <div><dt>已向量化片段</dt><dd>{{ selectedJob.chunks_embedded }} / {{ selectedJob.chunks_total ?? '未知' }}</dd></div>
             </dl>
           </div>
-          <p v-if="selectedJob?.error || document.error" class="request-error" role="alert">
-            {{ selectedJob?.error?.message ?? document.error?.message }}
+          <p v-if="(readable && (selectedJob?.error || document.error))
+            || (cleanupFailed(document) && !cleanupTargets.has(document.id) && selectedAction?.phase !== 'cleanupUnconfirmed')"
+            class="request-error" role="alert">
+            {{ document.error?.message ?? selectedJob?.error?.message }}
           </p>
-          <ul v-if="document.warnings.length" class="document-warnings">
+          <ul v-if="readable && document.warnings.length" class="document-warnings">
             <li v-for="warning in document.warnings" :key="`${warning.page_no}-${warning.code}`">
               第 {{ warning.page_no }} 页 · {{ warning.message }}
             </li>
           </ul>
 
-          <PdfViewer v-if="showingPdf" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
+          <PdfViewer v-if="readable && showingPdf" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
 
-          <section class="document-section" aria-labelledby="page-text-heading">
+          <section v-if="readable" class="document-section" aria-labelledby="page-text-heading">
             <h4 id="page-text-heading">逐页文字</h4>
             <p v-if="!extractedPages" class="document-status-note">当前资料暂无已提取页面。</p>
             <template v-else>
@@ -300,7 +494,7 @@ function formatFileSize(bytes: number) {
             </template>
           </section>
 
-          <section class="document-section" aria-labelledby="document-chunks-heading">
+          <section v-if="readable" class="document-section" aria-labelledby="document-chunks-heading">
             <h4 id="document-chunks-heading">文本片段</h4>
             <p v-if="chunks.pending.value" class="document-status-note" role="status">正在读取片段…</p>
             <RequestError v-else-if="chunks.error.value" :error="chunks.error.value"
@@ -333,5 +527,14 @@ function formatFileSize(bytes: number) {
         </div>
       </section>
     </div>
+    <dialog ref="deleteDialog" class="course-dialog" aria-labelledby="delete-document-title"
+      aria-describedby="delete-document-description" @close="deleteTarget = null">
+      <h2 id="delete-document-title">删除资料</h2>
+      <p id="delete-document-description">确认删除「{{ deleteTarget?.file_name }}」？原 PDF、提取文字和片段会被清理。</p>
+      <div class="dialog-actions">
+        <button class="button" type="button" autofocus @click="deleteDialog?.close()">取消</button>
+        <button class="button button--danger" type="button" :disabled="disabledActions" @click="submitDelete">确认删除</button>
+      </div>
+    </dialog>
   </div>
 </template>

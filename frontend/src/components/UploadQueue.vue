@@ -6,7 +6,11 @@ import { useDocumentRead } from '../composables/useDocumentRead';
 import { useDocumentUploads, type UploadEntry } from '../stores/documentUploads';
 import RequestError from './RequestError.vue';
 
-const props = defineProps<{ courseId: string; importStatuses: Readonly<Record<string, string>> }>();
+const props = defineProps<{
+  courseId: string;
+  importStatuses: Readonly<Record<string, string>>;
+  deletedDocuments: ReadonlySet<string>;
+}>();
 const emit = defineEmits<{ inspect: [documentId: string] }>();
 const uploads = useDocumentUploads();
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -119,7 +123,7 @@ async function clearBatch() {
             </RequestError>
             <button v-if="entry.state === 'uploading'" class="button button--small" type="button"
               @click="uploads.stopWaiting(courseId, entry.requestId)">停止等待</button>
-            <button v-if="entry.accepted" class="button button--small" type="button"
+            <button v-if="entry.accepted && !deletedDocuments.has(entry.accepted.document.id)" class="button button--small" type="button"
               @click="emit('inspect', entry.accepted.document.id)">查看资料</button>
           </li>
         </ul>

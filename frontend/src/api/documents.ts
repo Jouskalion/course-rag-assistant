@@ -1,4 +1,4 @@
-import type { ChunkList, Document, DocumentList, DocumentPage, ImportAccepted, ImportJob } from './generated';
+import type { ChunkList, Document, DocumentList, DocumentPage, DocumentUpdate, ImportAccepted, ImportJob } from './generated';
 import { request } from './http';
 
 function courseDocumentsPath(courseId: string) {
@@ -11,6 +11,12 @@ function documentPath(documentId: string) {
 
 function pagination(page: number, pageSize: number) {
   return new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+}
+
+export function assertDocumentIdentity(doc: Document, courseId: string, documentId: string) {
+  if (doc?.id !== documentId || doc.knowledge_base_id !== courseId) {
+    throw new Error('响应中的资料与当前操作不一致。');
+  }
 }
 
 export function listDocuments(courseId: string, page: number, pageSize: number, signal: AbortSignal) {
@@ -28,6 +34,18 @@ export function uploadDocument(courseId: string, file: File, requestId: string, 
 
 export function getDocument(documentId: string, signal: AbortSignal) {
   return request<Document>(documentPath(documentId), { signal, cache: 'no-store' });
+}
+
+export function updateDocument(documentId: string, update: DocumentUpdate, signal: AbortSignal) {
+  return request<Document>(documentPath(documentId), { method: 'PATCH', json: update, signal });
+}
+
+export function deleteDocument(documentId: string, signal: AbortSignal) {
+  return request<Document>(documentPath(documentId), { method: 'DELETE', signal });
+}
+
+export function retryDocument(documentId: string, signal: AbortSignal) {
+  return request<Document>(`${documentPath(documentId)}/retry`, { method: 'POST', signal });
 }
 
 export function getDocumentPage(documentId: string, pageNo: number, signal: AbortSignal) {

@@ -49,6 +49,7 @@ export interface ImportTarget {
 interface PollRequest {
   controller: AbortController;
   timer?: ReturnType<typeof setTimeout>;
+  verifyTerminal?: boolean;
 }
 
 export function useImportProgress(targets: ComputedRef<ImportTarget[]>, onStageChanged: (documentId: string) => void) {
@@ -78,7 +79,8 @@ export function useImportProgress(targets: ComputedRef<ImportTarget[]>, onStageC
     try {
       const job = await getImportJob(target.jobId, controller.signal);
       if (controller.signal.aborted) return;
-      if (!targets.value.some(item => item.jobId === target.jobId)) {
+      const wanted = targets.value.some(item => item.jobId === target.jobId);
+      if (!wanted && !request.verifyTerminal) {
         stop(target.jobId);
         return;
       }
@@ -87,12 +89,13 @@ export function useImportProgress(targets: ComputedRef<ImportTarget[]>, onStageC
       }
       const previous = jobs.get(target.documentId);
       jobs.set(target.documentId, job);
-      if (isActiveJob(job)) {
+      if (wanted && isActiveJob(job)) {
+        request.verifyTerminal = false;
         request.timer = setTimeout(() => void poll(target, request), pollIntervalMs);
       } else {
         stop(target.jobId);
       }
-      if (!isActiveJob(job) || (previous?.stage ?? 'queued') !== job.stage) onStageChanged(target.documentId);
+      if (wanted && (!isActiveJob(job) || (previous?.stage ?? 'queued') !== job.stage)) onStageChanged(target.documentId);
     } catch (error) {
       if (controller.signal.aborted) return;
       const failure = error instanceof Error ? error : new Error('无法读取导入进度。');
@@ -106,18 +109,22 @@ export function useImportProgress(targets: ComputedRef<ImportTarget[]>, onStageC
     }
   }
 
+  function start(target: ImportTarget, verifyTerminal = false) {
+    const request: PollRequest = { controller: new AbortController(), verifyTerminal };
+    requests.set(target.jobId, request);
+    void poll(target, request);
+  }
+
   function reconcile() {
     if (unavailable.value) return;
     const wanted = new Set(targets.value.map(target => target.jobId));
-    for (const jobId of requests.keys()) {
-      if (!wanted.has(jobId)) stop(jobId);
+    for (const [jobId, request] of requests) {
+      if (!wanted.has(jobId) && !request.verifyTerminal) stop(jobId);
     }
     for (const target of targets.value) {
       const job = jobs.get(target.documentId);
       if (requests.has(target.jobId) || failures.has(target.jobId) || (job?.id === target.jobId && !isActiveJob(job))) continue;
-      const request = { controller: new AbortController() };
-      requests.set(target.jobId, request);
-      void poll(target, request);
+      start(target);
     }
   }
 
@@ -127,8 +134,19 @@ export function useImportProgress(targets: ComputedRef<ImportTarget[]>, onStageC
     reconcile();
   }
 
+  function restart(target: ImportTarget, verifyTerminal = false) {
+    stop(target.jobId);
+    jobs.delete(target.documentId);
+    failures.delete(target.jobId);
+    if (verifyTerminal && !unavailable.value) {
+      start(target, true);
+    } else {
+      reconcile();
+    }
+  }
+
   watch(signature, reconcile, { immediate: true });
   onScopeDispose(stopAll);
 
-  return { jobs, error, retry };
+  return { jobs, error, retry, restart };
 }
