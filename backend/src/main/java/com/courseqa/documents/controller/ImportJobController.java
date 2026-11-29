@@ -1,4 +1,4 @@
-// 负责人 B。业务未实现时明确返回 501，不返回虚构业务数据。
+// 负责人 B。
 package com.courseqa.documents.controller;
 import com.courseqa.contracts.dto.ImportJob;
 import com.courseqa.documents.service.DocumentService;

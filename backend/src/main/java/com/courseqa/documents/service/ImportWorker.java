@@ -14,15 +14,22 @@ import com.courseqa.db.WriteTransactions;
 import com.courseqa.documents.entity.ChunkEmbeddingEntity;
 import com.courseqa.documents.entity.ChunkEntity;
 import com.courseqa.documents.entity.DocumentEntity;
+import com.courseqa.documents.entity.DocumentPageEntity;
 import com.courseqa.documents.entity.ImportJobEntity;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -31,6 +38,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 @Service
 public class ImportWorker {
@@ -39,38 +47,205 @@ public class ImportWorker {
     private static final long ACTIVE_CHECK_INTERVAL = TimeUnit.MILLISECONDS.toNanos(200);
     private final ExecutorService workers = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("import-worker", 1).factory());
+    private final Set<UUID> cleanupPending = ConcurrentHashMap.newKeySet();
     private final IndexPort index;
     private final DocumentQueryService documents;
     private final ChunkService chunks;
     private final ChunkEmbeddingService embeddings;
     private final ImportJobService jobs;
+    private final DocumentPageService pages;
     private final CourseLocks locks;
     private final WriteTransactions transactions;
+    private final Path dataRoot;
 
     public ImportWorker(IndexPort index, DocumentQueryService documents, ChunkService chunks,
                         ChunkEmbeddingService embeddings, ImportJobService jobs,
-                        CourseLocks locks, WriteTransactions transactions) {
+                        DocumentPageService pages, CourseLocks locks, WriteTransactions transactions,
+                        @Value("${app.home}") String appHome, @Value("${app.data-dir}") String dataDir) {
         this.index = index;
         this.documents = documents;
         this.chunks = chunks;
         this.embeddings = embeddings;
         this.jobs = jobs;
+        this.pages = pages;
         this.locks = locks;
         this.transactions = transactions;
+        this.dataRoot = Path.of(appHome).toAbsolutePath().normalize().resolve(dataDir).normalize();
     }
 
-    /** 上传落库后投递；重放与失败资料不投递，避免重复活动任务。 */
+    /** 上传或重试落库后投递；重放与活动任务不重复投递。 */
     public void enqueue(UUID documentId) {
         try {
             workers.execute(() -> run(documentId));
         } catch (RejectedExecutionException ignored) {
-            // 应用关闭时不再接收新任务；中断恢复属 B04。
+            // 应用关闭时不再接收新任务；重启由 recover 处理。
         }
+    }
+
+    /** 删除或重试清理时投递；同一资料同时只保留一个清理任务。 */
+    public void enqueueCleanup(UUID documentId) {
+        if (!cleanupPending.add(documentId)) return;
+        try {
+            workers.execute(() -> {
+                try {
+                    cleanup(documentId);
+                } finally {
+                    cleanupPending.remove(documentId);
+                }
+            });
+        } catch (RejectedExecutionException ex) {
+            cleanupPending.remove(documentId);
+        }
+    }
+
+    /** 进程重启：在途导入标为 interrupted，deleting 资料继续清理。 */
+    @PostConstruct
+    void recover() {
+        List<UUID> deleted = transactions.execute(() -> {
+            Instant now = Instant.now();
+            String interrupted = ModelJson.MAPPER.writeValueAsString(
+                    new ServiceException("TASK_INTERRUPTED", 500, "进程重启造成导入中断", true).asError());
+            List<DocumentEntity> active = documents.lambdaQuery()
+                    .in(DocumentEntity::getStatus, List.of("queued", "parsing", "indexing"))
+                    .list();
+            for (DocumentEntity document : active) {
+                // 先留住中断前状态：它是"页与片段是否已落库"的权威来源，用来回推任务阶段。
+                String previousStatus = document.getStatus();
+                document.setStatus("interrupted");
+                document.setErrorJson(interrupted);
+                document.setReservedChunkCount(0);
+                document.setUpdatedAt(now);
+                documents.updateById(document);
+                if (document.getActiveJobId() != null) {
+                    ImportJobEntity job = jobs.getById(document.getActiveJobId());
+                    if (job != null && ("queued".equals(job.getStatus()) || "running".equals(job.getStatus()))) {
+                        job.setStatus("interrupted");
+                        job.setStage(recoveredStage(previousStatus, job.getStage()));
+                        job.setErrorJson(interrupted);
+                        job.setFinishedAt(now);
+                        jobs.updateById(job);
+                    }
+                }
+            }
+            // 资料已终态但任务仍在 queued/running 的孤儿任务同样中断。
+            List<ImportJobEntity> orphanJobs = jobs.lambdaQuery()
+                    .in(ImportJobEntity::getStatus, List.of("queued", "running"))
+                    .list();
+            for (ImportJobEntity job : orphanJobs) {
+                job.setStatus("interrupted");
+                job.setErrorJson(interrupted);
+                job.setFinishedAt(now);
+                jobs.updateById(job);
+            }
+            return documents.lambdaQuery()
+                    .eq(DocumentEntity::getStatus, "deleting")
+                    .select(DocumentEntity::getId)
+                    .list()
+                    .stream().map(row -> UUID.fromString(row.getId())).toList();
+        });
+        deleted.forEach(this::enqueueCleanup);
     }
 
     @PreDestroy
     public void shutdown() {
         workers.shutdownNow();
+    }
+
+    /** 文件在事务外删除；失败保持 deleting 并可重试，成功后清衍生数据并落墓碑。 */
+    private void cleanup(UUID documentId) {
+        DocumentEntity document = documents.getById(key(documentId));
+        if (document == null || !"deleting".equals(document.getStatus())) return;
+        UUID courseId = UUID.fromString(document.getKnowledgeBaseId());
+        try {
+            Path file = resolved(document.getStorageRelpath());
+            Files.deleteIfExists(file);
+        } catch (IOException | RuntimeException ex) {
+            LOG.error("资料 {} 原文件清理失败", documentId, ex);
+            markCleanupFailed(documentId);
+            return;
+        }
+        // 原文件已删除，衍生数据的数据库清理同样可能失败；必须落 DELETE_FAILED 并保持 deleting 可重试，
+        // 否则异常逃逸执行器后资料会无声地卡在 deleting，调用方无法区分活跃清理与已放弃清理。
+        try {
+            locks.withLock(courseId, () -> {
+                transactions.execute(() -> {
+                    DocumentEntity current = documents.getById(key(documentId));
+                    if (current == null || !"deleting".equals(current.getStatus())) return null;
+                    List<String> ids = chunkIds(documentId);
+                    if (!ids.isEmpty()) {
+                        embeddings.lambdaUpdate().in(ChunkEmbeddingEntity::getChunkId, ids).remove();
+                    }
+                    chunks.lambdaUpdate().eq(ChunkEntity::getDocumentId, key(documentId)).remove();
+                    pages.lambdaUpdate().eq(DocumentPageEntity::getDocumentId, key(documentId)).remove();
+                    Instant now = Instant.now();
+                    current.setStatus("deleted");
+                    current.setDeletedAt(now);
+                    current.setUpdatedAt(now);
+                    documents.updateById(current);
+                    // MP 默认 updateById 忽略 null 字段；失败资料的 error_json 非空，
+                    // 必须显式 SET error_json = NULL，否则墓碑上残留旧的失败信息。
+                    documents.lambdaUpdate().eq(DocumentEntity::getId, current.getId())
+                            .set(DocumentEntity::getErrorJson, null).update();
+                    if (current.getActiveJobId() != null) {
+                        ImportJobEntity job = jobs.getById(current.getActiveJobId());
+                        if (job != null && !isTerminal(job.getStatus())) {
+                            job.setStatus("cancelled");
+                            job.setFinishedAt(now);
+                            jobs.updateById(job);
+                        }
+                    }
+                    return null;
+                });
+                index.invalidate(courseId);
+                return null;
+            });
+        } catch (RuntimeException ex) {
+            LOG.error("资料 {} 衍生数据清理失败", documentId, ex);
+            markCleanupFailed(documentId);
+        }
+    }
+
+    private void markCleanupFailed(UUID documentId) {
+        transactions.execute(() -> {
+            DocumentEntity current = documents.getById(key(documentId));
+            if (current == null || !"deleting".equals(current.getStatus())) return null;
+            current.setErrorJson(ModelJson.MAPPER.writeValueAsString(
+                    new ServiceException("DELETE_FAILED", 500, "原文件或衍生数据清理失败，可重试清理", true).asError()));
+            current.setUpdatedAt(Instant.now());
+            documents.updateById(current);
+            return null;
+        });
+    }
+
+    private static boolean isTerminal(String status) {
+        return "completed".equals(status) || "failed".equals(status)
+                || "interrupted".equals(status) || "cancelled".equals(status);
+    }
+
+    /**
+     * 中断恢复时的任务阶段：按中断前资料状态回推，而不是无条件写 indexing。
+     * parseAndStore 在 PDF 提取期间不推进阶段，若强行标成 indexing，
+     * 轮询会看到"已开始向量化"的假进度（此时没有任何页与片段落库）。
+     */
+    private static String recoveredStage(String previousStatus, String jobStage) {
+        return switch (previousStatus == null ? "" : previousStatus) {
+            case "parsing" -> "parsing";
+            case "indexing" -> "indexing";
+            case "queued" -> "queued";
+            // 资料状态不是已知在途值时，沿用任务已落库的阶段，仅对缺失/非法值兜底为 queued。
+            default -> isKnownStage(jobStage) ? jobStage : "queued";
+        };
+    }
+
+    private static boolean isKnownStage(String stage) {
+        return "queued".equals(stage) || "parsing".equals(stage)
+                || "indexing".equals(stage) || "publishing".equals(stage);
+    }
+
+    private Path resolved(String relpath) {
+        Path file = dataRoot.resolve(relpath).normalize();
+        if (!file.startsWith(dataRoot)) throw new ServiceException("INVALID_REQUEST", 422, "存储路径不合法", false);
+        return file;
     }
 
     private void run(UUID documentId) {
