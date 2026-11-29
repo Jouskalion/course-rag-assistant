@@ -96,7 +96,7 @@ watch([pdf, displayedPage, canvasHost, renderAttempt], async ([document, pageNo,
 
 <template>
   <div class="pdf-viewer">
-    <p v-if="opening" class="muted" role="status">正在读取完整 PDF…</p>
+    <p v-if="opening" class="document-status-note" role="status">正在读取完整 PDF…</p>
     <RequestError v-if="openError" :error="openError" unavailable-message="原 PDF 接口尚未实现（HTTP 501）。">
       <button type="button" class="button button--small" @click="openAttempt++">重新加载 PDF</button>
     </RequestError>
@@ -108,7 +108,7 @@ watch([pdf, displayedPage, canvasHost, renderAttempt], async ([document, pageNo,
         <button type="button" class="button button--small" :disabled="displayedPage >= pdf.numPages"
           @click="pageNumber = displayedPage + 1">下一页</button>
       </nav>
-      <p v-if="rendering" class="muted" role="status">正在渲染第 {{ displayedPage }} 页…</p>
+      <p v-if="rendering" class="document-status-note" role="status">正在渲染第 {{ displayedPage }} 页…</p>
       <RequestError v-if="renderError" :error="renderError">
         <button type="button" class="button button--small" @click="renderAttempt++">重新渲染本页</button>
       </RequestError>

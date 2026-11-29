@@ -9,6 +9,7 @@ import RequestError from './RequestError.vue';
 const props = defineProps<{ courseId: string; importStatuses: Readonly<Record<string, string>> }>();
 const emit = defineEmits<{ inspect: [documentId: string] }>();
 const uploads = useDocumentUploads();
+const fileInput = ref<HTMLInputElement | null>(null);
 const selectionError = ref('');
 const batch = computed(() => uploads.batches[props.courseId] ?? []);
 const hasSelection = computed(() => batch.value.some(entry => entry.state === 'selected'));
@@ -88,9 +89,13 @@ async function clearBatch() {
       <h2 id="upload-heading">上传资料</h2>
     </div>
     <div class="document-content">
-      <p id="pdf-upload-limits" class="muted">每批最多 5 份 PDF，每份不超过 20 MiB。</p>
-      <input v-if="!batch.length" type="file" accept=".pdf,application/pdf" multiple
-        aria-label="选择 PDF 文件" aria-describedby="pdf-upload-limits" @change="chooseFiles" />
+      <p id="pdf-upload-limits" class="document-status-note">每批最多 5 份 PDF，每份不超过 20 MiB。</p>
+      <div v-if="!batch.length" class="button-group">
+        <button class="button" type="button" aria-describedby="pdf-upload-limits" @click="fileInput?.click()">
+          选择 PDF 文件
+        </button>
+        <input ref="fileInput" type="file" accept=".pdf,application/pdf" multiple hidden @change="chooseFiles" />
+      </div>
       <p v-if="selectionError" class="field-error" role="alert">{{ selectionError }}</p>
 
       <template v-if="batch.length">
@@ -98,7 +103,7 @@ async function clearBatch() {
           <li v-for="entry in batch" :key="entry.requestId">
             <div class="upload-entry-heading">
               <strong>{{ entry.name }}</strong>
-              <span class="muted" role="status">
+              <span class="upload-entry-status" :data-state="entry.state" role="status">
                 {{ status[entry.state] }}<template v-if="entry.accepted && importStatuses[entry.accepted.document.id]">
                   · {{ importStatuses[entry.accepted.document.id] }}
                 </template>
@@ -119,12 +124,12 @@ async function clearBatch() {
           </li>
         </ul>
         <template v-if="hasUnconfirmed">
-          <p class="muted">优先重传原请求。清除本批前，请刷新当前课程的资料列表并核对。原请求仍可能在后端处理。</p>
+          <p class="document-status-note">优先重传原请求。清除本批前，请刷新当前课程的资料列表并核对。原请求仍可能在后端处理。</p>
           <RequestError v-if="reviewError" :error="reviewError"
             unavailable-message="资料列表接口尚未实现（HTTP 501），暂时无法核对这批上传。" />
           <div v-else-if="reviewedList" class="import-progress">
             <p>本次刷新共读取 {{ reviewedList.total }} 份资料。请核对下列同名记录。</p>
-            <ul class="document-warnings">
+            <ul class="upload-review-results">
               <li v-for="{ entry, documents } in reviewMatches" :key="entry.requestId">
                 {{ entry.name }}
                 <span v-if="!documents.length"> · 本次刷新未找到同名资料</span>
@@ -136,7 +141,7 @@ async function clearBatch() {
               </li>
             </ul>
           </div>
-          <p v-if="reviewNotice" role="status">{{ reviewNotice }}</p>
+          <p v-if="reviewNotice" class="document-status-note" role="status">{{ reviewNotice }}</p>
         </template>
         <div class="button-group">
           <button v-if="hasSelection" class="button button--primary" type="button"

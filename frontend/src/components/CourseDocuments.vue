@@ -220,7 +220,7 @@ function formatFileSize(bytes: number) {
           </div>
           <ul v-else class="course-list">
             <li v-for="item in list.data.value.items" :key="item.id">
-              <button class="course-row document-row" type="button" :aria-pressed="selectedId === item.id"
+              <button class="button document-row" type="button" :aria-pressed="selectedId === item.id"
                 @click="selectDocument(item.id)">
                 <span class="course-row-name">{{ item.file_name }}</span>
                 <span class="course-row-meta">{{ documentStatus[item.status] }} · {{ formatFileSize(item.file_size_bytes) }}</span>
@@ -256,9 +256,9 @@ function formatFileSize(bytes: number) {
         <div v-else-if="document" class="document-content">
           <div class="document-overview">
             <h3>{{ document.file_name }}</h3>
-            <p class="muted">{{ formatFileSize(document.file_size_bytes) }} · {{ documentStatus[document.status] }}</p>
+            <p class="document-status-note">{{ formatFileSize(document.file_size_bytes) }} · {{ documentStatus[document.status] }}</p>
           </div>
-          <div v-if="selectedJob" class="import-progress" aria-label="导入任务">
+          <div v-if="selectedJob" class="import-progress" :data-state="selectedJob.status" aria-label="导入任务">
             <p>{{ jobStatus[selectedJob.status] }} · {{ jobStage[selectedJob.stage] }}</p>
             <dl>
               <div><dt>已处理页</dt><dd>{{ selectedJob.pages_processed }} / {{ selectedJob.pages_total ?? '未知' }}</dd></div>
@@ -278,7 +278,7 @@ function formatFileSize(bytes: number) {
 
           <section class="document-section" aria-labelledby="page-text-heading">
             <h4 id="page-text-heading">逐页文字</h4>
-            <p v-if="!extractedPages" class="muted">当前资料暂无已提取页面。</p>
+            <p v-if="!extractedPages" class="document-status-note">当前资料暂无已提取页面。</p>
             <template v-else>
               <nav class="pdf-controls" aria-label="提取文字翻页">
                 <button class="button button--small" type="button" :disabled="pageNumber <= 1"
@@ -287,33 +287,33 @@ function formatFileSize(bytes: number) {
                 <button class="button button--small" type="button" :disabled="pageNumber >= extractedPages"
                   @click="pageNumber++">下一页</button>
               </nav>
-              <p v-if="pageText.pending.value" class="muted" role="status">正在读取本页文字…</p>
+              <p v-if="pageText.pending.value" class="document-status-note" role="status">正在读取本页文字…</p>
               <RequestError v-else-if="pageText.error.value" :error="pageText.error.value"
                 unavailable-message="逐页文字接口尚未实现（HTTP 501）。">
                 <button class="button button--small" type="button" @click="readPageText">重试</button>
               </RequestError>
               <template v-else-if="pageText.data.value">
-                <p class="muted">{{ pageText.data.value.char_count }} 个字符</p>
+                <p class="document-status-note">{{ pageText.data.value.char_count }} 个字符</p>
                 <pre v-if="pageText.data.value.text" class="document-text">{{ pageText.data.value.text }}</pre>
-                <p v-else class="muted">本页没有可提取文字。</p>
+                <p v-else class="document-status-note">本页没有可提取文字。</p>
               </template>
             </template>
           </section>
 
           <section class="document-section" aria-labelledby="document-chunks-heading">
             <h4 id="document-chunks-heading">文本片段</h4>
-            <p v-if="chunks.pending.value" class="muted" role="status">正在读取片段…</p>
+            <p v-if="chunks.pending.value" class="document-status-note" role="status">正在读取片段…</p>
             <RequestError v-else-if="chunks.error.value" :error="chunks.error.value"
               unavailable-message="片段查询接口尚未实现（HTTP 501）。">
               <button class="button button--small" type="button" @click="readChunks()">重试</button>
             </RequestError>
             <template v-else-if="chunks.data.value">
-              <p v-if="!chunks.data.value.items.length" class="muted">当前资料暂无片段。</p>
+              <p v-if="!chunks.data.value.items.length" class="document-status-note">当前资料暂无片段。</p>
               <ul v-else class="chunk-list">
                 <li v-for="chunk in chunks.data.value.items" :key="chunk.id">
                   <details>
                     <summary>片段 {{ chunk.ordinal + 1 }} · 第 {{ chunk.page_no }} 页</summary>
-                    <p class="muted">码点 {{ chunk.char_start }} 至 {{ chunk.char_end }}（右端不含）</p>
+                    <p class="document-status-note">码点 {{ chunk.char_start }} 至 {{ chunk.char_end }}（右端不含）</p>
                     <pre class="document-text">{{ chunk.text }}</pre>
                     <button class="button button--small" type="button" @click="pageNumber = chunk.page_no">
                       前往第 {{ chunk.page_no }} 页
