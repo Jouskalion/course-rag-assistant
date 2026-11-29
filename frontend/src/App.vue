@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import campusMark from './assets/campus-mark.svg';
 import HealthPanel from './components/HealthPanel.vue';
 import { useWorkspace } from './stores/workspace';
 
@@ -15,8 +16,11 @@ const sections = [
   <div class="app-shell">
     <aside class="sidebar">
       <RouterLink to="/" class="brand" aria-label="课程资料智能问答系统首页">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>课程资料<br />智能问答系统</span>
+        <img :src="campusMark" class="brand-mark" alt="" width="120" height="120" />
+        <span class="brand-name">
+          <span>课程资料</span>
+          <span>智能问答系统</span>
+        </span>
       </RouterLink>
 
       <nav class="site-nav" aria-label="主导航">
@@ -29,7 +33,7 @@ const sections = [
     </aside>
 
     <main class="main-area" id="main-content">
-      <div class="workspace-context">
+      <div v-if="$route.path !== '/'" class="workspace-context">
         <span>当前课程</span>
         <strong>{{ workspace.course?.name ?? '未选择' }}</strong>
       </div>

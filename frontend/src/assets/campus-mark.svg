@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" fill="none">
+  <title>课程工作台项目标记</title>
+  <defs>
+    <linearGradient id="ice" x1="56" y1="6" x2="56" y2="92" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#90b6d9"/>
+      <stop offset=".52" stop-color="#d0e4f5"/>
+      <stop offset="1" stop-color="#f6faff"/>
+    </linearGradient>
+    <clipPath id="disc">
+      <circle cx="56" cy="49" r="42"/>
+    </clipPath>
+  </defs>
+  <circle cx="56" cy="49" r="42" fill="#ffffff"/>
+  <g clip-path="url(#disc)" opacity=".75">
+    <circle cx="56" cy="49" r="42" fill="url(#ice)"/>
+    <path d="M9 62 31 10 36 35 24 69Z" fill="#a6c8e5"/>
+    <path d="M72 0 105 29 87 51 75 33Z" fill="#bad6ec"/>
+    <path d="m12 72 31-17 21 9-5 28H31Z" fill="#e4f0fa"/>
+    <path d="m70 61 30-17 8 45-40 2Z" fill="#dfedf8"/>
+    <path d="M9 62 36 35 31 10m41-10 3 33 12 18 18-22M12 72l31-17 21 9 6-3 30-17" stroke="#6495c4" opacity=".6"/>
+  </g>
+  <circle cx="56" cy="49" r="37.5" stroke="#f6faff" opacity=".78"/>
+  <path d="M39 87.4a42 42 0 1 1 34 0" stroke="#245b94" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M9 39a48 48 0 0 1 14-25m80 45a48 48 0 0 1-14 25" stroke="#6495c4" stroke-width="1.15" stroke-linecap="round"/>
+  <path d="m96 14 3.5 3.5-3.5 3.5-3.5-3.5ZM16 75l3 3-3 3-3-3Z" fill="#6495c4"/>
+  <g transform="translate(56 35) scale(.5 .64) translate(-56 -33)"
+    fill="none" stroke="#245b94" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M56 22c-4.9-4.4-10.2-5.7-16-6.9-.7 3.5-1.8 6.7-3.1 10.4-5.8.1-9.9 5.1-13 9.4 5.9 1.5 8.2 6.3 16.8 5.4 2.8 6.7 10.2 10.1 15.3 10.1s12.5-3.4 15.3-10.1c8.6.9 10.9-3.9 16.8-5.4-3.1-4.3-7.2-9.3-13-9.4-1.3-3.7-2.4-6.9-3.1-10.4-5.8 1.2-11.1 2.5-16 6.9Z"/>
+    <path d="M36.9 25.5c5.4-.2 8 5.4 9.2 9.9m29-9.9c-5.4-.2-8 5.4-9.2 9.9"/>
+    <path d="M56 37.7c-3.8-5.1-13.2-4.3-13.2 1.7 0 4.8 7.6 7.3 13.2 10.4 5.6-3.1 13.2-5.6 13.2-10.4 0-6-9.4-6.8-13.2-1.7Z"/>
+    <path d="m56 34-4.6-5.6m4.6 5.6 4.6-5.6m-4.6 3.7v-7"/>
+    <g fill="#245b94" stroke="none">
+      <circle cx="51.3" cy="27.7" r="1.65"/>
+      <circle cx="56" cy="24.4" r="1.65"/>
+      <circle cx="60.7" cy="27.7" r="1.65"/>
+    </g>
+  </g>
+  <g stroke="#245b94" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M26 78h60M29 76V66m10 10V62m11 14V61m12 15V61m11 15V62m10 14V66" stroke-width="2.5"/>
+    <path d="M28 67h11m34 0h11M38 63h13m10 0h13m-25-1 3-3h8l3 3m-12 3h10" stroke-width="2"/>
+    <path d="m26 65 3-3 3 3Zm10-4 3-3 3 3Zm11-1 3-3 3 3Zm12 0 3-3 3 3Zm11 1 3-3 3 3Zm10 4 3-3 3 3Z" fill="#245b94" stroke-width=".75"/>
+  </g>
+  <path d="M30 99h7m38 0h7" stroke="#6495c4" stroke-linecap="round"/>
+  <text x="57" y="104" fill="#194675" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif"
+    font-size="13" font-weight="600" letter-spacing="2">1918</text>
+</svg>
