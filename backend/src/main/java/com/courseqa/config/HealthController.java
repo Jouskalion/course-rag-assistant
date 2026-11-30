@@ -12,7 +12,7 @@ public class HealthController {
     @GetMapping("/health")
     public Health getHealth() throws Exception {
         try (var connection=source.getConnection()) {
-            return new Health("ok","0.1.0","skeleton",connection.isValid(1),models.configured());
+            return new Health("ok","0.1.0","application",connection.isValid(1),models.configured());
         }
     }
 }

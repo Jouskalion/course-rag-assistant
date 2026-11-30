@@ -5,7 +5,19 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const api=JSON.parse(fs.readFileSync(path.join(root,'contracts/openapi.json'),'utf8'));
 const check=process.argv.includes('--check');
 let bad=false;
-function out(file,text){const p=path.join(root,file);if(check){if(!fs.existsSync(p)||fs.readFileSync(p,'utf8')!==text){console.error('契约生成文件不一致: '+file);bad=true;}}else{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,text);}}
+function out(file, text) {
+  const target = path.join(root, file);
+  if (check) {
+    const actual = fs.existsSync(target) ? fs.readFileSync(target, 'utf8').replaceAll('\r\n', '\n') : null;
+    if (actual !== text) {
+      console.error('契约生成文件不一致: ' + file);
+      bad = true;
+    }
+    return;
+  }
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, text);
+}
 const camel=s=>s.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
 function core(s){return s.anyOf?s.anyOf.find(v=>v.type!=='null'):s;}
 function nullable(s){return !!s.anyOf || Array.isArray(s.type)&&s.type.includes('null');}

@@ -21,14 +21,22 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ModelHttpClient implements AutoCloseable {
-    private final String baseUrl;
-    private final String apiKey;
+    private record Endpoint(String baseUrl, String apiKey) {
+        boolean configured() { return !baseUrl.isBlank() && !apiKey.isBlank(); }
+    }
+    private final Endpoint embedding;
+    private final Endpoint generation;
+    private final boolean deepSeek;
     private HttpClient client;
     private boolean closed;
 
     public ModelHttpClient(Environment environment) {
-        baseUrl = setting(environment, "app.model.base-url", "MODEL_BASE_URL");
-        apiKey = setting(environment, "app.model.api-key", "DASHSCOPE_API_KEY");
+        embedding = new Endpoint(setting(environment, "app.model.base-url", "MODEL_BASE_URL"),
+                setting(environment, "app.model.api-key", "DASHSCOPE_API_KEY"));
+        deepSeek = environment.getProperty("app.model.generation-model", "").startsWith("deepseek-");
+        generation = deepSeek
+                ? new Endpoint("https://api.deepseek.com", setting(environment, "app.model.generation-api-key", "DEEPSEEK_API_KEY"))
+                : embedding;
     }
 
     private static String setting(Environment environment, String key, String fallback) {
@@ -36,7 +44,9 @@ public class ModelHttpClient implements AutoCloseable {
         return value.isEmpty() ? environment.getProperty(fallback, "").strip() : value;
     }
 
-    public boolean configured() { return !baseUrl.isBlank() && !apiKey.isBlank(); }
+    public boolean configured() { return embedding.configured() && generation.configured(); }
+
+    boolean usesDeepSeek() { return deepSeek; }
 
     public String post(String endpoint, String jsonBody, Deadline deadline) {
         if (Thread.currentThread().isInterrupted()) throw interrupted();
@@ -47,21 +57,24 @@ public class ModelHttpClient implements AutoCloseable {
         long budget = Math.min(TimeUnit.SECONDS.toNanos(30), deadline.deadlineNanos() - now);
         if (budget <= 0) throw timeout();
         long end = now + budget;
-        if (!configured()) throw notConfigured();
+        boolean embeddingRequest = "embeddings".equals(endpoint);
+        Endpoint target = embeddingRequest ? embedding : generation;
+        if (!target.configured()) throw notConfigured(embeddingRequest);
         HttpRequest request;
         try {
+            String baseUrl = target.baseUrl();
             URI base = URI.create(baseUrl);
             if (base.getHost() == null || !("http".equalsIgnoreCase(base.getScheme()) || "https".equalsIgnoreCase(base.getScheme()))
                     || base.getUserInfo() != null || base.getQuery() != null || base.getFragment() != null) {
-                throw notConfigured();
+                throw notConfigured(embeddingRequest);
             }
             URI uri = URI.create((baseUrl.endsWith("/") ? baseUrl : baseUrl + "/") + endpoint);
             request = HttpRequest.newBuilder(uri).timeout(Duration.ofNanos(budget))
-                    .header("Authorization", "Bearer " + apiKey)
+                    .header("Authorization", "Bearer " + target.apiKey())
                     .header("Content-Type", "application/json; charset=UTF-8")
                     .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8)).build();
         } catch (IllegalArgumentException ex) {
-            throw notConfigured();
+            throw notConfigured(embeddingRequest);
         }
 
         CompletableFuture<HttpResponse<String>> pending;
@@ -118,8 +131,9 @@ public class ModelHttpClient implements AutoCloseable {
         return failure;
     }
 
-    private static ServiceException notConfigured() {
-        return new ServiceException("MODEL_NOT_CONFIGURED", 503, "请配置可用的后端模型地址和密钥", false);
+    private static ServiceException notConfigured(boolean embeddingRequest) {
+        String kind = embeddingRequest ? "向量" : "生成";
+        return new ServiceException("MODEL_NOT_CONFIGURED", 503, "请检查后端" + kind + "模型的地址和密钥", false);
     }
     private static ServiceException timeout() {
         return new ServiceException("MODEL_TIMEOUT", 504, "模型请求已超过执行期限", true);

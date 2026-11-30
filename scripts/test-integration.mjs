@@ -1,0 +1,374 @@
+// node scripts/test-integration.mjs [--browser] [--live-chat | --live]
+// Run after scripts/build.ps1. All courses, documents and SQLite files belong to a temporary test home.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import fs from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { checkBrowser } from './test-browser.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const backend = path.join(root, 'backend');
+const jar = path.join(backend, 'target', 'course-rag-backend.jar');
+const liveChat = process.argv.includes('--live-chat');
+const liveAll = process.argv.includes('--live');
+assert.ok(process.argv.slice(2).every(s => ['--live-chat', '--live', '--browser'].includes(s)) && !(liveAll && liveChat), 'Choose one test mode');
+await fs.access(jar);
+const home = await fs.mkdtemp(path.join(os.tmpdir(), 'courseqa-integration-'));
+const requestFetch = globalThis.fetch;
+const academicCode = 'CEDAR-417';
+const question = 'What is the exact archive code printed in the database lab handout?';
+const fixedAnswer = 'The database lab archive code is ' + academicCode + '.';
+const signal = new AbortController().signal;
+let base;
+let app;
+let exited;
+let appLogs = '';
+let stages = 0;
+
+function pass(name) { console.log('PASS ' + (++stages) + '  ' + name); }
+
+function pdf(pages) {
+  // A valid PDF with a real cross-reference table and a separately addressable text stream per page.
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count ' + pages.length + ' /Kids [' + pages.map((_, i) => (4 + i * 2) + ' 0 R').join(' ') + '] >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  pages.forEach((line, i) => {
+    const content = 'BT /F1 13 Tf 40 720 Td (' + line.replace(/[\\()]/g, '\\$&') + ') Tj ET\n';
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + (5 + i * 2) + ' 0 R >>', '<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream');
+  });
+  let text = '%PDF-1.4\n';
+  const offsets = [0];
+  objects.forEach((value, index) => { offsets.push(text.length); text += (index + 1) + ' 0 obj\n' + value + '\nendobj\n'; });
+  const xref = text.length;
+  text += 'xref\n0 ' + offsets.length + '\n0000000000 65535 f \n';
+  for (const offset of offsets.slice(1))
+    text += String(offset).padStart(10, '0') + ' 00000 n \n';
+  return Buffer.from(text + 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n', 'ascii');
+}
+
+const fixture = { badVectors: false, rejectChat: false, pause: null };
+
+function vector(text) {
+  const result = Array(1024).fill(0);
+  for (const word of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) {
+    const slot = [...word].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % result.length;
+    result[slot]++;
+  }
+  result[0] += 0.01;
+  return result;
+}
+
+async function modelReply(req, res) {
+  assert.equal(req.headers.authorization, 'Bearer integration-fixture');
+  let raw = '';
+  for await (const part of req)
+    raw += part;
+  const body = JSON.parse(raw);
+  let result;
+  if (req.url === '/v1/embeddings') {
+    assert.equal(body.model, 'text-embedding-v4');
+    assert.equal(body.dimensions, 1024);
+    assert.ok(body.input.length >= 1 && body.input.length <= 10);
+    const data = body.input.map((text, index) => ({ index, embedding: fixture.badVectors ? [0] : vector(text) })).reverse();
+    result = { model: body.model, data, usage: { prompt_tokens: 5 } };
+  } else {
+    assert.equal(req.url, '/v1/chat/completions');
+    assert.equal(body.model, 'qwen3.5-plus');
+    assert.equal(body.enable_thinking, false);
+    assert.equal(body.response_format.type, 'json_object');
+    if (fixture.rejectChat) {
+      res.writeHead(503).end();
+      return;
+    }
+    const input = JSON.parse(body.messages[1].content);
+    let reply;
+    if (input.history) {
+      reply = { needs_clarification: false, standalone_question: input.question, message: null };
+    } else {
+      if (fixture.pause) {
+        fixture.pause.markEntered();
+        await fixture.pause.resume;
+      }
+      const evidence = input.evidence.find(hit => hit.text.includes(academicCode));
+      reply = evidence ? { answer_status: 'answered', answer_blocks: [{ text: fixedAnswer, source_ids: [evidence.source_id] }], message: null }
+        : { answer_status: 'insufficient_evidence', answer_blocks: [], message: 'No matching passage.' };
+    }
+    result = { model: body.model, choices: [{ message: { content: JSON.stringify(reply) } }], usage: { prompt_tokens: 18, completion_tokens: 7 } };
+  }
+  res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));
+}
+
+const model = createServer((req, res) => modelReply(req, res).catch(error => {
+  console.error('Provider fixture assertion:', error.message);
+  res.writeHead(500).end();
+}));
+
+async function frontendApi() {
+  const require = createRequire(path.join(root, 'frontend', 'package.json'));
+  const ts = require('typescript');
+  const apiDir = path.join(root, 'frontend', 'src', 'api');
+  const compiled = path.join(home, 'client');
+  await fs.mkdir(compiled);
+  for (const file of await fs.readdir(apiDir)) {
+    if (!file.endsWith('.ts'))
+      continue;
+    const source = await fs.readFile(path.join(apiDir, file), 'utf8');
+    const out = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+    await fs.writeFile(path.join(compiled, file.slice(0, -3) + '.js'), out.outputText);
+  }
+  return Object.assign({}, ...['knowledgeBases', 'documents', 'retrieval', 'qa'].map(name => require(path.join(compiled, name + '.js'))));
+}
+
+async function start() {
+  const args = ['-Djdk.httpclient.disableRetryConnect=true', '-Djdk.httpclient.enableAllMethodRetry=false',
+    '-jar', jar, '--server.port=0', '--server.address=127.0.0.1', '--app.home=' + home];
+  if (!liveAll)
+    args.push('--app.model.base-url=http://127.0.0.1:' + model.address().port + '/v1', '--app.model.api-key=integration-fixture');
+  if (!liveChat && !liveAll)
+    args.push('--app.model.generation-model=qwen3.5-plus', '--spring.config.import=optional:classpath:/no-local-config-in-fixture-mode.yml');
+  else
+    args.push('--app.model.generation-model=deepseek-flash');
+  const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', process.platform === 'win32' ? 'java.exe' : 'java') : 'java';
+  appLogs = '';
+  app = spawn(java, args, { cwd: backend, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  exited = once(app, 'exit');
+  app.stdout.on('data', buf => { appLogs = (appLogs + buf.toString()).slice(-32000); });
+  app.stderr.on('data', buf => { appLogs = (appLogs + buf.toString()).slice(-32000); });
+  for (let i = 0; i < 400; i++) {
+    if (app.exitCode !== null)
+      break;
+    const port = appLogs.match(/Tomcat started on port (\d+)/)?.[1];
+    if (port) {
+      base = 'http://127.0.0.1:' + port;
+      try {
+        if ((await requestFetch(base + '/api/v1/health', { signal: AbortSignal.timeout(1500) })).ok)
+          return;
+      } catch { }
+    }
+    await delay(100);
+  }
+  throw Error('The packaged server did not become reachable. ' + appLogs.slice(-2200));
+}
+
+async function stop() {
+  if (app && app.exitCode === null && app.signalCode === null) {
+    app.kill();
+    await exited;
+  }
+  app = null;
+}
+
+async function until(read, done, label) {
+  const end = Date.now() + 90000;
+  while (Date.now() < end) {
+    const result = await read();
+    if (done(result))
+      return result;
+    await delay(70);
+  }
+  throw Error('Timed out waiting for ' + label);
+}
+
+async function rejected(promise, status, code) {
+  await assert.rejects(promise, error => error.status === status && error.payload?.error?.code === code);
+}
+
+async function checkUploadRollback(api, course, file) {
+  const data = path.join(home, 'data');
+  const directory = path.join(data, 'documents');
+  const before = (await fs.readdir(directory)).sort();
+  const db = new DatabaseSync(path.join(data, 'courseqa.db'));
+  const requestId = randomUUID();
+  try {
+    // Fail the second insert in this isolated test database, after the original PDF was written.
+    db.exec("CREATE TRIGGER fail_test_upload BEFORE INSERT ON import_jobs BEGIN SELECT RAISE(ABORT, 'test upload rollback'); END");
+    await rejected(api.uploadDocument(course, file, requestId, signal), 500, 'INTERNAL_ERROR');
+    assert.equal(db.prepare('SELECT count(*) AS rows FROM documents WHERE upload_client_request_id = ?').get(requestId).rows, 0);
+    assert.deepEqual((await fs.readdir(directory)).sort(), before, 'a rolled-back upload left an unreferenced PDF');
+  } finally {
+    db.exec('DROP TRIGGER IF EXISTS fail_test_upload');
+    db.close();
+  }
+}
+
+async function run() {
+  const api = await frontendApi();
+  // The original frontend helper uses relative URLs. Supply the same origin as a browser.
+  globalThis.fetch = (url, init) => requestFetch(typeof url === 'string' ? new URL(url, base) : url, init);
+  const health = await (await requestFetch(base + '/api/v1/health')).json();
+  assert.equal(health.application_stage, 'application');
+  assert.equal(health.database_ready, true);
+  assert.equal(health.model_configured, true, 'Set up the missing model credentials before running a live test');
+  const html = await (await requestFetch(base + '/')).text();
+  assert.match(html, /<div id="app"><\/div>/);
+  const asset = html.match(/src="([^"]+\.js)"/)?.[1];
+  assert.ok(asset && (await requestFetch(new URL(asset, base))).ok);
+  pass('packaged Vue entry, production assets, Spring and SQLite health');
+  const kb = await api.createKnowledgeBase({ name: '  Integration course  ' });
+  const course = kb.id;
+  assert.equal(kb.name, 'Integration course');
+  assert.equal((await api.getKnowledgeBase(course)).embedding_dimensions, 1024);
+  assert.equal((await api.listKnowledgeBases(1, 20)).total, 1);
+  assert.equal((await api.updateKnowledgeBase(course, { name: 'Database lab', description: 'integration' })).name, 'Database lab');
+  pass('course creation, listing, detail and edit');
+  const conversation = (spec) => api.createConversation({ knowledge_base_id: course, ...spec }, signal);
+  await rejected(conversation({ scope: 'all' }), 422, 'EMPTY_SCOPE');
+  pass('empty course cannot open a fixed-scope conversation');
+  const primary = pdf(['This handout introduces transactions and scheduling.', fixedAnswer]);
+  const file = new File([primary], 'database-lab.pdf', { type: 'application/pdf' });
+  const key = randomUUID();
+  const accepted = await api.uploadDocument(course, file, key, signal);
+  assert.equal(accepted.document.status, 'queued');
+  assert.equal(accepted.job.stage, 'queued');
+  const doc = accepted.document.id;
+  const waitDoc = id => until(() => api.getDocument(id, signal), d => ['ready', 'failed', 'interrupted'].includes(d.status), 'document import');
+  const ready = await waitDoc(doc);
+  assert.equal(ready.status, 'ready', JSON.stringify(ready.error));
+  const job = await api.getImportJob(accepted.job.id, signal);
+  assert.equal(job.status, 'completed');
+  assert.equal(job.chunks_embedded, ready.chunk_count);
+  assert.equal(ready.page_count, 2);
+  pass('PDF upload, parsing, indexing, job progress and ready publication');
+  const chunks = await api.listDocumentChunks(doc, 1, 100, signal);
+  assert.equal(chunks.items.length, 2);
+  const page = await api.getDocumentPage(doc, 2, signal);
+  const hit = chunks.items.find(c => c.page_no === 2);
+  assert.equal([...page.text].slice(hit.char_start, hit.char_end).join(''), hit.text);
+  assert.deepEqual(Buffer.from(await api.getDocumentPdf(doc, signal)), primary);
+  assert.deepEqual((await api.listAllDocuments(course, signal)).map(d => d.id), [doc]);
+  pass('page numbers, original PDF bytes, chunks and complete frontend document list');
+  await checkUploadRollback(api, course, file);
+  pass('failed import job creation rolls back both the database row and the saved PDF');
+  const same = await api.uploadDocument(course, file, key, signal);
+  assert.equal(same.document.id, doc);
+  assert.equal(same.job.id, accepted.job.id);
+  await rejected(api.uploadDocument(course, new File([primary], 'different.pdf'), key, signal), 409, 'IDEMPOTENCY_CONFLICT');
+  await rejected(api.uploadDocument(course, new File(['invalid'], 'bad.pdf'), randomUUID(), signal), 415, 'INVALID_PDF');
+  pass('replayed upload, content conflict and invalid PDF rejection');
+  const foreign = await api.createKnowledgeBase({ name: 'Other course' });
+  const search = (strategy, ids = [doc], kbId = course, query = question) => api.searchDocuments({ knowledge_base_id: kbId, document_ids: ids,
+    query, strategy, top_k: 2 }, signal);
+  await rejected(search('bm25', [doc], foreign.id), 422, 'SCOPE_MISMATCH');
+  for (const strategy of ['bm25', 'dense', 'hybrid']) {
+    const result = await search(strategy);
+    assert.ok(result.hits.some(h => h.page_no === 2 && h.text.includes(academicCode)));
+    assert.ok(result.hits.every(h => h.document_id === doc && h.file_name === file.name));
+    pass(strategy + ' returns the selected document and its actual second page');
+  }
+  assert.deepEqual((await search('bm25', [doc], course, 'qzxwvuunfindable')).hits, []);
+  const c = await conversation({ scope: 'all', title: 'Office hours' });
+  const cid = c.id;
+  assert.deepEqual(c.document_ids, [doc]);
+  assert.equal((await api.renameConversation(cid, 'Lab discussion', signal)).title, 'Lab discussion');
+  assert.equal((await api.listConversations(course, 1, 20, signal)).items[0].id, cid);
+  pass('conversation creation, immutable scope, rename and pagination');
+  const ask = (id, q = question) => api.createTurn(cid, { client_request_id: id, question: q, strategy: 'bm25', top_k: 2 }, signal);
+  const waitTurn = id => until(() => api.getTurn(id, signal), t => t.finished_at !== null, 'answer');
+  const id = randomUUID();
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  if (!liveChat && !liveAll)
+    fixture.pause = { markEntered: entered.resolve, resume: release.promise };
+  const first = await ask(id);
+  if (fixture.pause) {
+    try {
+      await Promise.race([entered.promise, delay(10000, undefined, { ref: false }).then(() => { throw Error('generation gate timed out'); })]);
+      assert.equal((await ask(id)).id, first.id);
+      await rejected(ask(randomUUID()), 409, 'CONVERSATION_BUSY');
+      await rejected(api.deleteConversation(cid, signal), 409, 'CONVERSATION_BUSY');
+      pass('concurrent replay reuses the in-flight question; second question and deletion are blocked');
+    } finally {
+      fixture.pause = null;
+      release.resolve();
+    }
+  }
+  const answer = await waitTurn(first.id);
+  assert.equal(answer.status, 'answered', JSON.stringify(answer.error ?? answer.message));
+  assert.ok(answer.answer_blocks.some(b => b.text.includes(academicCode)));
+  const citation = answer.citations.find(s => s.document_id === doc && s.page_no === 2 && s.excerpt.includes(academicCode));
+  assert.ok(citation?.source_available && answer.answer_blocks.some(b => b.citation_ids.includes(citation.citation_id)));
+  assert.ok(page.text.includes(citation.excerpt));
+  pass('answer contains CEDAR-417; its citation opens the same text on page 2');
+  assert.equal((await ask(id)).id, first.id);
+  await rejected(ask(id, 'A different question?'), 409, 'IDEMPOTENCY_CONFLICT');
+  await rejected(api.retryTurn(first.id, { client_request_id: randomUUID() }, signal), 409, 'TURN_NOT_RETRYABLE');
+  const vote = await api.putFeedback(first.id, { rating: 'up', reason: 'helpful', comment: '' }, signal);
+  const updated = await api.putFeedback(first.id, { rating: 'down', reason: 'other', comment: 'check' }, signal);
+  assert.equal(vote.id, updated.id);
+  assert.equal((await api.listTurns(cid, 1, 20, signal)).items[0].feedback.comment, 'check');
+  pass('turn replay, conflict, retry eligibility, history and feedback overwrite');
+  if (!liveChat && !liveAll) {
+    fixture.rejectChat = true;
+    const failed = await waitTurn((await ask(randomUUID())).id);
+    assert.equal(failed.error?.code, 'MODEL_UNAVAILABLE');
+    fixture.rejectChat = false;
+    const request = { client_request_id: randomUUID() };
+    const again = await api.retryTurn(failed.id, request, signal);
+    const retried = await waitTurn(again.id);
+    assert.equal(retried.status, 'answered');
+    assert.equal(retried.retry_of_turn_id, failed.id);
+    assert.equal((await api.retryTurn(failed.id, request, signal)).id, retried.id);
+    pass('provider failure, persisted retry reason, successful idempotent retry');
+    fixture.badVectors = true;
+    const third = await api.uploadDocument(course, new File([pdf(['Another lab note on synchronization.'])], 'second.pdf'), randomUUID(), signal);
+    assert.equal((await waitDoc(third.document.id)).error?.code, 'EMBEDDING_FAILED');
+    fixture.badVectors = false;
+    await api.retryDocument(third.document.id, signal);
+    assert.equal((await waitDoc(third.document.id)).status, 'ready');
+    assert.deepEqual((await api.getConversation(cid, signal)).document_ids, [doc]);
+    await api.deleteDocument(third.document.id, signal);
+    await until(() => api.getDocument(third.document.id, signal), d => d.status === 'deleted', 'second document cleanup');
+    pass('invalid vector, document retry, later upload excluded from original conversation');
+  }
+  await stop();
+  await start();
+  assert.equal((await api.getTurn(first.id, signal)).citations[0].file_name, file.name);
+  assert.equal((await api.getImportJob(accepted.job.id, signal)).status, 'completed');
+  pass('entire server restarted on the same database and original files');
+  await api.updateDocument(doc, { enabled: false }, signal);
+  await rejected(search('bm25'), 409, 'SOURCE_UNAVAILABLE');
+  await rejected(ask(randomUUID()), 409, 'SOURCE_UNAVAILABLE');
+  assert.ok((await api.getTurn(first.id, signal)).citations[0].source_available);
+  await api.updateDocument(doc, { enabled: true }, signal);
+  assert.ok((await search('bm25')).hits.length);
+  pass('disable, cache invalidation, historical PDF access and re-enable');
+  await rejected(api.deleteKnowledgeBase(course), 409, 'KNOWLEDGE_BASE_NOT_EMPTY');
+  await api.deleteDocument(doc, signal);
+  await until(() => api.getDocument(doc, signal), d => d.status === 'deleted', 'document deletion');
+  await rejected(api.getDocumentPdf(doc, signal), 404, 'NOT_FOUND');
+  const history = await api.getTurn(first.id, signal);
+  assert.ok(history.citations.some(s => s.page_no === 2 && !s.source_available && s.excerpt.includes(academicCode)));
+  await api.deleteConversation(cid, signal);
+  await api.deleteKnowledgeBase(course);
+  await api.deleteKnowledgeBase(foreign.id);
+  assert.equal((await api.listKnowledgeBases(1, 20)).total, 0);
+  pass('deletion, preserved citation excerpt, foreign-key cleanup and empty final catalog');
+  if (process.argv.includes('--browser')) {
+    await checkBrowser(base, home, primary, question, academicCode);
+    pass('Chromium UI created a course, uploaded a PDF, asked a question and rendered its second page from the citation');
+  }
+}
+
+try {
+  if (!liveAll) {
+    model.listen(0, '127.0.0.1');
+    await once(model, 'listening');
+  }
+  await start();
+  await run();
+  console.log('PASS complete: ' + stages + ' groups; ' + (liveAll ? 'live embedding and DeepSeek' : liveChat ? 'test embeddings and live DeepSeek' : 'local model protocol fixtures'));
+} finally {
+  globalThis.fetch = requestFetch;
+  await stop();
+  if (model.listening)
+    await new Promise(resolve => model.close(resolve));
+  await fs.rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}

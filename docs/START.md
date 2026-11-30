@@ -28,7 +28,14 @@ npm run dev
 
 ## 模型配置
 
-将 `backend/config/application-local.yml.example` 复制为同目录 `application-local.yml`，保留已有配置。Base URL 从百炼当前地域和工作空间控制台复制，包含 `/compatible-mode/v1`；不要根据旧教程硬编码域名。密钥只放此本机文件或 `DASHSCOPE_API_KEY` 环境变量。前端没有模型密钥。生成模型为 qwen3.5-plus 非思考模式，向量模型 text-embedding-v4，1024 维。实际模型调用尚待 C、D 实现。
+将 `backend/config/application-local.yml.example` 复制为同目录的 `application-local.yml`。当前示例用 DeepSeek 生成回答、改写追问，用百炼生成资料和查询向量。两种服务分别配置。
+
+| 用途 | 本机设置 | 模型 |
+| --- | --- | --- |
+| 问答、改写、修复引用格式 | `DEEPSEEK_API_KEY` 或本机配置的 `app.model.generation-api-key` | `deepseek-flash`，调用官方 `https://api.deepseek.com/chat/completions`，关闭思考 |
+| 资料和问题向量 | `MODEL_BASE_URL` 和 `DASHSCOPE_API_KEY`，或本机配置的 `app.model.base-url` 和 `app.model.api-key` | `text-embedding-v4`，1024 维。使用百炼工作空间提供的完整 OpenAI 兼容基址 |
+
+两个模型都填妥后，健康接口的 `model_configured` 为 true。该字段检查配置是否齐全，联网调用由实际导入和问答验证。已有使用 `qwen3.5-plus` 的配置继续使用原百炼基址和密钥。
 
 ## 开发顺序
 
@@ -71,3 +78,7 @@ npm run dev
 在仓库根运行 `node scripts/generate-contracts.mjs --check`。后端用 `.\mvnw.cmd package`，前端用 `npm ci`、`npm run build`。这些检查用于编译、类型与构建；不代表业务已经完成或经过完整测试。
 
 执行 `scripts/build.ps1` 可先构建前端、复制到后端静态资源并打包 JAR。演示页面采用 hash 路由，统一访问 8000 端口。原始 PDF 和 SQLite 保留在外部 data 目录。
+
+打包后，在仓库根运行 `node scripts/test-integration.mjs --browser`。测试通过前端实际使用的请求函数访问打包服务，并在 Chromium 中通过课程页面上传 PDF、提问和打开引用。测试在临时目录创建独立数据库，模型协议响应由本机测试进程提供。浏览器默认从 Windows 的 Chrome 或 Edge 安装位置查找，也可以设置 `CHROME_BIN`。
+
+`node scripts/test-integration.mjs --live-chat` 使用配置的 DeepSeek 进行一次真实问答，向量由测试进程提供。`node scripts/test-integration.mjs --live` 同时调用已配置的向量服务和 DeepSeek。两种模式只将测试生成的两页讲义及其问题用于外部请求。

@@ -82,9 +82,15 @@ public class HttpChatProvider implements ChatProvider {
     private ChatCall chat(String system, Map<String, ?> data, int budget, Deadline deadline) {
         var messages = List.of(Map.of("role", "system", "content", system),
                 Map.of("role", "user", "content", ModelJson.MAPPER.writeValueAsString(data)));
-        String body = ModelJson.MAPPER.writeValueAsString(Map.of("model", model, "temperature", 0.1,
-                "enable_thinking", false, "response_format", Map.of("type", "json_object"),
-                "max_tokens", budget, "messages", messages));
+        Map<String, Object> parameters = new LinkedHashMap<>();
+        parameters.put("model", model);
+        parameters.put("temperature", 0.1);
+        parameters.put("response_format", Map.of("type", "json_object"));
+        parameters.put("max_tokens", budget);
+        parameters.put("messages", messages);
+        if (client.usesDeepSeek()) parameters.put("thinking", Map.of("type", "disabled"));
+        else parameters.put("enable_thinking", false);
+        String body = ModelJson.MAPPER.writeValueAsString(parameters);
         JsonNode root = ModelJson.parse(client.post("chat/completions", body, deadline));
         JsonNode counts = root.path("usage");
         var usage = new ProviderUsage(tokens(counts.path("prompt_tokens")), tokens(counts.path("completion_tokens")));

@@ -20,6 +20,7 @@ app:
   model:
     base-url: ${MODEL_BASE_URL:}
     api-key: ${DASHSCOPE_API_KEY:}
-    generation-model: qwen3.5-plus
+    generation-model: ${GENERATION_MODEL:qwen3.5-plus}
+    generation-api-key: ${DEEPSEEK_API_KEY:}
     embedding-model: text-embedding-v4
     embedding-dimensions: 1024

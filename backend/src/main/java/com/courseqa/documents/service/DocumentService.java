@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -38,6 +39,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 @Service
 public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEntity> {
@@ -112,14 +115,11 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
             DocumentEntity prior = accepted.document();
             return new UploadResult(false, replay(prior, bytes, fileName));
         }
-        // PDF 解析在事务外执行，产物落库在 parseAndStore 的短事务内。
         UUID documentId = UUID.fromString(accepted.document().getId());
-        parseAndStore(documentId);
-        DocumentEntity fresh = getById(accepted.document().getId());
-        // 解析成功进入 indexing 才投递向量任务；失败资料由 parseAndStore 自行标记。
-        if ("indexing".equals(fresh.getStatus())) importWorker.enqueue(documentId);
-        return new UploadResult(true,
-                new ImportAccepted(toDto(fresh), toJob(jobService.getById(fresh.getActiveJobId()))));
+        var receipt = new ImportAccepted(toDto(accepted.document()),
+                toJob(jobService.getById(accepted.document().getActiveJobId())));
+        importWorker.enqueue(documentId, this::parseAndStore);
+        return new UploadResult(true, receipt);
     }
 
     private ImportAccepted replay(DocumentEntity prior, byte[] bytes, String fileName) {
@@ -330,24 +330,9 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
                 started[0] = true;
                 return null;
             });
-            // parseAndStore 自行取同一课程锁（可重入），解析和切分仍在事务外。
-            if (started[0]) {
-                try {
-                    parseAndStore(documentId);
-                } catch (RuntimeException ex) {
-                    // parseAndStore 只消化 ServiceException；DB 故障等意外异常会逃逸，此时前置事务
-                    // 已把资料置为 queued 并清空错误，若不落终态错误会留下"活跃但无 worker"的资料直到重启。
-                    LOG.error("资料 {} 重试解析失败", documentId, ex);
-                    DocumentEntity retryFailed = getById(key(documentId));
-                    if (retryFailed != null && "queued".equals(retryFailed.getStatus())) {
-                        markFailed(retryFailed, new ServiceException(
-                                "INTERNAL_ERROR", 500, "重试解析失败，请查看本机服务日志", false).asError());
-                    }
-                }
-            }
             return null;
         });
-        if (started[0]) importWorker.enqueue(documentId);
+        if (started[0]) importWorker.enqueue(documentId, this::parseAndStore);
         return new MutationResult(toDto(getById(key(documentId))), started[0]);
     }
 
@@ -394,93 +379,111 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         return new FileSystemResource(file);
     }
 
-    // 解析切分入口：页与片段在短事务内落库；容量检查与预留共用全局写锁，避免并发超额。
+    /** 上传和重试共用导入线程，耗时的 PDF 提取与切分不持有写事务或课程锁。 */
     public void parseAndStore(UUID documentId) {
-        DocumentEntity document = getById(key(documentId));
-        if (document == null) throw notFound("资料不存在");
-        // 上传或重试之外的状态（例如已被删除）不得重新落页和片段，避免复活墓碑。
-        String status = document.getStatus();
-        if (!"queued".equals(status) && !"failed".equals(status) && !"interrupted".equals(status)) return;
-        locks.withLock(UUID.fromString(document.getKnowledgeBaseId()), () -> {
-            // 锁内复核：若删除先提交，旧对象不能把 deleting 复活为 indexing。
-            DocumentEntity locked = getById(key(documentId));
-            String lockedStatus = locked == null ? null : locked.getStatus();
-            if (!"queued".equals(lockedStatus) && !"failed".equals(lockedStatus)
-                    && !"interrupted".equals(lockedStatus)) return null;
-            try {
-                List<ParsedPage> pages = extractor.extract(documentId, resolved(document.getStorageRelpath()));
-                List<ChunkDraft> chunks = chunker.split(documentId, pages);
-                transactions.execute(() -> {
-                    // 检查与预留必须在同一全局写事务内，否则不同课程同时通过检查后各自预留会突破上限。
-                    checkChunkCapacity(chunks.size());
-                    pageService.lambdaUpdate()
-                            .eq(DocumentPageEntity::getDocumentId, key(documentId))
-                            .remove();
-                    chunkService.lambdaUpdate()
-                            .eq(ChunkEntity::getDocumentId, key(documentId))
-                            .remove();
-                    for (ParsedPage page : pages) {
-                        DocumentPageEntity entity = new DocumentPageEntity();
-                        entity.setId(UUID.randomUUID().toString().toLowerCase(Locale.ROOT));
-                        entity.setDocumentId(key(documentId));
-                        entity.setPageNo(page.pageNo());
-                        entity.setText(page.text());
-                        entity.setCharCount(page.text().codePointCount(0, page.text().length()));
-                        entity.setExtractionStatus(page.extractionStatus());
-                        pageService.save(entity);
-                    }
-                    Instant now = Instant.now();
-                    for (ChunkDraft chunk : chunks) {
-                        ChunkEntity entity = new ChunkEntity();
-                        entity.setId(chunk.chunkId().toString().toLowerCase(Locale.ROOT));
-                        entity.setDocumentId(key(documentId));
-                        entity.setOrdinal(chunk.ordinal());
-                        entity.setPageNo(chunk.pageNo());
-                        entity.setCharStart(chunk.charStart());
-                        entity.setCharEnd(chunk.charEnd());
-                        entity.setText(chunk.text());
-                        entity.setSearchText(chunk.searchText());
-                        entity.setCreatedAt(now);
-                        chunkService.save(entity);
-                    }
-                    document.setPageCount(pages.size());
-                    document.setChunkCount(chunks.size());
-                    document.setReservedChunkCount(chunks.size());
-                    document.setWarningsJson(ModelJson.MAPPER.writeValueAsString(warnings(pages)));
-                    document.setStatus("indexing");
-                    document.setUpdatedAt(now);
-                    updateById(document);
-                    ImportJobEntity job = jobService.getById(document.getActiveJobId());
-                    if (job != null) {
-                        job.setStatus("running");
-                        job.setStage("indexing");
-                        job.setPagesProcessed(pages.size());
-                        job.setPagesTotal(pages.size());
-                        job.setChunksTotal(chunks.size());
-                        job.setStartedAt(now);
-                        jobService.updateById(job);
-                    }
-                    return null;
-                });
-            } catch (ServiceException failure) {
-                markFailed(document, failure.asError());
+        try {
+            DocumentEntity task = transactions.execute(() -> beginParsing(documentId));
+            if (task == null) return;
+            List<ParsedPage> pages = extractor.extract(documentId, resolved(task.getStorageRelpath()));
+            List<ChunkDraft> chunks = chunker.split(documentId, pages);
+            storeParsed(documentId, task.getActiveJobId(), pages, chunks);
+        } catch (ServiceException failure) {
+            markParseFailed(documentId, failure.asError());
+        } catch (RuntimeException failure) {
+            LOG.error("资料 {} 解析或保存失败", documentId, failure);
+            markParseFailed(documentId, new ServiceException(
+                    "INTERNAL_ERROR", 500, "资料解析或保存失败，请查看本机服务日志", false).asError());
+        }
+    }
+
+    private DocumentEntity beginParsing(UUID documentId) {
+        DocumentEntity current = getById(key(documentId));
+        if (current == null || !"queued".equals(current.getStatus())) return null;
+        ImportJobEntity job = jobService.getById(current.getActiveJobId());
+        Instant now = Instant.now();
+        current.setStatus("parsing");
+        current.setUpdatedAt(now);
+        updateById(current);
+        job.setStatus("running");
+        job.setStage("parsing");
+        job.setStartedAt(now);
+        jobService.updateById(job);
+        return current;
+    }
+
+    private void storeParsed(UUID documentId, String jobId, List<ParsedPage> pages, List<ChunkDraft> chunks) {
+        transactions.execute(() -> {
+            // 提取期间可能已删除资料。复核后在同一事务中写页、片段与容量预留。
+            DocumentEntity document = getById(key(documentId));
+            if (document == null || !"parsing".equals(document.getStatus())
+                    || !jobId.equals(document.getActiveJobId())) return null;
+            checkChunkCapacity(chunks.size());
+            pageService.lambdaUpdate()
+                    .eq(DocumentPageEntity::getDocumentId, key(documentId))
+                    .remove();
+            chunkService.lambdaUpdate()
+                    .eq(ChunkEntity::getDocumentId, key(documentId))
+                    .remove();
+            for (ParsedPage page : pages) {
+                DocumentPageEntity entity = new DocumentPageEntity();
+                entity.setId(UUID.randomUUID().toString().toLowerCase(Locale.ROOT));
+                entity.setDocumentId(key(documentId));
+                entity.setPageNo(page.pageNo());
+                entity.setText(page.text());
+                entity.setCharCount(page.text().codePointCount(0, page.text().length()));
+                entity.setExtractionStatus(page.extractionStatus());
+                pageService.save(entity);
+            }
+            Instant now = Instant.now();
+            for (ChunkDraft chunk : chunks) {
+                ChunkEntity entity = new ChunkEntity();
+                entity.setId(chunk.chunkId().toString().toLowerCase(Locale.ROOT));
+                entity.setDocumentId(key(documentId));
+                entity.setOrdinal(chunk.ordinal());
+                entity.setPageNo(chunk.pageNo());
+                entity.setCharStart(chunk.charStart());
+                entity.setCharEnd(chunk.charEnd());
+                entity.setText(chunk.text());
+                entity.setSearchText(chunk.searchText());
+                entity.setCreatedAt(now);
+                chunkService.save(entity);
+            }
+            document.setPageCount(pages.size());
+            document.setChunkCount(chunks.size());
+            document.setReservedChunkCount(chunks.size());
+            document.setWarningsJson(ModelJson.MAPPER.writeValueAsString(warnings(pages)));
+            document.setStatus("indexing");
+            document.setUpdatedAt(now);
+            updateById(document);
+            ImportJobEntity job = jobService.getById(document.getActiveJobId());
+            if (job != null) {
+                job.setStage("indexing");
+                job.setPagesProcessed(pages.size());
+                job.setPagesTotal(pages.size());
+                job.setChunksTotal(chunks.size());
+                jobService.updateById(job);
             }
             return null;
         });
     }
 
-    private void markFailed(DocumentEntity document, ApiError error) {
-        Instant now = Instant.now();
+    private void markParseFailed(UUID documentId, ApiError error) {
         transactions.execute(() -> {
+            DocumentEntity document = getById(key(documentId));
+            if (document == null || !("queued".equals(document.getStatus()) || "parsing".equals(document.getStatus()))) {
+                return null;
+            }
+            Instant now = Instant.now();
+            String errorJson = ModelJson.MAPPER.writeValueAsString(error);
             document.setStatus("failed");
-            document.setErrorJson(ModelJson.MAPPER.writeValueAsString(error));
+            document.setErrorJson(errorJson);
             document.setUpdatedAt(now);
             updateById(document);
             ImportJobEntity job = jobService.getById(document.getActiveJobId());
             if (job != null) {
                 job.setStatus("failed");
                 job.setStage("parsing");
-                job.setErrorJson(ModelJson.MAPPER.writeValueAsString(error));
+                job.setErrorJson(errorJson);
                 job.setFinishedAt(now);
                 jobService.updateById(job);
             }
@@ -575,7 +578,21 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         Path target = resolved(relpath);
         try {
             Files.createDirectories(target.getParent());
-            Files.write(target, bytes);
+            try (var output = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                // 文件与资料行共用上传的提交结果。事务回滚时也清理已写入的部分内容。
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status != STATUS_ROLLED_BACK) return;
+                        try {
+                            Files.deleteIfExists(target);
+                        } catch (IOException failure) {
+                            LOG.error("上传回滚后无法清理原文件 {}", target, failure);
+                        }
+                    }
+                });
+                output.write(bytes);
+            }
         } catch (IOException exception) {
             throw new ServiceException("INTERNAL_ERROR", 500, "原文件保存失败", false);
         }
