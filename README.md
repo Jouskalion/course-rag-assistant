@@ -28,7 +28,15 @@ D 的问答处理、执行期限、引用和 A/B/C 对接方式见 [成员 D 问
 - 内部方法以 `backend/src/main/java/com/courseqa/contracts/` 下 port 接口与 internal record 为准。
 - 数据库以 `backend/src/main/resources/db/migration/V001__init.sql` 为准。已有真实数据后不改旧迁移；新增结构使用后续版本并由 B 扩展迁移器。
 - `contracts/database.json` 和 `contracts/internal-ports.json` 是当前设计的结构化索引；修改对应定义时同步更新，由 AI 审查一致性。
-- 方案的技术边界为单机、单后端进程、SQLite、Vue、Java。没有用户登录和公开云部署。资料模块 B 使用 MyBatis-Plus，实体类使用 Lombok @Data。详见 docs/DECISIONS.md。
+- 方案的技术边界为单机、单后端进程、SQLite、Vue、Java。所有访问者共用同一套课程资料和模型额度。资料模块 B 使用 MyBatis-Plus，实体类使用 Lombok @Data。详见 docs/DECISIONS.md。
+
+## 容器部署
+
+在支持 Docker 的托管平台连接本仓库，选择根目录的 `Dockerfile`，运行一个实例，应用端口填 `8080`。前端和 Java 后端在同一个网址提供服务。使用 Spaceship Hyperlift 时，在应用设置中选择目标分支，开启 **Automatic builds**，之后推送到该分支就会发布新版。
+
+在平台的环境变量中设置 `MODEL_BASE_URL`（百炼完整兼容基址）、`DASHSCOPE_API_KEY`、`GENERATION_MODEL=deepseek-flash` 和 `DEEPSEEK_API_KEY`。用 `/api/v1/health` 检查服务启动情况，再从首页上传 PDF，核对导入状态、问答和引用。
+
+课程、PDF 和问答记录写入容器的 `/var/lib/course-rag/data`。使用临时存储时，替换容器后会从空库启动。
 
 ## 快速启动
 

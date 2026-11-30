@@ -33,3 +33,26 @@ jobs:
         run: |
           npm ci
           npm run build
+  deployment-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start deployment image
+        run: |
+          docker build -t course-rag-ci .
+          docker run -d --name course-rag-ci --cpus=1 --memory=2g -p 127.0.0.1:18080:8080 course-rag-ci
+      - name: Verify database and frontend
+        shell: bash
+        run: |
+          base=http://127.0.0.1:18080
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 "$base/api/v1/health" -o health.json
+          jq -e '.status == "ok" and .database_ready == true' health.json
+          curl -fsS "$base/" -o index.html
+          asset=$(grep -oE 'src="/assets/[^"]+\.js"' index.html | head -1 | cut -d'"' -f2)
+          test -n "$asset"
+          curl -fsS "$base$asset" -o app.js
+          test -s app.js
+      - name: Show startup logs on failure
+        if: failure()
+        run: docker logs course-rag-ci
