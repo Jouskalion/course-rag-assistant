@@ -59,9 +59,13 @@ public class PdfPageExtractor {
         for (int offset = 0; offset < text.length();) {
             int codePoint = text.codePointAt(offset);
             offset += Character.charCount(codePoint);
-            if (!Character.isWhitespace(codePoint)) count++;
+            if (!isPageWhitespace(codePoint)) count++;
         }
         return count;
+    }
+    static boolean isPageWhitespace(int codePoint) {
+        // PDF layout can include non-breaking spaces, which Java excludes from isWhitespace.
+        return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
     }
     private ServiceException pdfError(String code, String message) {
         return new ServiceException(code, 415, message, false);

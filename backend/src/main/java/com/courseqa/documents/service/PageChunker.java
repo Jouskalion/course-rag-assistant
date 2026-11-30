@@ -50,7 +50,7 @@ public class PageChunker {
         for (int offset = 0; offset < text.length();) {
             int codePoint = text.codePointAt(offset);
             offset += Character.charCount(codePoint);
-            if (Character.isWhitespace(codePoint)) {
+            if (PdfPageExtractor.isPageWhitespace(codePoint)) {
                 pendingSpace = normalized.length() > 0;
             } else {
                 if (pendingSpace) normalized.append(' ');

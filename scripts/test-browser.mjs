@@ -105,6 +105,18 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await wait(() => evaluate('document.querySelector("dialog[open] blockquote")?.textContent.includes(' + js(marker) + ')'), 'citation text');
     await clickText('查看 PDF 原文');
     await wait(() => evaluate('document.querySelector(' + js('dialog[open] canvas[aria-label="PDF 第 2 页"]') + ')?.width > 0'), 'rendered citation page 2');
+    await click('dialog[open] button[autofocus]');
+    await clickText('检索调试');
+    await fill('#retrieval-query', question);
+    await clickText('选择全部可用资料');
+    await clickText('运行对比');
+    for (const strategy of ['bm25', 'dense', 'hybrid']) {
+      const selector = '[aria-labelledby="retrieval-' + strategy + '-heading"] .retrieval-hit-text';
+      await wait(() => evaluate('[...document.querySelectorAll(' + js(selector)
+        + ')].some(hit => hit.textContent.includes(' + js(marker) + '))'), strategy + ' result in the comparison');
+    }
+    await clickText('打开原文第 2 页');
+    await wait(() => evaluate('document.querySelector(' + js('dialog[open] canvas[aria-label="PDF 第 2 页"]') + ')?.width > 0'), 'rendered search result page 2');
   } finally {
     if (socket?.readyState === WebSocket.OPEN) {
       try {
