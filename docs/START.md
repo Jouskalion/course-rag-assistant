@@ -78,7 +78,3 @@ npm run dev
 在仓库根运行 `node scripts/generate-contracts.mjs --check`。后端用 `.\mvnw.cmd package`，前端用 `npm ci`、`npm run build`。这些检查用于编译、类型与构建；不代表业务已经完成或经过完整测试。
 
 执行 `scripts/build.ps1` 可先构建前端、复制到后端静态资源并打包 JAR。演示页面采用 hash 路由，统一访问 8000 端口。原始 PDF 和 SQLite 保留在外部 data 目录。
-
-打包后，在仓库根运行 `node scripts/test-integration.mjs --browser`。测试通过前端实际使用的请求函数访问打包服务，并在 Chromium 中通过课程页面上传 PDF、提问和打开引用。测试在临时目录创建独立数据库，模型协议响应由本机测试进程提供。浏览器默认从 Windows 的 Chrome 或 Edge 安装位置查找，也可以设置 `CHROME_BIN`。
-
-`node scripts/test-integration.mjs --live-chat` 使用配置的 DeepSeek 进行一次真实问答，向量由测试进程提供。`node scripts/test-integration.mjs --live` 同时调用已配置的向量服务和 DeepSeek。两种模式只将测试生成的两页讲义及其问题用于外部请求。
