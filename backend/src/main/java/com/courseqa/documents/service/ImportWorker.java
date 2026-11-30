@@ -74,9 +74,12 @@ public class ImportWorker {
     }
 
     /** 上传或重试落库后投递；重放与活动任务不重复投递。 */
-    public void enqueue(UUID documentId) {
+    public void enqueue(UUID documentId, Consumer<UUID> parse) {
         try {
-            workers.execute(() -> run(documentId));
+            workers.execute(() -> {
+                parse.accept(documentId);
+                run(documentId);
+            });
         } catch (RejectedExecutionException ignored) {
             // 应用关闭时不再接收新任务；重启由 recover 处理。
         }
@@ -224,7 +227,7 @@ public class ImportWorker {
 
     /**
      * 中断恢复时的任务阶段：按中断前资料状态回推，而不是无条件写 indexing。
-     * parseAndStore 在 PDF 提取期间不推进阶段，若强行标成 indexing，
+     * 若把 PDF 提取期间退出的任务强行标成 indexing，
      * 轮询会看到"已开始向量化"的假进度（此时没有任何页与片段落库）。
      */
     private static String recoveredStage(String previousStatus, String jobStage) {
@@ -260,7 +263,8 @@ public class ImportWorker {
             UUID courseId = UUID.fromString(document.getKnowledgeBaseId());
             List<ChunkDraft> drafts = drafts(documentId);
             // C 对每个片段都检查取消标记；节流读取，避免大资料反复查库。
-            long[] lastCheck = {Long.MIN_VALUE};
+            // 让首次检查立即到期，后续只比较两个相近的 nanoTime 值。
+            long[] lastCheck = {System.nanoTime() - ACTIVE_CHECK_INTERVAL};
             boolean[] lastActive = {true};
             BooleanSupplier cancelled = () -> {
                 long now = System.nanoTime();

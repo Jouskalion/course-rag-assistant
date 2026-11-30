@@ -46,7 +46,7 @@ onUnmounted(() => healthRequest?.abort());
       </p>
       <template v-if="health && !pending">
         <p>{{ health.database_ready ? '数据库已就绪' : '数据库尚未就绪' }}</p>
-        <p>{{ health.model_configured ? '模型配置已填写' : '模型未配置' }}</p>
+        <p>{{ health.model_configured ? '问答和向量模型配置已填写' : '请检查问答和向量模型配置' }}</p>
       </template>
       <p v-if="errorMessage">{{ errorMessage }}</p>
     </div>

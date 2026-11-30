@@ -34,7 +34,7 @@ D 负责 D01 至 D03，向 A 提供会话、问答、历史与反馈接口，向
 | B | `ScopePort.resolve` 创建范围，`validateFixed` 检查可检索性，`sourceAvailability` 批量检查原文件能否打开。资料停用后可从搜索范围失效，同时仍可打开原 PDF。D 使用 B 的 `CourseLocks` 和 `WriteTransactions`。 |
 | C | C 的向量适配器调用 `ModelHttpClient.post("embeddings", body, deadline)`，收到供应商完整外层 JSON。D 的问答线程直接调用 C 的 `Retriever` 并保存返回的证据快照。 |
 
-公共客户端使用本机配置的模型基址，保留 `/compatible-mode/v1/` 路径。连接超时 10 秒，单次请求取 30 秒与剩余期限的较小值。C 根据 HTTP 429、5xx 及网络异常原因决定是否执行其一次向量重试。聊天请求由 `HttpChatProvider` 使用百炼兼容的 `chat/completions`，生成模型为 `qwen3.5-plus`，关闭思考，温度 0.1，生成与修复上限 2048 token，改写上限 256 token。已有三个提示词从类路径加载。
+公共客户端按用途选取模型连接。C 的向量请求保留百炼工作空间的基址和密钥。配置 `deepseek-flash` 时，D 通过 DeepSeek 官方的 `chat/completions` 接口和独立密钥执行问答、改写和修复，并使用 `thinking.type=disabled`。已有百炼生成配置继续发送 `enable_thinking=false`。聊天温度为 0.1，生成与修复上限为 2048 token，改写上限为 256 token。连接超时 10 秒，单次请求取 30 秒与剩余期限的较小值。
 
 ## 开发顺序
 

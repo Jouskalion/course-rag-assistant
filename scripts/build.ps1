@@ -15,6 +15,6 @@ if(Test-Path -LiteralPath $taskStatic){Remove-Item -LiteralPath $taskStatic -Rec
 New-Item -ItemType Directory -Path $taskStatic | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $taskRoot 'frontend/dist') | Copy-Item -Destination $taskStatic -Recurse
 Set-Location -LiteralPath (Join-Path $taskRoot 'backend')
-& .\mvnw.cmd package
+& .\mvnw.cmd clean package
 if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 Write-Output '生成 backend/target/course-rag-backend.jar'
