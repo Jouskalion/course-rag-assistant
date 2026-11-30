@@ -49,3 +49,7 @@ D 的问答处理、执行期限、引用和 A/B/C 对接方式见 [成员 D 问
 第一次安装依赖需要网络。模型配置留空可启动后端和查看健康状态。按 `docs/START.md` 配置 DeepSeek 问答和百炼向量服务，再上传课程 PDF。
 
 如已生成 `backend/target/course-rag-backend.jar`，在仓库根运行 `.\scripts\start-packaged.ps1`，用浏览器打开 `http://127.0.0.1:8000` 即可使用打包的前后端。脚本优先使用 `JAVA_HOME` 指定的 JDK。
+
+## 交付状态
+
+打包后运行 `node scripts/test-integration.mjs --browser`，可用临时数据库验证课程、上传、三种检索、问答、引用原页、反馈及重启恢复。真实模型验收命令见 [启动与联调说明](docs/START.md)。
