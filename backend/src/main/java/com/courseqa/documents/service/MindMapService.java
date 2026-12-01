@@ -89,6 +89,10 @@ public class MindMapService extends ServiceImpl<MindMapRepository, MindMapEntity
         if (n == null || n.title() == null || n.title().isBlank() || n.title().codePointCount(0,n.title().length()) > 500
                 || n.notes() == null || n.notes().codePointCount(0,n.notes().length()) > 16000 || n.children() == null || n.sources() == null
                 || depth > 32 || --budget[0] < 0 || (budget[1] -= n.sources().size()) < 0) throw limit();
+        for (var src : n.sources()) {
+            if (src == null || src.documentId() == null || src.fileName() == null || src.pageNo() == null
+                    || src.pageNo() < 1 || src.pageNo() > 200) throw limit();
+        }
         for (var child : n.children()) validate(child, depth + 1, budget);
     }
 

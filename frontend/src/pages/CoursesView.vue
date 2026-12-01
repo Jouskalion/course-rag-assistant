@@ -255,7 +255,7 @@ async function submit() {
   <header class="course-hero" aria-labelledby="course-hero-title">
     <div class="course-hero-copy">
       <h1 id="course-hero-title">课程管理</h1>
-      <p>整理课程 PDF，围绕资料提问，随时查阅引用原文。</p>
+      <p>整理课程资料，围绕资料提问，随时查阅引用原文。</p>
       <button class="button button--primary course-hero-action" type="button"
         :disabled="!!listError || !list || saving || !!workspace.unconfirmedCourseName"
         @click="openDialog({ kind: 'create' })">
@@ -331,7 +331,7 @@ async function submit() {
         <li><span class="guide-symbol"><UiIcon name="courses" /></span>
           <div><h3>建立课程</h3><p>新建一门课程，或从列表选择已有课程。</p></div></li>
         <li><span class="guide-symbol"><UiIcon name="documents" /></span>
-          <div><h3>导入资料</h3><p>上传 PDF，等待解析与索引完成。</p></div></li>
+          <div><h3>导入资料</h3><p>上传 PDF 或 PowerPoint，查看导入进度。</p></div></li>
         <li><span class="guide-symbol"><UiIcon name="chat" /></span>
           <div><h3>提问与溯源</h3><p>选定资料提问，点击回答中的引用查看原页。</p></div></li>
       </ol>

@@ -1,12 +1,13 @@
 // Optional Chromium smoke test for the packaged application. Uses a new profile and the public UI.
 import assert from 'node:assert/strict';
+import { checkSlideBrowser } from './test-slide-browser.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export async function checkBrowser(origin, home, pdf, question, marker, supplementary) {
+export async function checkBrowser(origin, home, pdf, question, marker, supplementary, directory) {
   let exe;
   for (const candidate of [process.env.CHROME_BIN,
     process.env.PROGRAMFILES && path.join(process.env.PROGRAMFILES, 'Google/Chrome/Application/chrome.exe'),
@@ -242,6 +243,7 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
     await click('.chat-citation-link');
     await wait(() => evaluate('document.querySelector("dialog[open]")?.textContent.includes("原文件当前不可打开")'), 'historical source availability after deletion');
     assert.ok(await evaluate('document.querySelector("dialog[open] blockquote").textContent.includes(' + js(marker) + ') && !document.querySelector("dialog[open] .reader-modes")'));
+    await checkSlideBrowser({ directory, question, click, clickText, evaluate, wait, command, fill, viewport, capture });
   } finally {
     if (socket?.readyState === WebSocket.OPEN) {
       try {

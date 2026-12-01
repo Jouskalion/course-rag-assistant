@@ -13,7 +13,8 @@ import {
 } from '../stores/documentActions';
 import { useDocumentUploads } from '../stores/documentUploads';
 import { useWorkspace } from '../stores/workspace';
-import PdfViewer from './PdfViewer.vue';
+import OriginalViewer from './OriginalViewer.vue';
+import { pageLabel } from '../api/sourceFormat';
 import RequestError from './RequestError.vue';
 import UploadQueue from './UploadQueue.vue';
 import UiIcon from './UiIcon.vue';
@@ -37,7 +38,10 @@ const listPage = ref(1);
 const chunkPage = ref(1);
 const pageNumber = ref(1);
 const selectedId = ref<string | null>(null);
-const showingPdf = ref(false);
+const showingOriginal = ref(false);
+const mapSelection = ref<string[]>([]);
+const forMap = (doc: Document) => !!doc.page_count && ['ppt', 'pptx'].includes(doc.source_format) && !isCleaning(doc);
+const mapRoute = (ids: string[]) => ({ path: '/documents/maps', query: { source: ids } });
 const deleteDialog = ref<HTMLDialogElement | null>(null);
 const deleteTarget = ref<Document | null>(null);
 const deleteNotice = ref('');
@@ -70,6 +74,7 @@ function rememberDocument(doc: Document, checkImportTransition = true) {
     return previous;
   }
   observed.set(doc.id, doc);
+  if (!forMap(doc) && mapSelection.value.includes(doc.id)) mapSelection.value = mapSelection.value.filter(id => id !== doc.id);
   actions.recordCleanupOutcome(doc);
   const job = progress.jobs.get(doc.id);
   if (checkImportTransition && doc.active_job_id && isImporting(doc) && (
@@ -159,7 +164,7 @@ function clearReading() {
   chunks.reset();
   pageNumber.value = 1;
   chunkPage.value = 1;
-  showingPdf.value = false;
+  showingOriginal.value = false;
 }
 
 function selectDocument(id: string | null) {
@@ -380,10 +385,15 @@ function askFrom(doc: Document) {
           <div v-if="!listItems.length" class="empty-state">
             <span class="empty-symbol"><UiIcon name="documents" /></span>
             <h3>暂无资料</h3>
-            <p>上传课程 PDF 后，可在这里查看导入状态和原文。</p>
+            <p>上传 PDF 或 PowerPoint 后，可在这里查看导入状态和原文。</p>
           </div>
-          <ul v-else class="course-list">
+          <div v-else-if="mapSelection.length" class="selection-strip">
+            <span>已选 {{ mapSelection.length }} 份课件</span><RouterLink class="text-action" :to="mapRoute(mapSelection)"><UiIcon name="map" />生成导图</RouterLink>
+          </div>
+          <ul v-if="listItems.length" class="course-list">
             <li v-for="item in listItems" :key="item.id" class="document-library-item">
+              <input v-if="forMap(item)" v-model="mapSelection" type="checkbox" :value="item.id"
+                :aria-label="'选择 '+item.file_name+' 生成导图'" class="map-select" />
               <button class="button document-row" type="button" :aria-pressed="selectedId === item.id"
                 @click="selectDocument(item.id)">
                 <span class="course-row-name">{{ item.file_name }}</span>
@@ -409,8 +419,9 @@ function askFrom(doc: Document) {
           <div v-if="readable && document" class="button-group">
             <button v-if="document.status === 'ready' && document.enabled" class="button button--small button--primary"
               type="button" :disabled="disabledActions" @click="askFrom(document)"><UiIcon name="chat" />就这份资料提问</button>
-            <button class="button button--small" type="button" :aria-expanded="showingPdf"
-              @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
+            <RouterLink v-if="forMap(document)" class="text-action" :to="mapRoute([document.id])"><UiIcon name="map" />生成思维导图</RouterLink>
+            <button class="button button--small" type="button" :aria-expanded="showingOriginal"
+              @click="showingOriginal = !showingOriginal">{{ showingOriginal ? '关闭原文' : '查看原文' }}</button>
           </div>
         </div>
         <div v-if="!selectedId" class="empty-state">
@@ -482,11 +493,11 @@ function askFrom(doc: Document) {
           </p>
           <ul v-if="readable && document.warnings.length" class="document-warnings">
             <li v-for="warning in document.warnings" :key="`${warning.page_no}-${warning.code}`">
-              第 {{ warning.page_no }} 页 · {{ warning.message }}
+              {{ pageLabel(document.file_name, warning.page_no) }} · {{ warning.message }}
             </li>
           </ul>
 
-          <PdfViewer v-if="readable && showingPdf" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
+          <OriginalViewer v-if="readable && showingOriginal" :known="document" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
 
           <section v-if="readable" class="document-section" aria-labelledby="page-text-heading">
             <h4 id="page-text-heading">逐页文字</h4>
@@ -524,11 +535,11 @@ function askFrom(doc: Document) {
               <ul v-else class="chunk-list">
                 <li v-for="chunk in chunks.data.value.items" :key="chunk.id">
                   <details>
-                    <summary>片段 {{ chunk.ordinal + 1 }} · 第 {{ chunk.page_no }} 页</summary>
+                    <summary>片段 {{ chunk.ordinal + 1 }} · {{ pageLabel(document.file_name, chunk.page_no) }}</summary>
                     <p class="document-status-note">码点 {{ chunk.char_start }} 至 {{ chunk.char_end }}（右端不含）</p>
                     <pre class="document-text">{{ chunk.text }}</pre>
                     <button class="button button--small" type="button" @click="pageNumber = chunk.page_no">
-                      前往第 {{ chunk.page_no }} 页
+                      前往{{ pageLabel(document.file_name, chunk.page_no) }}
                     </button>
                   </details>
                 </li>
@@ -548,7 +559,7 @@ function askFrom(doc: Document) {
     <dialog ref="deleteDialog" class="course-dialog" aria-labelledby="delete-document-title"
       aria-describedby="delete-document-description" @close="deleteTarget = null">
       <h2 id="delete-document-title">删除资料</h2>
-      <p id="delete-document-description">确认删除「{{ deleteTarget?.file_name }}」？原 PDF、提取文字和片段会被清理。</p>
+      <p id="delete-document-description">确认删除「{{ deleteTarget?.file_name }}」？原文件、提取文字和片段会被清理。</p>
       <div class="dialog-actions">
         <button class="button" type="button" autofocus @click="deleteDialog?.close()">取消</button>
         <button class="button button--danger" type="button" :disabled="disabledActions" @click="submitDelete">确认删除</button>

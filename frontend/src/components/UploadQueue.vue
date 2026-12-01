@@ -108,13 +108,13 @@ async function clearBatch() {
         @dragenter.prevent="enterDropZone" @dragover.prevent @dragleave.prevent="dragDepth = Math.max(0, dragDepth - 1)"
         @drop.prevent="stageFiles($event.dataTransfer?.files ?? null)">
         <span class="upload-symbol"><UiIcon name="upload" /></span>
-        <div><strong>{{ dragDepth ? '松开以选择文件' : '将 PDF 拖到这里' }}</strong>
-          <p id="pdf-upload-limits" class="document-status-note">每批最多 5 份，每份不超过 20 MiB。</p>
+        <div><strong>{{ dragDepth ? '松开以选择文件' : '将课程资料拖到这里' }}</strong>
+          <p id="pdf-upload-limits" class="document-status-note">支持 PDF、PPT 和 PPTX。每批最多 5 份，每份不超过 20 MiB。</p>
         </div>
         <button class="button button--primary" type="button" aria-describedby="pdf-upload-limits" @click="fileInput?.click()">
-          <UiIcon name="add" />选择 PDF 文件
+          <UiIcon name="add" />选择文件
         </button>
-        <input ref="fileInput" type="file" accept=".pdf,application/pdf" multiple hidden @change="chooseFiles" />
+        <input ref="fileInput" type="file" accept=".pdf,.ppt,.pptx,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple hidden @change="chooseFiles" />
       </div>
       <p v-if="selectionError" class="field-error" role="alert">{{ selectionError }}</p>
 

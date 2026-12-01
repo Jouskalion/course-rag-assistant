@@ -232,7 +232,7 @@ onMounted(() => {
         <p v-else-if="!documents.data.value" class="panel-message" role="status">正在读取可用资料…</p>
         <div v-else-if="!eligible.length" class="empty-state">
           <h3>先添加一份可用资料</h3>
-          <p>课程 PDF 导入完成并启用后，就可以在这里提问。</p>
+          <p>课程资料导入完成并启用后，就可以在这里提问。</p>
           <RouterLink to="/documents" class="button button--primary"><UiIcon name="upload" />前往资料管理</RouterLink>
         </div>
         <template v-else>

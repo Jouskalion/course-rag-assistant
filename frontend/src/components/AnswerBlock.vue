@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageLabel } from '../api/sourceFormat';
 import { computed, nextTick, ref } from 'vue';
 import type { Citation, Feedback, Turn } from '../api/generated';
 import { isActiveTurn } from '../api/qa';
@@ -13,7 +14,7 @@ const copyState = ref<'idle' | 'copied' | 'manual'>('idle');
 const copyField = ref<HTMLTextAreaElement | null>(null);
 const answerText = computed(() => {
   const blocks = props.turn.answer_blocks.map(block => block.text + block.citation_ids.map(id => '[' + id + ']').join(''));
-  const sources = props.turn.citations.map(source => `[${source.citation_id}] ${source.file_name}，第 ${source.page_no} 页`);
+  const sources = props.turn.citations.map(source => `[${source.citation_id}] ${source.file_name}，${pageLabel(source.file_name, source.page_no)}`);
   return [...blocks, ...(sources.length ? ['引用来源\n' + sources.join('\n')] : [])].join('\n\n');
 });
 
@@ -60,8 +61,8 @@ function showCitation(id: number, event: MouseEvent, openSource = false) {
                   @click="showCitation(id, $event)"><UiIcon name="document" /><span>引用 {{ id }}</span>
                   <span class="citation-filename">{{ citations.get(id)?.file_name }}</span></button>
                 <button v-if="citations.get(id)?.source_available" class="citation-page" type="button"
-                  :aria-label="`打开 ${citations.get(id)?.file_name} 原文第 ${citations.get(id)?.page_no} 页`"
-                  @click="showCitation(id, $event, true)">第 {{ citations.get(id)?.page_no }} 页<UiIcon name="chevron" /></button>
+                  :aria-label="`打开 ${citations.get(id)?.file_name} 原文${pageLabel(citations.get(id)!.file_name, citations.get(id)!.page_no)}`"
+                  @click="showCitation(id, $event, true)">{{ pageLabel(citations.get(id)!.file_name, citations.get(id)!.page_no) }}<UiIcon name="chevron" /></button>
               </span>
             </template>
           </div>

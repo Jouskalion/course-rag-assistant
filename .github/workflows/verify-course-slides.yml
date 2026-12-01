@@ -62,3 +62,9 @@ jobs:
           path: ui-captures
           if-no-files-found: ignore
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: course-rag-application
+          path: backend/target/course-rag-backend.jar
+          retention-days: 30

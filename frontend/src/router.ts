@@ -9,6 +9,7 @@ export default createRouter({
   routes: [
     { path: '/', component: CoursesView },
     { path: '/documents', component: DocumentsView },
+    { path: '/documents/maps', component: DocumentsView },
     { path: '/chat', component: ChatView },
     { path: '/retrieval', component: RetrievalView },
   ],

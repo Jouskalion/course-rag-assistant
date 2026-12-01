@@ -7,7 +7,7 @@ import { ApiFailure } from '../api/http';
 const maxBatchSize = 5;
 const maxFileBytes = 20 * 1024 * 1024;
 const maxConcurrentUploads = 2;
-// The current backend can parse the whole PDF before returning the upload response.
+// The current backend can parse the whole document before returning the upload response.
 const uploadTimeoutMs = 5 * 60 * 1000;
 
 type UploadState = 'selected' | 'queued' | 'uploading' | 'accepted' | 'rejected' | 'unconfirmed';
@@ -37,11 +37,11 @@ export const useDocumentUploads = defineStore('documentUploads', () => {
 
   function selectFiles(courseId: string, files: File[]) {
     if (batches[courseId]?.length) return '请先处理或清除当前批次。';
-    if (files.length > maxBatchSize) return '每批最多选择 5 份 PDF。';
+    if (files.length > maxBatchSize) return '每批最多选择 5 份资料。';
 
     const identities = new Set<string>();
     for (const file of files) {
-      if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return `「${file.name}」不是 PDF 文件。`;
+      if (!/\.(pdf|pptx?)$/i.test(file.name) && file.type !== 'application/pdf') return `「${file.name}」不是 PDF、PPT 或 PPTX 文件。`;
       if (file.size === 0 || file.size > maxFileBytes) return `「${file.name}」须大于 0 且不超过 20 MiB。`;
       const identity = JSON.stringify([file.name, file.size, file.lastModified]);
       if (identities.has(identity)) return `「${file.name}」在本批中重复选择。`;

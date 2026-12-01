@@ -4,7 +4,6 @@ import com.courseqa.common.ModelJson;
 import com.courseqa.common.ServiceException;
 import com.courseqa.contracts.dto.MapTopic;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;

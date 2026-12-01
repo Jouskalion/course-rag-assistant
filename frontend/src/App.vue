@@ -19,7 +19,7 @@ const sections: { path: string; label: string; icon: IconName }[] = [
   { path: '/chat', label: '课程问答', icon: 'chat' },
   { path: '/retrieval', label: '检索调试', icon: 'retrieval' },
 ];
-const section = computed(() => sections.find(item => item.path === route.path));
+const section = computed(() => sections.find(item => item.path === route.path || (item.path !== '/' && route.path.startsWith(item.path + '/'))));
 watch(() => route.path, async () => {
   await nextTick();
   main.value?.focus({ preventScroll: true });
@@ -35,7 +35,7 @@ watch(() => route.path, async () => {
         <span class="brand-name"><strong>课程资料</strong><span>智能问答系统</span></span>
       </RouterLink>
       <nav class="site-nav" aria-label="主导航">
-        <RouterLink v-for="item in sections" :key="item.path" :to="item.path">
+        <RouterLink v-for="item in sections" :key="item.path" :to="item.path" :class="{ current: section?.path === item.path }">
           <UiIcon :name="item.icon" /><span>{{ item.label }}</span>
         </RouterLink>
       </nav>
@@ -47,7 +47,7 @@ watch(() => route.path, async () => {
         <div class="workspace-bar-inner">
           <div class="breadcrumb" aria-label="所在位置">
             <UiIcon name="dashboard" /><span>学习工作台</span><UiIcon name="chevron" />
-            <strong>{{ section?.label }}</strong>
+            <strong>{{ route.path === '/documents/maps' ? '思维导图' : section?.label }}</strong>
           </div>
           <div v-if="route.path === '/'" class="workspace-context" :title="workspace.course?.name">
             <UiIcon name="book" /><span>当前课程</span><strong>{{ workspace.course?.name ?? '未选择' }}</strong>

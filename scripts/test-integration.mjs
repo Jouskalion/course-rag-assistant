@@ -14,6 +14,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { checkBrowser } from './test-browser.mjs';
+import { checkSlides } from './test-slides.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const backend = path.join(root, 'backend');
@@ -127,7 +128,7 @@ async function frontendApi() {
     const out = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
     await fs.writeFile(path.join(compiled, file.slice(0, -3) + '.js'), out.outputText);
   }
-  return Object.assign({}, ...['knowledgeBases', 'documents', 'retrieval', 'qa'].map(name => require(path.join(compiled, name + '.js'))));
+  return Object.assign({}, ...['knowledgeBases', 'documents', 'retrieval', 'qa', 'mindMaps'].map(name => require(path.join(compiled, name + '.js'))));
 }
 
 async function start() {
@@ -478,8 +479,17 @@ async function run() {
   await api.deleteKnowledgeBase(foreign.id);
   assert.equal((await api.listKnowledgeBases(1, 20)).total, 0);
   pass('deletion, preserved citation excerpt, foreign-key cleanup and empty final catalog');
+  const directory = path.join(home,'slide-fixtures');
+  const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME,'bin',process.platform === 'win32' ? 'java.exe' : 'java') : 'java';
+  await promisify(execFile)(java, [
+    '-Dloader.path=' + path.join(backend,'target','test-classes'),
+    '-Dloader.main=com.courseqa.fixtures.SlideFixtures', '-cp', jar,
+    'org.springframework.boot.loader.launch.PropertiesLauncher', directory,
+  ], { windowsHide: true });
+  await checkSlides({ api, directory, origin: base, signal, waitDoc, waitTurn, until, rejected, question, marker: academicCode, pass });
   if (process.argv.includes('--browser')) {
-    await checkBrowser(base, home, primary, question, academicCode, pdf(['Supplementary practice exercises.']));
+    await checkBrowser(base, home, primary, question, academicCode, pdf(['Supplementary practice exercises.']), directory);
+    pass('Chromium verified PowerPoint answer navigation, multi-deck map, mobile canvas, XMind/Markdown review, selective save and version history');
     pass('Chromium verified source selection, first question, restored chat, cited passage, responsive PDF reader, and three retrieval strategies');
   }
 }

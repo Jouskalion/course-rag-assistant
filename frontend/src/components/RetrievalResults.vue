@@ -3,7 +3,8 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue';
 import type { SearchHit } from '../api/generated';
 import { ApiFailure } from '../api/http';
 import { strategyNames, type RetrievalComparison, type SearchStrategy } from '../composables/useRetrievalComparison';
-import PdfViewer from './PdfViewer.vue';
+import OriginalViewer from './OriginalViewer.vue';
+import { pageLabel, sourceLabel } from '../api/sourceFormat';
 import RequestError from './RequestError.vue';
 import SourcePassage from './SourcePassage.vue';
 
@@ -111,7 +112,7 @@ function exportResults() {
           <ol v-else class="retrieval-hits">
             <li v-for="(hit, index) in entry.result.hits" :key="hit.source_id" class="retrieval-hit">
               <div>
-                <p class="document-status-note">第 {{ index + 1 }} 名 · {{ hit.source_id }} · PDF 第 {{ hit.page_no }} 页</p>
+                <p class="document-status-note">第 {{ index + 1 }} 名 · {{ hit.source_id }} · {{ pageLabel(hit.file_name, hit.page_no) }}</p>
                 <h3>{{ hit.file_name }}</h3>
               </div>
               <dl class="retrieval-metrics">
@@ -120,7 +121,7 @@ function exportResults() {
                 <div v-if="hit.dense_score !== null"><dt>向量点积</dt><dd>{{ formatScore(hit.dense_score) }}<template v-if="hit.dense_rank !== null"> · 候选第 {{ hit.dense_rank }} 名</template></dd></div>
               </dl>
               <blockquote class="retrieval-excerpt retrieval-hit-text" tabindex="0" aria-label="原文片段">{{ hit.text }}</blockquote>
-              <button class="button button--small" type="button" @click="showSource(hit)">打开原文第 {{ hit.page_no }} 页</button>
+              <button class="button button--small" type="button" @click="showSource(hit)">打开原文{{ pageLabel(hit.file_name, hit.page_no) }}</button>
             </li>
           </ol>
         </template>
@@ -131,20 +132,20 @@ function exportResults() {
   <dialog ref="dialog" class="course-dialog chat-citation-dialog" aria-labelledby="retrieval-source-heading" @cancel.prevent="closeSource">
     <div v-if="selectedHit" class="chat-citation-content">
       <div class="chat-history-heading reader-heading">
-        <h2 id="retrieval-source-heading">PDF 原文</h2>
+        <h2 id="retrieval-source-heading">资料原文</h2>
         <button class="button button--small" type="button" autofocus @click="closeSource">关闭</button>
       </div>
-      <p class="chat-citation-name">{{ selectedHit.file_name }} · 命中第 {{ selectedHit.page_no }} 页</p>
+      <p class="chat-citation-name">{{ selectedHit.file_name }} · 命中{{ pageLabel(selectedHit.file_name, selectedHit.page_no) }}</p>
       <details class="source-excerpt"><summary>查看命中片段</summary>
         <blockquote class="chat-excerpt chat-message-text">{{ selectedHit.text }}</blockquote>
       </details>
       <div class="reader-modes" role="group" aria-label="阅读方式">
         <button type="button" :aria-pressed="showLocation" @click="showLocation = true">页内定位</button>
-        <button type="button" :aria-pressed="!showLocation" @click="showLocation = false">查看 PDF 原文</button>
+        <button type="button" :aria-pressed="!showLocation" @click="showLocation = false">{{ sourceLabel(selectedHit.file_name) }}</button>
       </div>
       <SourcePassage v-if="showLocation" :document-id="selectedHit.document_id" :page-no="selectedHit.page_no"
         :excerpt="selectedHit.text" :start="selectedHit.char_start" :end="selectedHit.char_end" />
-      <PdfViewer v-else v-model:page-number="page" :document-id="selectedHit.document_id"
+      <OriginalViewer v-else v-model:page-number="page" :document-id="selectedHit.document_id"
         :reference-page="selectedHit.page_no" reference-label="回到命中页" />
     </div>
   </dialog>
