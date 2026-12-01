@@ -1,7 +1,7 @@
 {
   "java_package": "com.courseqa",
   "database": "SQLite",
-  "business_tables": 11,
+  "business_tables": 12,
   "modules": [
     "documents",
     "retrieval",

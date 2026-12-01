@@ -9,7 +9,7 @@ export interface FieldError {
 
 export interface ApiError {
   /** 固定错误码 */
-  code: "INVALID_REQUEST" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "UNSUPPORTED_MEDIA_TYPE" | "KNOWLEDGE_BASE_NOT_EMPTY" | "EMPTY_SCOPE" | "SCOPE_MISMATCH" | "SOURCE_UNAVAILABLE" | "FILE_TOO_LARGE" | "INVALID_PDF" | "DOCUMENT_LIMIT_EXCEEDED" | "DOCUMENT_NOT_READY" | "IDEMPOTENCY_CONFLICT" | "CONVERSATION_BUSY" | "IMPORT_NOT_RETRYABLE" | "TURN_NOT_RETRYABLE" | "MODEL_NOT_CONFIGURED" | "EMBEDDING_MODEL_MISMATCH" | "PDF_TOO_MANY_PAGES" | "PDF_ENCRYPTED" | "PDF_NO_TEXT" | "PDF_PARSE_FAILED" | "CHUNK_LIMIT_EXCEEDED" | "EMBEDDING_FAILED" | "MODEL_AUTH_FAILED" | "MODEL_RATE_LIMITED" | "MODEL_TIMEOUT" | "MODEL_UNAVAILABLE" | "MODEL_OUTPUT_INVALID" | "CITATION_INVALID" | "TASK_INTERRUPTED" | "DELETE_FAILED" | "FEATURE_NOT_IMPLEMENTED" | "INTERNAL_ERROR";
+  code: "INVALID_REQUEST" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "UNSUPPORTED_MEDIA_TYPE" | "KNOWLEDGE_BASE_NOT_EMPTY" | "EMPTY_SCOPE" | "SCOPE_MISMATCH" | "SOURCE_UNAVAILABLE" | "FILE_TOO_LARGE" | "INVALID_PDF" | "DOCUMENT_LIMIT_EXCEEDED" | "DOCUMENT_NOT_READY" | "IDEMPOTENCY_CONFLICT" | "CONVERSATION_BUSY" | "IMPORT_NOT_RETRYABLE" | "TURN_NOT_RETRYABLE" | "MODEL_NOT_CONFIGURED" | "EMBEDDING_MODEL_MISMATCH" | "PDF_TOO_MANY_PAGES" | "PDF_ENCRYPTED" | "PDF_NO_TEXT" | "PDF_PARSE_FAILED" | "CHUNK_LIMIT_EXCEEDED" | "EMBEDDING_FAILED" | "MODEL_AUTH_FAILED" | "MODEL_RATE_LIMITED" | "MODEL_TIMEOUT" | "MODEL_UNAVAILABLE" | "MODEL_OUTPUT_INVALID" | "CITATION_INVALID" | "TASK_INTERRUPTED" | "DELETE_FAILED" | "FEATURE_NOT_IMPLEMENTED" | "INTERNAL_ERROR" | "INVALID_PRESENTATION" | "PRESENTATION_NO_TEXT" | "PRESENTATION_TOO_MANY_SLIDES" | "MAP_LIMIT_EXCEEDED";
   /** 面向用户的说明 */
   message: string;
   /** 是否允许主动重试 */
@@ -115,6 +115,8 @@ export interface Document {
   updated_at: string;
   /** UTC ISO 8601 时间 */
   deleted_at: string | null;
+  /** 由已存储的原文件格式确定 */
+  source_format: "pdf" | "ppt" | "pptx";
 }
 
 export interface DocumentUpdate {
@@ -503,4 +505,58 @@ export interface TurnList {
   page_size: number;
   /**  */
   total: number;
+}
+
+export interface MapSource {
+  /**  */
+  document_id: string;
+  /**  */
+  file_name: string;
+  /**  */
+  page_no: number;
+}
+
+export interface MapTopic {
+  /**  */
+  title: string;
+  /**  */
+  notes: string;
+  /**  */
+  sources: Array<MapSource>;
+  /**  */
+  children: Array<MapTopic>;
+}
+
+export interface SlideOutline {
+  /**  */
+  document_id: string;
+  /**  */
+  file_name: string;
+  /**  */
+  pages: Array<DocumentPage>;
+}
+
+export interface MindMapSummary {
+  /**  */
+  id: string;
+  /**  */
+  title: string;
+  /**  */
+  created_at: string;
+}
+
+export interface MindMapList {
+  /**  */
+  items: Array<MindMapSummary>;
+}
+
+export interface SavedMindMap {
+  /**  */
+  id: string;
+  /**  */
+  knowledge_base_id: string;
+  /**  */
+  created_at: string;
+  /**  */
+  root: MapTopic;
 }

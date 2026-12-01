@@ -23,7 +23,8 @@ public record Document(
         @JsonProperty("active_job_id") UUID activeJobId,
         @JsonProperty("created_at") @NotNull Instant createdAt,
         @JsonProperty("updated_at") @NotNull Instant updatedAt,
-        @JsonProperty("deleted_at") Instant deletedAt
+        @JsonProperty("deleted_at") Instant deletedAt,
+        @JsonProperty("source_format") @NotNull @Pattern(regexp="pdf|ppt|pptx") String sourceFormat
 ) {
     public Document {
         warnings = warnings == null ? null : List.copyOf(warnings);

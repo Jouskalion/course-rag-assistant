@@ -6,6 +6,9 @@ import com.courseqa.contracts.dto.DocumentList;
 import com.courseqa.contracts.dto.DocumentPage;
 import com.courseqa.contracts.dto.DocumentUpdate;
 import com.courseqa.contracts.dto.ImportAccepted;
+import com.courseqa.contracts.dto.SlideOutline;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import com.courseqa.documents.service.DocumentService;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -85,7 +88,18 @@ public class DocumentController {
 
     @GetMapping(value = "/documents/{document_id}/file")
     public ResponseEntity<Resource> getDocumentFile(@PathVariable(value = "document_id") UUID documentId) {
-        return ResponseEntity.ok(service.getFile(documentId));
+        Resource file = service.getFile(documentId);
+        return ResponseEntity.ok().contentType(MediaTypeFactory.getMediaType(file).orElse(MediaType.APPLICATION_OCTET_STREAM)).body(file);
+    }
+
+    @GetMapping(value = "/documents/{document_id}/slides/{page_no}/image", produces = "image/png")
+    public byte[] slideImage(@PathVariable("document_id") UUID id, @PathVariable("page_no") int page) {
+        return service.slideImage(id, page);
+    }
+
+    @GetMapping("/documents/{document_id}/slide-outline")
+    public SlideOutline slideOutline(@PathVariable("document_id") UUID id) {
+        return service.slideOutline(id);
     }
 
     @PostMapping(value = "/documents/{document_id}/retry")

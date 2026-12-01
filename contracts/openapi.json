@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "课程资料智能问答系统",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "定案契约。无样例数据。UTF-8 JSON，UTC 时间，码点长度。所有返回字段均出现，允许为空的字段返回 null。请求可选字段省略时用声明默认值，显式 null 不等于省略。"
   },
   "servers": [
@@ -344,7 +344,7 @@
         "tags": [
           "B"
         ],
-        "summary": "上传单个 PDF",
+        "summary": "上传 PDF 或 PowerPoint 原件",
         "x-owner": "B",
         "responses": {
           "202": {
@@ -405,7 +405,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "文字 PDF 1 至 20971520 字节"
+                    "description": "PDF、PPT 或 PPTX，1 至 20971520 字节"
                   },
                   "client_request_id": {
                     "type": "string",
@@ -695,13 +695,25 @@
         "tags": [
           "B"
         ],
-        "summary": "完整读取原 PDF 不实现 Range",
+        "summary": "按实际格式完整读取原文件",
         "x-owner": "B",
         "responses": {
           "200": {
             "description": "操作成功",
             "content": {
               "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.ms-powerpoint": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.presentationml.presentation": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -1404,6 +1416,363 @@
           }
         }
       }
+    },
+    "/documents/{document_id}/slides/{page_no}/image": {
+      "get": {
+        "operationId": "getSlideImage",
+        "tags": [
+          "B"
+        ],
+        "summary": "渲染指定的原始幻灯片",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_no",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "渲染指定的原始幻灯片",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{document_id}/slide-outline": {
+      "get": {
+        "operationId": "getSlideOutline",
+        "tags": [
+          "B"
+        ],
+        "summary": "读取已解析的课件文字",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取已解析的课件文字",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlideOutline"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/knowledge-bases/{knowledge_base_id}/mind-maps": {
+      "get": {
+        "operationId": "listMindMaps",
+        "tags": [
+          "B"
+        ],
+        "summary": "读取课程导图目录",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "knowledge_base_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取课程导图目录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MindMapList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/knowledge-bases/{knowledge_base_id}/mind-maps/import": {
+      "post": {
+        "operationId": "importMindMap",
+        "tags": [
+          "B"
+        ],
+        "summary": "从 XMind 或 Markdown 读取底稿",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "knowledge_base_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "从 XMind 或 Markdown 读取底稿",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapTopic"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/knowledge-bases/{knowledge_base_id}/mind-maps/{map_id}": {
+      "get": {
+        "operationId": "getMindMap",
+        "tags": [
+          "B"
+        ],
+        "summary": "读取一版已保存的导图",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "knowledge_base_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取一版已保存的导图",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMindMap"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveMindMap",
+        "tags": [
+          "B"
+        ],
+        "summary": "以新编号保存导图，同一编号只接受相同内容",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "knowledge_base_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "以新编号保存导图，同一编号只接受相同内容",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMindMap"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapTopic"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMindMap",
+        "tags": [
+          "B"
+        ],
+        "summary": "删除此版导图",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "knowledge_base_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "删除此版导图"
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1476,7 +1845,11 @@
               "TASK_INTERRUPTED",
               "DELETE_FAILED",
               "FEATURE_NOT_IMPLEMENTED",
-              "INTERNAL_ERROR"
+              "INTERNAL_ERROR",
+              "INVALID_PRESENTATION",
+              "PRESENTATION_NO_TEXT",
+              "PRESENTATION_TOO_MANY_SLIDES",
+              "MAP_LIMIT_EXCEEDED"
             ]
           },
           "message": {
@@ -1721,7 +2094,8 @@
           "active_job_id",
           "created_at",
           "updated_at",
-          "deleted_at"
+          "deleted_at",
+          "source_format"
         ],
         "properties": {
           "id": {
@@ -1813,6 +2187,15 @@
             ],
             "description": "UTC ISO 8601 时间",
             "format": "date-time"
+          },
+          "source_format": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "ppt",
+              "pptx"
+            ],
+            "description": "由已存储的原文件格式确定"
           }
         },
         "x-owner": "B"
@@ -3237,6 +3620,166 @@
           }
         },
         "x-owner": "D"
+      },
+      "MapSource": {
+        "type": "object",
+        "description": "课件原始幻灯片位置",
+        "additionalProperties": false,
+        "required": [
+          "document_id",
+          "file_name",
+          "page_no"
+        ],
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "file_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "page_no": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "x-owner": "B"
+      },
+      "MapTopic": {
+        "type": "object",
+        "description": "带笔记与来源的导图节点",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "notes",
+          "sources",
+          "children"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 16000
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapSource"
+            },
+            "maxItems": 2000
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapTopic"
+            },
+            "maxItems": 2500
+          }
+        },
+        "x-owner": "B"
+      },
+      "SlideOutline": {
+        "type": "object",
+        "description": "保留标题和项目层级的逐页文字",
+        "additionalProperties": false,
+        "required": [
+          "document_id",
+          "file_name",
+          "pages"
+        ],
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentPage"
+            }
+          }
+        },
+        "x-owner": "B"
+      },
+      "MindMapSummary": {
+        "type": "object",
+        "description": "已保存的导图版本",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "x-owner": "B"
+      },
+      "MindMapList": {
+        "type": "object",
+        "description": "课程导图列表",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MindMapSummary"
+            }
+          }
+        },
+        "x-owner": "B"
+      },
+      "SavedMindMap": {
+        "type": "object",
+        "description": "导图快照",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "knowledge_base_id",
+          "created_at",
+          "root"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knowledge_base_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "root": {
+            "$ref": "#/components/schemas/MapTopic"
+          }
+        },
+        "x-owner": "B"
       }
     }
   }

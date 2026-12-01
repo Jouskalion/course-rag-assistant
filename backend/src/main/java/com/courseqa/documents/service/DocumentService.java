@@ -13,6 +13,7 @@ import com.courseqa.contracts.dto.DocumentPage;
 import com.courseqa.contracts.dto.DocumentWarning;
 import com.courseqa.contracts.dto.ImportAccepted;
 import com.courseqa.contracts.dto.ImportJob;
+import com.courseqa.contracts.dto.SlideOutline;
 import com.courseqa.contracts.internal.ChunkDraft;
 import com.courseqa.contracts.internal.ParsedPage;
 import com.courseqa.contracts.port.IndexPort;
@@ -90,9 +91,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         if (fileName == null || fileName.isBlank()
                 || fileName.codePointCount(0, fileName.length()) > 255) throw invalid("文件名须为 1 至 255 码点");
         byte[] bytes = readFile(file);
-        if (bytes.length < 5 || !"%PDF-".equals(new String(bytes, 0, 5, StandardCharsets.US_ASCII))) {
-            throw pdfError("INVALID_PDF", "文件不是有效的 PDF");
-        }
+        String format = detectFormat(fileName, bytes);
         String requestId = key(clientRequestId);
         Accepted accepted = locks.withLock(knowledgeBaseId, () -> transactions.execute(() -> {
             // 课程校验与建资料共用锁和事务，避免检查后被删导致外键失败与孤儿文件。
@@ -109,7 +108,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
             if (documents >= MAX_DOCUMENTS) {
                 throw new ServiceException("DOCUMENT_LIMIT_EXCEEDED", 409, "本课程未删除资料已达 100 份", false);
             }
-            return create(knowledgeBaseId, fileName, requestId, bytes);
+            return create(knowledgeBaseId, fileName, requestId, bytes, format);
         }));
         if (accepted.replayed()) {
             DocumentEntity prior = accepted.document();
@@ -130,10 +129,30 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         return new ImportAccepted(toDto(prior), toJob(jobService.getById(prior.getActiveJobId())));
     }
 
-    private Accepted create(UUID knowledgeBaseId, String fileName, String requestId, byte[] bytes) {
+    private static String detectFormat(String name, byte[] bytes) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".ppt") || lower.endsWith(".pptx")) {
+            boolean modern = lower.endsWith(".pptx");
+            byte[] signature = modern ? new byte[]{'P', 'K', 3, 4}
+                    : new byte[]{(byte) 0xd0, (byte) 0xcf, 0x11, (byte) 0xe0, (byte) 0xa1, (byte) 0xb1, 0x1a, (byte) 0xe1};
+            if (bytes.length < signature.length || !Arrays.equals(bytes, 0, signature.length, signature, 0, signature.length)) {
+                throw new ServiceException("INVALID_PRESENTATION", 415, "课件格式与内容不符，或文件已加密", false);
+            }
+            return modern ? "pptx" : "ppt";
+        }
+        if (bytes.length >= 5 && "%PDF-".equals(new String(bytes, 0, 5, StandardCharsets.US_ASCII))) return "pdf";
+        throw new ServiceException("INVALID_PDF", 415, "请选择有效的 PDF、PPT 或 PPTX 文件", false);
+    }
+
+    private static String format(DocumentEntity doc) {
+        String path = doc.getStorageRelpath();
+        return path.substring(path.lastIndexOf('.') + 1);
+    }
+
+    private Accepted create(UUID knowledgeBaseId, String fileName, String requestId, byte[] bytes, String format) {
         String documentId = UUID.randomUUID().toString().toLowerCase(Locale.ROOT);
         String jobId = UUID.randomUUID().toString().toLowerCase(Locale.ROOT);
-        String relpath = "documents/" + documentId + ".pdf";
+        String relpath = "documents/" + documentId + "." + format;
         store(bytes, relpath);
         Instant now = Instant.now();
         DocumentEntity document = new DocumentEntity();
@@ -379,12 +398,36 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         return new FileSystemResource(file);
     }
 
+    private DocumentEntity presentation(UUID id) {
+        var doc = getById(key(id));
+        if (doc == null || "deleted".equals(doc.getStatus()) || "deleting".equals(doc.getStatus())) throw notFound("课件已移除");
+        if ("pdf".equals(format(doc))) throw invalid("请选择 PowerPoint 课件");
+        return doc;
+    }
+
+    public byte[] slideImage(UUID id, int pageNo) {
+        var doc = presentation(id);
+        if (doc.getPageCount() == null || pageNo < 1 || pageNo > doc.getPageCount()) throw notFound("这张幻灯片尚不可用");
+        return PresentationSlides.image(resolved(doc.getStorageRelpath()), pageNo);
+    }
+
+    public SlideOutline slideOutline(UUID id) {
+        var doc = presentation(id);
+        var pages = pageService.lambdaQuery().eq(DocumentPageEntity::getDocumentId, key(id))
+                .orderByAsc(DocumentPageEntity::getPageNo).list().stream()
+                .map(p -> new DocumentPage(id, p.getPageNo(), p.getText(), p.getCharCount(), p.getExtractionStatus())).toList();
+        if (pages.isEmpty()) throw new ServiceException("DOCUMENT_NOT_READY", 409, "课件文字尚未解析完成", false);
+        return new SlideOutline(id, doc.getFileName(), pages);
+    }
+
     /** 上传和重试共用导入线程，耗时的 PDF 提取与切分不持有写事务或课程锁。 */
     public void parseAndStore(UUID documentId) {
         try {
             DocumentEntity task = transactions.execute(() -> beginParsing(documentId));
             if (task == null) return;
-            List<ParsedPage> pages = extractor.extract(documentId, resolved(task.getStorageRelpath()));
+            Path file = resolved(task.getStorageRelpath());
+            List<ParsedPage> pages = "pdf".equals(format(task)) ? extractor.extract(documentId, file)
+                    : PresentationSlides.extract(documentId, file);
             List<ChunkDraft> chunks = chunker.split(documentId, pages);
             storeParsed(documentId, task.getActiveJobId(), pages, chunks);
         } catch (ServiceException failure) {
@@ -540,7 +583,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
                 warnings,
                 error,
                 entity.getActiveJobId() == null ? null : UUID.fromString(entity.getActiveJobId()),
-                entity.getCreatedAt(), entity.getUpdatedAt(), entity.getDeletedAt());
+                entity.getCreatedAt(), entity.getUpdatedAt(), entity.getDeletedAt(), format(entity));
     }
 
     private ImportJob toJob(ImportJobEntity job) {
@@ -558,7 +601,7 @@ public class DocumentService extends ServiceImpl<DocumentRepository, DocumentEnt
         try {
             byte[] bytes = file.getBytes();
             if (bytes.length < 1 || bytes.length > MAX_FILE_BYTES) {
-                throw new ServiceException("FILE_TOO_LARGE", 413, "单个 PDF 不能超过 20 MiB", false);
+                throw new ServiceException("FILE_TOO_LARGE", 413, "每份资料须在 1 字节至 20 MiB 之间", false);
             }
             return bytes;
         } catch (IOException exception) {

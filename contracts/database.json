@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "tables": [
     {
       "name": "knowledge_bases",
@@ -615,6 +615,39 @@
         }
       ],
       "constraints": []
+    },
+    {
+      "name": "course_mind_maps",
+      "owner": "B",
+      "purpose": "用户保存的不可变导图版本",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "TEXT PRIMARY KEY NOT NULL",
+          "description": "导图版本编号"
+        },
+        {
+          "name": "knowledge_base_id",
+          "sql": "TEXT NOT NULL REFERENCES knowledge_bases(id) ON DELETE CASCADE",
+          "description": "所属课程"
+        },
+        {
+          "name": "title",
+          "sql": "TEXT NOT NULL",
+          "description": "中心主题"
+        },
+        {
+          "name": "root_json",
+          "sql": "TEXT NOT NULL",
+          "description": "已确认的完整主题树与出处"
+        },
+        {
+          "name": "created_at",
+          "sql": "TEXT NOT NULL",
+          "description": "UTC ISO 8601"
+        }
+      ],
+      "constraints": []
     }
   ],
   "indexes": [
@@ -626,7 +659,8 @@
     "CREATE INDEX ix_conversations_recent ON conversations(knowledge_base_id,updated_at,id);",
     "CREATE INDEX ix_turns_history ON turns(conversation_id,created_at,id);",
     "CREATE UNIQUE INDEX ux_turn_active ON turns(conversation_id) WHERE status IN ('queued','rewriting','retrieving','generating','validating');",
-    "CREATE INDEX ix_citations_document ON citations(document_id);"
+    "CREATE INDEX ix_citations_document ON citations(document_id);",
+    "CREATE INDEX ix_mind_maps_course_time ON course_mind_maps(knowledge_base_id, created_at DESC, id);"
   ],
   "rules": [
     "所有 ID 由应用生成小写 UUID",
