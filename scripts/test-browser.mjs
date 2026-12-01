@@ -56,6 +56,19 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
   const fill = (selector, value) => wait(() => evaluate('(()=>{const el=document.querySelector(' + js(selector) + ');if(!el)return false;el.value=' + js(value) + ';el.dispatchEvent(new Event("input",{bubbles:true}));return true})()'), selector);
   const readerPage = page => wait(() => evaluate('document.querySelector('
     + js('dialog[open] canvas[aria-label="PDF 第 ' + page + ' 页"]') + ')?.width > 0'), 'rendered PDF page ' + page);
+  async function viewport(width, height) {
+    await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width <= 760 });
+    await wait(() => evaluate('innerWidth === ' + width), 'viewport ' + width);
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'page overflows at ' + width);
+  }
+  async function capture(name) {
+    const output = process.env.COURSEQA_UI_CAPTURE;
+    if (!output) return;
+    await evaluate('document.fonts.ready.then(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))))');
+    const { data } = await command('Page.captureScreenshot', { format: 'png' });
+    await fs.mkdir(output, { recursive: true });
+    await fs.writeFile(path.join(output, name + '.png'), Buffer.from(data, 'base64'));
+  }
   try {
     const port = await wait(async () => {
       if (proc.exitCode !== null)
@@ -86,6 +99,16 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await command('Runtime.enable');
     await command('DOM.enable');
     await command('Page.navigate', { url: origin + '/' });
+    await wait(() => evaluate('!!document.querySelector(".empty-state--library")'), 'empty course library');
+    await viewport(1366, 768);
+    await capture('course-workspace-desktop');
+    await viewport(320, 640);
+    await viewport(390, 844);
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".site-nav")).position'), 'fixed');
+    await capture('course-workspace-mobile');
+    await clickText('课程问答');
+    await clickText('前往课程管理');
+    await viewport(1366, 768);
     await click('.course-hero-action');
     await fill('#course-name', 'Browser lab');
     await click('dialog[open] button[type=submit]');
@@ -97,6 +120,7 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await command('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [file] });
     await clickText('上传所选文件');
     await wait(() => evaluate('[...document.querySelectorAll(".document-row")].some(el=>el.textContent.includes("browser-lab.pdf") && el.textContent.includes("已启用"))'), 'uploaded and indexed document');
+    await capture('course-documents');
     await clickText('课程问答');
     await clickText('新建会话');
     await click('dialog[open] button[type=submit]');
@@ -112,6 +136,8 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await evaluate('document.querySelector(".citation-page").focus()');
     await click('.citation-page');
     await readerPage(2);
+    await capture('course-citation-reader');
+    await viewport(390, 844);
     await click('dialog[open] [aria-label="上一页"]');
     await readerPage(1);
     await clickText('回到引用页（2）');
@@ -124,6 +150,7 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await command('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await wait(() => evaluate('!document.querySelector("dialog[open]") && document.activeElement?.matches(".citation-page")'), 'focus returned to the source page chip');
+    await viewport(1366, 768);
     await clickText('检索调试');
     await fill('#retrieval-query', question);
     await clickText('选择全部可用资料');
@@ -139,6 +166,11 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await readerPage(1);
     await clickText('回到命中页（2）');
     await readerPage(2);
+    await click('dialog[open] button[autofocus]');
+    await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await clickText('课程管理');
+    await wait(() => evaluate('!!document.querySelector(".course-hero-action")'), 'return to course management');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".route-page")).animationName'), 'none');
   } finally {
     if (socket?.readyState === WebSocket.OPEN) {
       try {
