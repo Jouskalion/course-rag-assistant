@@ -286,7 +286,7 @@ function resend() {
 <template>
   <section class="panel chat-conversation" aria-labelledby="chat-current-heading">
     <div class="panel-heading">
-      <h2 id="chat-current-heading">{{ conversation.data.value?.title ?? '会话详情' }}</h2>
+      <h2 id="chat-current-heading" tabindex="-1">{{ conversation.data.value?.title ?? '会话详情' }}</h2>
       <div v-if="conversation.data.value && !conversation.error.value" class="button-group">
         <button class="button button--small" type="button" :disabled="writeLocked" @click="emit('manage', 'rename', conversation.data.value)">改名</button>
         <button class="button button--small button--danger-text" type="button"

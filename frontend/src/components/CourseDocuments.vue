@@ -406,9 +406,12 @@ function askFrom(doc: Document) {
       <section class="panel" aria-labelledby="document-details-heading">
         <div class="panel-heading">
           <h2 id="document-details-heading"><UiIcon name="document" />资料详情</h2>
-          <button v-if="readable"
-            class="button button--small" type="button" :aria-expanded="showingPdf"
-            @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
+          <div v-if="readable && document" class="button-group">
+            <button v-if="document.status === 'ready' && document.enabled" class="button button--small button--primary"
+              type="button" :disabled="disabledActions" @click="askFrom(document)"><UiIcon name="chat" />就这份资料提问</button>
+            <button class="button button--small" type="button" :aria-expanded="showingPdf"
+              @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
+          </div>
         </div>
         <div v-if="!selectedId" class="empty-state">
           <span class="empty-symbol"><UiIcon name="document" /></span>

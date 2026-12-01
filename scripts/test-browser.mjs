@@ -160,6 +160,7 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
     await wait(() => evaluate('document.querySelector(".chat-turns")?.textContent.includes(' + js(marker) + ')'), 'grounded answer', 90000);
     await wait(() => evaluate('document.querySelectorAll(".chat-session").length === 1 && document.querySelectorAll(".chat-turn").length === 1'), 'one conversation and one first question');
     assert.ok(await evaluate('document.querySelector(".chat-scope ul").textContent.trim() === "数据库实验讲义.pdf"'));
+    assert.ok(await evaluate('document.querySelector(".citation-filename")?.textContent === "数据库实验讲义.pdf"'));
     await command('Page.reload');
     await wait(() => evaluate('performance.getEntriesByType("navigation")[0]?.type==="reload" && document.querySelector(".chat-turns")?.textContent.includes(' + js(marker) + ')'), 'course and conversation restored after reload');
     await clickText('复制回答');
@@ -203,7 +204,7 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
     assert.ok(await evaluate('getComputedStyle(document.querySelector("#session-list")).display === "none"'));
     await clickText('查看历史');
     await click('.chat-session');
-    await wait(() => evaluate('getComputedStyle(document.querySelector("#session-list")).display === "none"'), 'mobile history returns to the chat');
+    await wait(() => evaluate('getComputedStyle(document.querySelector("#session-list")).display === "none" && document.activeElement.id === "chat-current-heading"'), 'mobile history returns focus to the chat');
     await viewport(1366, 768);
     await clickText('检索调试');
     await fill('#retrieval-query', question);
@@ -227,6 +228,20 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
     await clickText('课程管理');
     await wait(() => evaluate('!!document.querySelector(".course-hero-action")'), 'return to course management');
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".route-page")).animationName'), 'none');
+    await clickText('资料管理');
+    await wait(() => evaluate(`(() => {
+      const row = [...document.querySelectorAll('.document-row')].find(el => el.textContent.includes('数据库实验讲义.pdf'));
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`), 'open the source document');
+    await clickText('删除资料');
+    await clickText('确认删除');
+    await wait(() => evaluate('![...document.querySelectorAll(".document-row")].some(el => el.textContent.includes("数据库实验讲义.pdf")) && !!document.querySelector(".document-ask")'), 'test document deleted and other document preserved');
+    await clickText('课程问答');
+    await click('.chat-citation-link');
+    await wait(() => evaluate('document.querySelector("dialog[open]")?.textContent.includes("原文件当前不可打开")'), 'historical source availability after deletion');
+    assert.ok(await evaluate('document.querySelector("dialog[open] blockquote").textContent.includes(' + js(marker) + ') && !document.querySelector("dialog[open] .reader-modes")'));
   } finally {
     if (socket?.readyState === WebSocket.OPEN) {
       try {

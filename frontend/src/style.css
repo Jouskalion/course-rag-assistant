@@ -478,6 +478,9 @@ a { color: var(--accent); }
 .citation-chip { display: inline-flex; max-width: 100%; border: 1px solid var(--accent-line); border-radius: .55rem; background: var(--accent-soft); }
 .citation-chip button { display: inline-flex; align-items: center; gap: .28rem; min-height: 2.4rem; padding: .32rem .6rem; border: 0; border-radius: inherit; background: transparent; color: var(--accent-dark); font-size: var(--text-meta); font-weight: 650; cursor: pointer; }
 .citation-chip button:hover { background: #d9e5ff; }
+.citation-chip .chat-citation-link { min-width: 0; }
+.chat-citation-link > span:first-of-type, .citation-chip .citation-page { flex: none; white-space: nowrap; }
+.citation-filename { max-width: 12rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .citation-chip .citation-page { border-inline-start: 1px solid var(--accent-line); border-start-start-radius: 0; border-end-start-radius: 0; }
 .citation-page .ui-icon { width: .8rem; }
 .keyboard-hint { margin-inline-start: auto; color: var(--muted); font-size: var(--text-meta); }
@@ -557,7 +560,8 @@ textarea.chat-input { resize: vertical; }
 .new-chat-options { padding: .8rem var(--panel-padding); border-top: 1px solid var(--line); color: var(--muted); }
 .new-chat-options summary, .source-excerpt summary { min-height: 2.5rem; align-content: center; cursor: pointer; }
 .new-chat-options label, .new-chat-options input { display: block; margin-block: .5rem; }
-.answer-tools { align-items: start; }
+.answer-tools { align-items: start; border-top: 1px solid var(--line); padding-top: var(--space-sm); }
+.answer-tools .chat-feedback { border: 0; padding: 0; }
 .answer-tools > .chat-feedback:has(form) { width: 100%; }
 .manual-copy { display: grid; gap: .4rem; }
 .manual-copy .text-action { justify-self: start; }

@@ -71,8 +71,10 @@ function readDocuments() {
 }
 
 function selectConversation(conversation: Conversation) {
+  const fromMobileHistory = historyExpanded.value;
   historyExpanded.value = false;
   workspace.selectConversation(conversation);
+  if (fromMobileHistory) void nextTick(() => document.getElementById('chat-current-heading')?.focus());
 }
 
 function clearMissing(id: string) {
@@ -154,6 +156,7 @@ watch(conversationWrite, result => {
     dialog.value?.close();
     reviewed.value = null;
   } else if (result?.phase === 'rejected') {
+    if (result.command.kind === 'create') void readDocuments();
     refreshVersion.value++;
     void readConversations();
   }
@@ -169,7 +172,10 @@ onMounted(() => {
   <div class="chat-workspace">
     <RequestError v-if="conversationWrite?.phase === 'unknown'" :error="conversationWrite.error">
       <p>会话操作结果未知。请刷新并核对会话列表及当前会话，再决定是否重做。</p>
-      <p v-if="conversationWrite.command.kind === 'create' && conversationWrite.command.firstQuestion">首个问题仍保留在草稿中，尚未发送。</p>
+      <template v-if="conversationWrite.command.kind === 'create' && conversationWrite.command.firstQuestion">
+        <p>以下问题尚未发送。</p>
+        <blockquote class="chat-excerpt">{{ conversationWrite.command.firstQuestion }}</blockquote>
+      </template>
       <div class="button-group">
         <button class="button button--small" type="button" :disabled="conversations.pending.value" @click="reviewWrite">刷新会话以核对</button>
         <button v-if="reviewReady" class="button button--small" type="button" @click="acknowledgeReview">我已核对会话</button>

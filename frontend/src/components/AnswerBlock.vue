@@ -57,7 +57,8 @@ function showCitation(id: number, event: MouseEvent, openSource = false) {
               <span v-if="citations.has(id)" class="citation-chip">
                 <button class="chat-citation-link" type="button" :title="citations.get(id)?.file_name"
                   :aria-label="`查看引用 ${id} 的摘录，${citations.get(id)?.file_name}`"
-                  @click="showCitation(id, $event)"><UiIcon name="document" />引用 {{ id }}</button>
+                  @click="showCitation(id, $event)"><UiIcon name="document" /><span>引用 {{ id }}</span>
+                  <span class="citation-filename">{{ citations.get(id)?.file_name }}</span></button>
                 <button v-if="citations.get(id)?.source_available" class="citation-page" type="button"
                   :aria-label="`打开 ${citations.get(id)?.file_name} 原文第 ${citations.get(id)?.page_no} 页`"
                   @click="showCitation(id, $event, true)">第 {{ citations.get(id)?.page_no }} 页<UiIcon name="chevron" /></button>
