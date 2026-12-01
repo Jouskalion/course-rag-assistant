@@ -112,10 +112,15 @@ export function prepareReview(generated: MapTopic, baseline?: MapTopic) {
     for (const ref of proposal.sources) {
       if (!target.sources.some(old => old.document_id === ref.document_id && old.page_no === ref.page_no)) uniqueSource(target.additions, ref);
     }
-    if (proposal.notes && proposal.notes !== target.notes && !target.extraNotes.includes(proposal.notes)) target.extraNotes.push(proposal.notes);
+    const existingNotes = new Set([...target.notes.split('\n'), ...target.extraNotes]);
+    for (const line of proposal.notes.split('\n').filter(Boolean)) {
+      if (!existingNotes.has(line)) { target.extraNotes.push(line); existingNotes.add(line); }
+    }
     proposal.children.forEach(child => attach(target, child, false));
   }
-  generated.sources.forEach(src => uniqueSource(root.additions, src));
+  for (const src of generated.sources) {
+    if (!root.sources.some(old => old.document_id === src.document_id && old.page_no === src.page_no)) uniqueSource(root.additions, src);
+  }
   generated.children.forEach(child => attach(root, child, true));
   return root;
 }

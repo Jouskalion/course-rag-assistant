@@ -59,7 +59,8 @@ public final class SlideFixtures {
         try (var pptx = new XMLSlideShow(); var out = Files.newOutputStream(dir.resolve("并发控制.pptx"))) {
             writeSlide(pptx.createSlide(), "事务隔离", "可重复读：同一事务多次读取同一行，得到相同的值。", "并发异常：隔离级别决定哪些异常可能出现。");
             writeSlide(pptx.createSlide(), "锁协议", "共享锁：多个事务可以同时读取。", "排他锁：独占数据项的写权限。");
-            writeSlide(pptx.createSlide(), "多版本控制", "快照：根据可见性选择记录版本。", "版本链：保存一行数据的历史版本。");
+            writeSlide(pptx.createSlide(), "多版本控制", "快照：根据可见性选择记录版本。", "版本链：保存一行数据的历史版本。",
+                    "The snapshot case uses archive code CEDAR-417.");
             pptx.write(out);
         }
         try (var pptx = new XMLSlideShow(); var out = Files.newOutputStream(dir.resolve("空课件.pptx"))) {

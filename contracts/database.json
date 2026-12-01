@@ -159,7 +159,7 @@
         {
           "name": "page_no",
           "sql": "INTEGER NOT NULL CHECK(page_no>=1)",
-          "description": "实际 PDF 页序"
+          "description": "PDF 页序或课件原始幻灯片序号"
         },
         {
           "name": "text",

@@ -487,6 +487,24 @@ async function run() {
     'org.springframework.boot.loader.launch.PropertiesLauncher', directory,
   ], { windowsHide: true });
   await checkSlides({ api, directory, origin: base, signal, waitDoc, waitTurn, until, rejected, question, marker: academicCode, pass });
+  if (!liveAll && !liveChat) {
+    const offlineCourse = await api.createKnowledgeBase({ name: 'Offline outline' });
+    fixture.badVectors = true;
+    try {
+      const deck = new File([await fs.readFile(path.join(directory,'并发控制.pptx'))], 'offline.pptx');
+      const upload = await api.uploadDocument(offlineCourse.id, deck, randomUUID(), signal);
+      const failed = await waitDoc(upload.document.id);
+      assert.equal(failed.error?.code, 'EMBEDDING_FAILED');
+      const outline = await api.readOutline(failed.id, signal);
+      assert.ok(outline.pages.some(p => p.text.includes('可重复读')));
+      await api.deleteDocument(failed.id, signal);
+      await until(() => api.getDocument(failed.id, signal), d => d.status === 'deleted', 'offline deck cleanup');
+      await api.deleteKnowledgeBase(offlineCourse.id);
+    } finally {
+      fixture.badVectors = false;
+    }
+    pass('extracted slide outlines remain usable for mind maps when vector indexing fails');
+  }
   if (process.argv.includes('--browser')) {
     await checkBrowser(base, home, primary, question, academicCode, pdf(['Supplementary practice exercises.']), directory);
     pass('Chromium verified PowerPoint answer navigation, multi-deck map, mobile canvas, XMind/Markdown review, selective save and version history');

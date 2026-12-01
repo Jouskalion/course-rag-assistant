@@ -4,8 +4,8 @@ export interface MapPoint { node: ReviewTopic; x: number; y: number; width: numb
 export function placeTopics(root: ReviewTopic, expanded: ReadonlySet<number>, compact: boolean) {
   const points: MapPoint[] = [];
   const weights = new Map<number, number>();
-  const nodeWidth = (level: number) => level === 0 ? 188 : compact ? 152 : 180;
-  const step = compact ? 191 : 226;
+  const nodeWidth = (level: number) => level === 0 ? (compact ? 134 : 188) : compact ? 150 : 180;
+  const step = compact ? 171 : 226;
   function height(node: ReviewTopic, level: number) {
     const children = expanded.has(node.key) ? node.children : [];
     const own = level === 0 ? 86 : 64;

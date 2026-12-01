@@ -4,7 +4,7 @@
 
 数据库位置为 RAG_APP_HOME/data/courseqa.db。SQLite 是权威存储；Lucene 内存索引和 Java 向量数组可重建。单 JVM、一个导入消费者、最多两个问答执行任务；连接池最多4连接。每个连接开启 foreign_keys 与 busy_timeout=5000，迁移前在事务外启用 WAL。
 
-所有写操作经过 WriteTransactions。需要课程锁时先获取 CourseLocks，再进入短写事务；网络、PDF解析和向量计算在事务外。迁移失败必须停止启动，不删除已有数据库。初始骨架只实现 V001 空库初始化；B 在首次新增迁移时扩展为按 user_version 顺序执行，旧版本不可覆盖。
+所有写操作经过 WriteTransactions。需要课程锁时先获取 CourseLocks，再进入短写事务；网络、PDF解析和向量计算在事务外。迁移失败必须停止启动，不删除已有数据库。迁移器按 user_version 顺序执行 V001 与 V002。V002 新建 course_mind_maps，按课程和时间检索已存导图。每次保存写入一个独立版本，包括根主题、笔记、层级和逐页出处。课程删除前须先删除已保存的导图版本。
 
 ## 生命周期与不变量
 
@@ -14,7 +14,7 @@
 - 停用只影响新问题，原 PDF 可查看。删除先禁用并进入 deleting，取消导入、防止晚到发布，再清理文件、页、片段、向量；失败保持 deleting，重启继续清理。documents 墓碑与 citations 快照保留，原文件可用性按当前状态计算。
 - 会话固定范围必须非空；all 创建时展开，selected 必须非空；整个创建与范围保存同事务完成。course/document 组合外键防跨课程，ready/enabled 由应用在课程锁内检查。
 - turns 通过部分唯一索引限制一会话一活动问题。终态只允许条件更新一次；同事务写答案和 citations。超时或中断后晚到结果不能覆盖。
-- 删除会话级联清理 turns、citations、feedback 和 conversation_documents。删除空课程前，要求无未删除资料、会话和活动任务，再清理该课程资料墓碑与终态导入任务。
+- 删除会话级联清理 turns、citations、feedback 和 conversation_documents。删除空课程前，要求无未删除资料、导图、会话和活动任务，再清理该课程资料墓碑与终态导入任务。
 - UUID、小写格式、页文本与切片一致、向量有限且非零并归一化、chunk与citation的资料一致、JSON字段结构和终态互斥规则由应用校验。数据库约束不能代替这些业务检查。
 
 ## 表和字段

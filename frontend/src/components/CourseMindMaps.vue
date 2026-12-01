@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Document, MapSource, MapTopic, MindMapSummary } from '../api/generated';
 import { listAllDocuments } from '../api/documents';
@@ -24,6 +24,8 @@ const ids = ref<string[]>([]);
 const search = ref('');
 const available = computed(() => (docs.data.value ?? []).filter(doc => ['ppt', 'pptx'].includes(doc.source_format) && doc.page_count && !['deleted','deleting'].includes(doc.status)));
 const filtered = computed(() => available.value.filter(d => d.file_name.toLowerCase().includes(search.value.trim().toLowerCase())));
+const parsingSlides = computed(() => (docs.data.value ?? []).some(doc =>
+  ['ppt', 'pptx'].includes(doc.source_format) && ['queued', 'parsing'].includes(doc.status)));
 const sourceFile = shallowRef<File | null>(null);
 const baseId = ref('');
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -52,104 +54,191 @@ const changes = computed(() => {
   if (root.value) visit(root.value,0,false);
   return items;
 });
+const blocked = computed(() => new Set(changes.value.filter(change => change.blocked).map(change => change.n.key)));
 const omitted = computed(() => new Set(changes.value.filter(c => c.blocked || excluded.value.has(c.n.key)).map(c => c.n.key)));
-const canBuild = computed(() => ids.value.length && !busy.value && (mode.value === 'new' || sourceFile.value || baseId.value));
-function listShelf() { return shelf.load(async sig => (await listMaps(courseId,sig)).items,true); }
-function listDocs() { return docs.load(sig => listAllDocuments(courseId,sig),true); }
-async function run(label:string, op:(signal:AbortSignal)=>Promise<void>) {
+const canBuild = computed(() => ids.value.length > 0 && !busy.value && (mode.value === 'new' || !!sourceFile.value || !!baseId.value));
+function listShelf() {
+  return shelf.load(async signal => (await listMaps(courseId, signal)).items, true);
+}
+function listDocs() {
+  return docs.load(signal => listAllDocuments(courseId, signal), true);
+}
+watchEffect(cleanup => {
+  if (stage.value !== 'setup' || !parsingSlides.value || docs.pending.value || docs.error.value) return;
+  const timer = window.setTimeout(() => { void listDocs(); }, 3000);
+  cleanup(() => window.clearTimeout(timer));
+});
+
+async function run(label: string, operation: (signal: AbortSignal) => Promise<void>) {
   if (busy.value) return;
   const controller = new AbortController();
-  request = controller; busy.value = label; error.value = ''; notice.value = '';
-  try { await op(AbortSignal.any([controller.signal,AbortSignal.timeout(90000)])); }
-  catch (e) { if (!controller.signal.aborted) error.value = e instanceof Error ? e.message : '操作未完成，请重试。'; }
-  finally { if (!controller.signal.aborted) { busy.value = ''; request = null; } }
-}
-function changeUrl(id?:string) {
-  void router.replace({path:'/documents/maps',query:id ? {map:id} : {}});
-}
-function setup(next:'new'|'supplement', base='') {
-  mode.value=next; stage.value='setup'; baseId.value=base; sourceFile.value=null;
-  error.value=''; notice.value=''; search.value=''; changeUrl();
-}
-function library() { stage.value='library'; error.value=''; notice.value=''; changeUrl(); void listShelf(); }
-function uploadBase(e:Event) {
-  const file=(e.target as HTMLInputElement).files?.[0];
-  if (!file) return;
-  if (!/\.(xmind|md|markdown)$/i.test(file.name) || file.size > 8*1024*1024 || !file.size) {
-    error.value='请选择 8 MiB 以内的 XMind 或 Markdown 大纲。'; return;
+  request = controller;
+  busy.value = label;
+  error.value = '';
+  notice.value = '';
+  try {
+    await operation(AbortSignal.any([controller.signal, AbortSignal.timeout(90_000)]));
+  } catch (cause) {
+    if (!controller.signal.aborted) error.value = cause instanceof Error ? cause.message : '操作未完成，请重试。';
+  } finally {
+    if (request === controller) {
+      busy.value = '';
+      request = null;
+    }
   }
-  sourceFile.value=file; baseId.value=''; error.value='';
 }
+
+function changeUrl(id?: string) {
+  if (route.query.map === id && !route.query.source) return;
+  void router.replace({ path: '/documents/maps', query: id ? { map: id } : {} });
+}
+function setup(next: 'new' | 'supplement', base = '') {
+  mode.value = next;
+  stage.value = 'setup';
+  baseId.value = base;
+  sourceFile.value = null;
+  error.value = '';
+  notice.value = '';
+  search.value = '';
+  changeUrl();
+}
+function library() {
+  stage.value = 'library';
+  error.value = '';
+  notice.value = '';
+  changeUrl();
+  void listShelf();
+}
+function useStoredBase() {
+  sourceFile.value = null;
+  if (fileInput.value) fileInput.value.value = '';
+}
+function uploadBase(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  baseId.value = '';
+  if (!/\.(xmind|md|markdown)$/i.test(file.name) || file.size > 8 * 1024 * 1024 || !file.size) {
+    useStoredBase();
+    error.value = '请选择 8 MiB 以内的 XMind 或 Markdown 大纲。';
+    return;
+  }
+  sourceFile.value = file;
+  error.value = '';
+}
+
 async function assemble() {
   if (!canBuild.value) return;
-  await run('正在整理课件…',async signal => {
-    const chosen=ids.value.map(id => available.value.find(d => d.id === id));
-    if (chosen.some(doc => !doc)) throw new Error('所选课件有变化，请刷新资料后重新选择。');
-    let base:MapTopic | undefined;
-    if (mode.value==='supplement') base = sourceFile.value ? await importOutline(courseId,sourceFile.value,signal) : (await readMap(courseId,baseId.value,signal)).root;
-    const decks=[];
-    for (let i=0;i<chosen.length;i+=3) {
-      const group=await Promise.all(chosen.slice(i,i+3).map(async doc => {
-        const result=await readOutline(doc!.id,signal);
-        if (result.document_id!==doc!.id) throw new Error('课件响应不匹配，请重试。');
-        return result;
+  await run('正在整理课件…', async signal => {
+    const chosen = ids.value.map(id => {
+      const doc = available.value.find(item => item.id === id);
+      if (!doc) throw new Error('所选课件有变化，请刷新资料后重新选择。');
+      return doc;
+    });
+    let base: MapTopic | undefined;
+    if (mode.value === 'supplement') {
+      base = sourceFile.value
+        ? await importOutline(courseId, sourceFile.value, signal)
+        : (await readMap(courseId, baseId.value, signal)).root;
+    }
+    const decks = [];
+    for (let i = 0; i < chosen.length; i += 3) {
+      const group = await Promise.all(chosen.slice(i, i + 3).map(async doc => {
+        const outline = await readOutline(doc.id, signal);
+        if (outline.document_id !== doc.id) throw new Error('课件响应不匹配，请重试。');
+        return outline;
       }));
       decks.push(...group);
     }
     signal.throwIfAborted();
-    const name=base?.title ?? (decks.length===1 ? decks[0].file_name.replace(/\.pptx?$/i,'') : workspace.course!.name+' · 知识导图');
-    root.value=prepareReview(fromSlides(decks,name),base);
-    excluded.value=new Set(); title.value=name; saveAttempt=null; stage.value='preview';
+    const name = base?.title ?? (decks.length === 1
+      ? decks[0].file_name.replace(/\.pptx?$/i, '')
+      : workspace.course!.name + ' · 知识导图');
+    root.value = prepareReview(fromSlides(decks, name), base);
+    excluded.value = new Set();
+    title.value = name;
+    saveAttempt = null;
+    stage.value = 'preview';
   });
 }
-async function openSaved(id:string) {
-  await run('正在读取导图…',async signal => {
-    const map=await readMap(courseId,id,signal); signal.throwIfAborted();
-    if (map.knowledge_base_id!==courseId || map.id!==id) throw new Error('导图与当前课程不符。');
-    root.value=prepareReview(map.root); title.value=map.root.title; openedId.value=id;
-    excluded.value=new Set(); stage.value='saved'; changeUrl(id);
+
+async function openSaved(id: string) {
+  await run('正在读取导图…', async signal => {
+    const map = await readMap(courseId, id, signal);
+    signal.throwIfAborted();
+    if (map.knowledge_base_id !== courseId || map.id !== id) throw new Error('导图与当前课程不符。');
+    root.value = prepareReview(map.root);
+    title.value = map.root.title;
+    openedId.value = id;
+    excluded.value = new Set();
+    stage.value = 'saved';
+    changeUrl(id);
   });
 }
-function toggle(key:number) {
-  const set=new Set(excluded.value); if (set.has(key)) set.delete(key); else set.add(key); excluded.value=set;
+function toggle(key: number) {
+  const next = new Set(excluded.value);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  excluded.value = next;
 }
 async function save() {
   if (!root.value || !title.value.trim()) return;
-  const body=snapshot(root.value,excluded.value); body.title=title.value.trim();
-  const serialized=JSON.stringify(body);
-  if (!saveAttempt || saveAttempt.body!==serialized) saveAttempt={id:crypto.randomUUID(),body:serialized};
-  const id=saveAttempt.id;
-  await run('正在保存…',async signal => {
-    const saved=await saveMap(courseId,id,body,signal); signal.throwIfAborted();
-    root.value=prepareReview(saved.root); openedId.value=saved.id; excluded.value=new Set();
-    stage.value='saved'; notice.value='此版本已保存到课程。'; changeUrl(id); await listShelf();
+  const body = snapshot(root.value, excluded.value);
+  body.title = title.value.trim();
+  const serialized = JSON.stringify(body);
+  if (saveAttempt?.body !== serialized) saveAttempt = { id: crypto.randomUUID(), body: serialized };
+  const id = saveAttempt.id;
+  await run('正在保存…', async signal => {
+    const saved = await saveMap(courseId, id, body, signal);
+    signal.throwIfAborted();
+    root.value = prepareReview(saved.root);
+    openedId.value = saved.id;
+    excluded.value = new Set();
+    stage.value = 'saved';
+    notice.value = '此版本已保存到课程。';
+    changeUrl(id);
+    await listShelf();
   });
 }
 async function remove() {
   deleteDialog.value?.close();
-  await run('正在删除…',async signal => {
-    await deleteMap(courseId,openedId.value,signal); signal.throwIfAborted();
-    library(); notice.value='已删除此版导图。';
+  await run('正在删除…', async signal => {
+    await deleteMap(courseId, openedId.value, signal);
+    signal.throwIfAborted();
+    library();
+    notice.value = '已删除此版导图。';
   });
 }
-async function openSource(src:MapSource) {
-  source.value=src; slide.value=src.page_no;
-  await nextTick(); if (!sourceDialog.value?.open) sourceDialog.value?.showModal();
+async function openSource(src: MapSource) {
+  source.value = src;
+  slide.value = src.page_no;
+  await nextTick();
+  if (!sourceDialog.value?.open) sourceDialog.value?.showModal();
 }
-function closeSource() { sourceDialog.value?.close(); source.value=null; }
+function closeSource() {
+  sourceDialog.value?.close();
+  source.value = null;
+}
+
 watch(() => route.query.map, async id => {
-  if (typeof id === 'string' && (id !== openedId.value || stage.value !== 'saved') && !busy.value) await openSaved(id);
-  else if (!id && stage.value === 'saved') library();
+  if (typeof id === 'string') {
+    if (id === openedId.value && stage.value === 'saved') return;
+    request?.abort();
+    request = null;
+    busy.value = '';
+    await openSaved(id);
+  } else if (stage.value === 'saved') library();
 });
 onMounted(async () => {
-  const requested = route.query.source, map=route.query.map;
-  await Promise.all([listDocs(),listShelf()]);
+  await Promise.all([listDocs(), listShelf()]);
   if (disposed) return;
-  if (typeof map==='string') await openSaved(map);
-  else if (requested || (shelf.data.value && !shelf.data.value.length)) {
-    const requestedIds=Array.isArray(requested) ? requested : [requested];
-    ids.value=available.value.filter(d => requestedIds.includes(d.id)).map(d => d.id);
-    stage.value='setup';
+  const requested = route.query.source;
+  const id = route.query.map;
+  if (typeof id === 'string') {
+    await openSaved(id);
+  } else if (requested || shelf.data.value?.length === 0) {
+    const requestedIds = Array.isArray(requested) ? requested : [requested];
+    ids.value = available.value.filter(doc => requestedIds.includes(doc.id)).map(doc => doc.id);
+    stage.value = 'setup';
   }
 });
 </script>
@@ -183,21 +272,23 @@ onMounted(async () => {
       </div>
       <fieldset class="map-setup" :disabled="!!busy">
         <legend class="sr-only">选择课件和底稿</legend>
-        <div class="map-pick"><h3>选择课件</h3>
-          <RequestError v-if="docs.error.value" :error="docs.error.value"><button class="text-action" @click="listDocs">刷新课件</button></RequestError>
-          <p v-else-if="docs.pending.value" role="status">正在读取课件…</p>
+        <div class="map-pick"><div class="map-pick-heading"><h3>选择课件</h3>
+          <button class="text-action" :disabled="docs.pending.value" @click="listDocs"><UiIcon name="refresh" />刷新课件</button></div>
+          <p v-if="parsingSlides" class="document-status-note" role="status">课件正在解析，完成后会出现在列表中。</p>
+          <RequestError v-if="docs.error.value" :error="docs.error.value" />
+          <p v-else-if="docs.pending.value && !docs.data.value" role="status">正在读取课件…</p>
           <template v-else-if="available.length"><input v-model="search" class="chat-input" type="search" aria-label="搜索课件" placeholder="搜索课件名称" />
             <ul class="deck-options"><li v-for="d in filtered" :key="d.id"><label><input v-model="ids" :value="d.id" type="checkbox" />
               <UiIcon name="slides" /><span>{{ d.file_name }}</span><small>{{ d.page_count }} 张</small></label></li></ul>
             <p v-if="!filtered.length" class="document-status-note">没有匹配的课件。</p>
           </template>
-          <p v-else>还没有解析完成的 PowerPoint。<RouterLink to="/documents">上传课件</RouterLink></p>
+          <p v-else-if="!parsingSlides">还没有解析完成的 PowerPoint。<RouterLink to="/documents">上传课件</RouterLink></p>
         </div>
         <div class="map-build"><template v-if="mode==='supplement'"><h3>选择底稿</h3>
           <input ref="fileInput" type="file" accept=".xmind,.md,.markdown" aria-label="导入导图底稿" @change="uploadBase" />
           <p class="document-status-note">支持 XMind 和 Markdown 大纲，最大 8 MiB。</p>
           <label v-if="shelf.data.value?.length">或使用课程中的已存版本
-            <select v-model="baseId" class="chat-input" @change="sourceFile=null; if (fileInput) fileInput.value=''">
+            <select v-model="baseId" class="chat-input" @change="useStoredBase">
               <option value="">选择已保存的导图</option><option v-for="m in shelf.data.value" :key="m.id" :value="m.id">{{ m.title }} · {{ date.format(new Date(m.created_at)) }}</option>
             </select></label>
           <p v-if="sourceFile" class="document-status-note">已选底稿 · {{ sourceFile.name }}</p>
@@ -211,7 +302,7 @@ onMounted(async () => {
       <div v-if="stage==='preview'" class="map-title-edit"><label for="map-title">导图名称</label>
         <input id="map-title" v-model="title" maxlength="500" :disabled="!!busy" class="chat-input" />
         <button class="text-action" :disabled="!!busy" @click="stage='setup'">重新选课件</button></div>
-      <TopicCanvas :root="root" :excluded="omitted" :review="stage==='preview' && mode==='supplement' && !busy" @toggle="toggle" @source="openSource" />
+      <TopicCanvas :root="root" :title="title" :blocked="blocked" :excluded="omitted" :review="stage==='preview' && mode==='supplement' && !busy" @toggle="toggle" @source="openSource" />
       <details v-if="stage==='preview' && mode==='supplement'" class="map-review"><summary>逐项核对补充内容（{{ changes.length }}）</summary>
         <p v-if="!changes.length">所选课件没有带来新的主题或出处。</p>
         <label v-for="{n,depth,blocked} in changes" :key="n.key" :style="{paddingInlineStart:Math.min(depth,4)*.75+'rem'}">

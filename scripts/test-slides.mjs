@@ -54,6 +54,13 @@ export async function checkSlides({ api, directory, origin, signal, waitDoc, wai
   const answer = await waitTurn((await api.createTurn(chat.id, { client_request_id: randomUUID(), question, strategy:'bm25', top_k: 4 }, signal)).id);
   assert.equal(answer.status, 'answered', JSON.stringify(answer.error ?? answer.message));
   assert.ok(answer.citations.some(ref => ref.source_available && ref.document_id === legacy.id && ref.page_no === 3 && ref.excerpt.includes(marker)));
+  const modernChat = await api.createConversation({ knowledge_base_id: course, scope: 'selected', document_ids: [modern.id] }, signal);
+  const modernAnswer = await waitTurn((await api.createTurn(modernChat.id, {
+    client_request_id: randomUUID(), question:'What archive code does the snapshot case use?', strategy:'bm25', top_k:3
+  }, signal)).id);
+  assert.equal(modernAnswer.status, 'answered', JSON.stringify(modernAnswer.error ?? modernAnswer.message));
+  assert.ok(modernAnswer.citations.some(ref => ref.document_id === modern.id && ref.page_no === 3 && ref.excerpt.includes(marker)));
+  await api.deleteConversation(modernChat.id, signal);
   pass('PowerPoint joins three retrieval strategies and fixed-scope QA with a citation to physical slide 3');
   const [md, xmind, classic] = await Promise.all(['复习底稿.md','课堂底稿.xmind','旧版底稿.xmind'].map(async name => api.importOutline(course, await file(name), signal)));
   assert.equal(md.notes, '个人复习计划');
@@ -76,14 +83,19 @@ export async function checkSlides({ api, directory, origin, signal, waitDoc, wai
   assert.deepEqual((await api.readMap(course,originalId,signal)).root, md);
   assert.deepEqual((await api.readMap(course,second,signal)).root, extended);
   assert.equal((await api.listMaps(course,signal)).items.length, 2);
-  await api.deleteMap(course, second, signal);
-  assert.equal((await api.listMaps(course,signal)).items[0].id, originalId);
   pass('Markdown and both XMind formats preserve hierarchy and notes; immutable versions, idempotent saves and course isolation');
   await api.deleteConversation(chat.id, signal);
   for (const doc of [legacy,modern,empty]) {
     await api.deleteDocument(doc.id, signal);
     await until(() => api.getDocument(doc.id, signal), d => d.status === 'deleted', 'test slide cleanup');
   }
+  await rejected(api.deleteKnowledgeBase(course), 409, 'KNOWLEDGE_BASE_NOT_EMPTY');
+  assert.deepEqual((await api.readMap(course, second, signal)).root.children[0].sources, extended.children[0].sources);
+  assert.equal((await fetch(origin + '/api/v1/documents/' + legacy.id + '/slides/1/image')).status, 404);
+  await api.deleteMap(course, second, signal);
+  assert.equal((await api.listMaps(course,signal)).items[0].id, originalId);
+  assert.equal((await api.readMap(course, originalId, signal)).root.notes, md.notes);
+  await api.deleteMap(course, originalId, signal);
   await api.deleteKnowledgeBase(course);
   await api.deleteKnowledgeBase(foreign);
 }

@@ -263,7 +263,7 @@ export interface Citation {
   page_no: number;
   /** 完整原片段 */
   excerpt: string;
-  /** 原 PDF 当前能否打开 */
+  /** 原文件当前能否打开 */
   source_available: boolean;
 }
 

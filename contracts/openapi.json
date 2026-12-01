@@ -2734,7 +2734,7 @@
           },
           "source_available": {
             "type": "boolean",
-            "description": "原 PDF 当前能否打开"
+            "description": "原文件当前能否打开"
           }
         },
         "x-owner": "D"

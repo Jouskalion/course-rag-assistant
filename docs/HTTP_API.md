@@ -23,6 +23,13 @@
 | GET /documents/{document_id}/pages/{page_no} | getDocumentPage | B | 无请求体；document_id 必填, page_no 必填 | 200 DocumentPage |
 | GET /documents/{document_id}/file | getDocumentFile | B | 无请求体；document_id 必填 | 200 string binary |
 | POST /documents/{document_id}/retry | retryDocument | B | 无请求体；document_id 必填 | 202 Document；200 Document |
+| GET /documents/{document_id}/slides/{page_no}/image | getSlideImage | B | 原始幻灯片编号，从 1 开始 | 200 image/png |
+| GET /documents/{document_id}/slide-outline | getSlideOutline | B | 课件编号 | 200 SlideOutline |
+| GET /knowledge-bases/{knowledge_base_id}/mind-maps | listMindMaps | B | 课程编号 | 200 MindMapList |
+| POST /knowledge-bases/{knowledge_base_id}/mind-maps/import | importMindMap | B | multipart file，最大 8 MiB | 200 MapTopic |
+| GET /knowledge-bases/{knowledge_base_id}/mind-maps/{map_id} | getMindMap | B | 课程、版本编号 | 200 SavedMindMap |
+| PUT /knowledge-bases/{knowledge_base_id}/mind-maps/{map_id} | saveMindMap | B | MapTopic，客户端生成版本 UUID | 200 SavedMindMap |
+| DELETE /knowledge-bases/{knowledge_base_id}/mind-maps/{map_id} | deleteMindMap | B | 课程、版本编号 | 204 |
 | GET /import-jobs/{job_id} | getImportJob | B | 无请求体；job_id 必填 | 200 ImportJob |
 | GET /conversations | listConversations | D | 无请求体；page, page_size, knowledge_base_id 必填 | 200 ConversationList |
 | POST /conversations | createConversation | D | ConversationCreate | 201 Conversation |
@@ -38,7 +45,7 @@
 
 ## 业务语义
 
-上传接收单个文件。文件内容保存完且任务已落库才返回 202；同一课程和上传编号重传，相同文件名与字节返回 200 原记录，不同内容返回 409。原文件已删除不能复用该编号。
+上传接收单个 PDF、PPT 或 PPTX。前端支持批量选择，按文件保留独立的请求编号。文件内容保存完且任务已落库才返回 202；同一课程和上传编号重传，相同文件名与字节返回 200 原记录，不同内容返回 409。原文件已删除不能复用该编号。
 创建会话：scope=all 不传 document_ids，后端展开当前 ready 且 enabled 的资料；scope=selected 必传非空集合。创建后集合不可变，新增资料不自动加入。任一原资料失效时，下一次提问返回 SOURCE_UNAVAILABLE；先前取得证据的在途问答可用副本完成。
 资料删除返回当前 Document；deleting 状态先退出检索再清理。重试接口对 failed/interrupted 重新导入，对 deleting 继续清理，均返回 Document。已有任务时复用 active_job_id，不能创建重复活动任务。已删除返回 200，ready 或不允许状态返回 409。
 提问先校验会话归属、范围、请求幂等及活动问题。相同 client_request_id、问题、策略、top_k 返回原 Turn；内容不同 409。用户主动重试使用新的 client_request_id，复制原问题、策略、top_k 和改写历史，写 retry_of_turn_id；同一重试请求重放返回同一新记录。
@@ -47,6 +54,10 @@
 C 调试与 D 问答采用同一 SearchResult，包括查询向量化实际用量。未执行向量化时终态用量为0，未知为空；分数不解释为答案概率。source_id 仅当前请求有效，citation_id 为回答内整数。
 PDF 文件接口只承诺完整文件 HTTP 200，A 配置 PDF.js disableRange=true、disableStream=true；本版不实现 Range。文件通过资料编号映射，禁止客户端传磁盘路径。
 本机工作台默认只监听127.0.0.1，不提供认证。JSON 与文件上传的错误都使用 ErrorEnvelope。
+
+## 导图交换结构
+
+`MapTopic` 包含 `title`、`notes`、`sources` 和有序的 `children`。`MapSource` 指向原课件的 `document_id`、`file_name` 和 `page_no`。保存版本时验证其课程和页码，重复发送相同版本与内容返回已有记录。`SavedMindMap` 包含版本 ID、课程 ID、创建时间和根节点，`MindMapList` 返回 `MindMapSummary` 列表。`SlideOutline` 一次返回一份课件的有序 `DocumentPage`。
 
 ## 数据结构
 
@@ -139,7 +150,7 @@ HTTP 请求失败；负责人 D。
 
 ### Document
 
-课程资料；负责人 B。
+课程资料；负责人 B。`source_format` 取 `pdf`、`ppt`、`pptx`。原件下载接口按此格式返回对应类型。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
@@ -296,7 +307,7 @@ HTTP 请求失败；负责人 D。
 | file_name | string | 是 |  |
 | page_no | integer | 是 | minimum=1 |
 | excerpt | string | 是 | 完整原片段；maxLength=1000 |
-| source_available | boolean | 是 | 原 PDF 当前能否打开 |
+| source_available | boolean | 是 | 原文件当前能否打开 |
 
 ### Timings
 

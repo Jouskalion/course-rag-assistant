@@ -21,3 +21,7 @@ PDF解析使用PDFBox3.0.8，见 [PDFBox下载](https://pdfbox.apache.org/downlo
 Wrapper固定Maven版本，见 [Apache Maven Wrapper](https://maven.apache.org/tools/wrapper/)。前端基础环境参考 [Vue快速开始](https://vuejs.org/guide/quick-start.html)，实际精确依赖以package-lock.json为准。
 
 前端最终锁定 Vue 3.5.45、Vite 7.3.8；交付前更新了存在已知问题的旧版本，并重新执行构建与依赖检查。参考 [Vue 安全公告](https://github.com/advisories/GHSA-g2v6-rqmx-r4w6) 与 [Vite 7.3.8 发布记录](https://github.com/vitejs/vite/releases/tag/v7.3.8)。
+
+## PowerPoint 与课程思维导图
+
+本分支将资料输入扩展到 PPT 与 PPTX。后端在原有导入执行器中用 Apache POI 逐张提取课件，继续使用相同的切片、检索与问答接口。Document 增加 source_format，引用中的 page_no 对应原幻灯片编号。前端从实际标题与段落生成导图，根据同层主题和已有底稿归并来源，用户预览后保存。导图与课程关联，V002 提供独立版本表。公开契约包含新增的七项操作，见 HTTP_API.md。
