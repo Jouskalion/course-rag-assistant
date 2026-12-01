@@ -5,6 +5,7 @@ import type { Document, MapSource, MapTopic, MindMapSummary } from '../api/gener
 import { listAllDocuments } from '../api/documents';
 import { deleteMap, importOutline, listMaps, readMap, readOutline, saveMap } from '../api/mindMaps';
 import { useDocumentRead } from '../composables/useDocumentRead';
+import { useDocumentSelection } from '../composables/useDocumentSelection';
 import { fromSlides, prepareReview, snapshot, type ReviewTopic } from '../mindmap/topics';
 import { useWorkspace } from '../stores/workspace';
 import TopicCanvas from './TopicCanvas.vue';
@@ -20,7 +21,7 @@ const docs = useDocumentRead<Document[]>();
 const shelf = useDocumentRead<MindMapSummary[]>();
 const stage = ref<'library'|'setup'|'preview'|'saved'>('library');
 const mode = ref<'new'|'supplement'>('new');
-const ids = ref<string[]>([]);
+const { ids, choose } = useDocumentSelection();
 const search = ref('');
 const available = computed(() => (docs.data.value ?? []).filter(doc => ['ppt', 'pptx'].includes(doc.source_format) && doc.page_count && !['deleted','deleting'].includes(doc.status)));
 const filtered = computed(() => available.value.filter(d => d.file_name.toLowerCase().includes(search.value.trim().toLowerCase())));
@@ -278,7 +279,8 @@ onMounted(async () => {
           <RequestError v-if="docs.error.value" :error="docs.error.value" />
           <p v-else-if="docs.pending.value && !docs.data.value" role="status">正在读取课件…</p>
           <template v-else-if="available.length"><input v-model="search" class="chat-input" type="search" aria-label="搜索课件" placeholder="搜索课件名称" />
-            <ul class="deck-options"><li v-for="d in filtered" :key="d.id"><label><input v-model="ids" :value="d.id" type="checkbox" />
+            <ul class="deck-options"><li v-for="d in filtered" :key="d.id"><label><input :checked="ids.includes(d.id)" :value="d.id"
+              type="checkbox" @change="choose(d.id, $event)" />
               <UiIcon name="slides" /><span>{{ d.file_name }}</span><small>{{ d.page_count }} 张</small></label></li></ul>
             <p v-if="!filtered.length" class="document-status-note">没有匹配的课件。</p>
           </template>

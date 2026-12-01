@@ -68,6 +68,7 @@ export async function checkSlideBrowser({ directory, question, click, clickText,
   await clickText('用课件补充此图');
   await wait(() => evaluate('document.querySelectorAll(".deck-options input").length===2'), 'both decks available for supplement');
   await evaluate('document.querySelectorAll(".deck-options input:not(:checked)").forEach(input=>input.click())');
+  await wait(() => evaluate('document.querySelector(".map-build strong")?.textContent==="2"'), 'rapid checkbox changes preserve both decks');
   await files('[aria-label="导入导图底稿"]',['课堂底稿.xmind']);
   await clickText('预览补充内容');
   await mapTopic('事务隔离');

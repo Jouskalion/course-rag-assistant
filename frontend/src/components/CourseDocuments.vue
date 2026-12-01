@@ -5,6 +5,7 @@ import { assertDocumentIdentity, getDocument, getDocumentPage, listDocumentChunk
 import type { ChunkList, Document, DocumentList, DocumentPage, ImportAccepted, ImportJob } from '../api/generated';
 import { useDocumentCleanup } from '../composables/useDocumentCleanup';
 import { useDocumentRead } from '../composables/useDocumentRead';
+import { useDocumentSelection } from '../composables/useDocumentSelection';
 import {
   documentStatus, isActiveJob, isImporting, jobStage, jobStatus, useImportProgress, type ImportTarget,
 } from '../composables/useImportProgress';
@@ -39,7 +40,7 @@ const chunkPage = ref(1);
 const pageNumber = ref(1);
 const selectedId = ref<string | null>(null);
 const showingOriginal = ref(false);
-const mapSelection = ref<string[]>([]);
+const { ids: mapSelection, choose: chooseForMap } = useDocumentSelection();
 const forMap = (doc: Document) => !!doc.page_count && ['ppt', 'pptx'].includes(doc.source_format) && !isCleaning(doc);
 const mapRoute = (ids: string[]) => ({ path: '/documents/maps', query: { source: ids } });
 const deleteDialog = ref<HTMLDialogElement | null>(null);
@@ -392,7 +393,7 @@ function askFrom(doc: Document) {
           </div>
           <ul v-if="listItems.length" class="course-list">
             <li v-for="item in listItems" :key="item.id" class="document-library-item">
-              <input v-if="forMap(item)" v-model="mapSelection" type="checkbox" :value="item.id"
+              <input v-if="forMap(item)" :checked="mapSelection.includes(item.id)" type="checkbox" :value="item.id" @change="chooseForMap(item.id, $event)"
                 :aria-label="'选择 '+item.file_name+' 生成导图'" class="map-select" />
               <button class="button document-row" type="button" :aria-pressed="selectedId === item.id"
                 @click="selectDocument(item.id)">
