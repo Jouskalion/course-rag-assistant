@@ -7,7 +7,7 @@ import {
   renameConversation, retryTurn, wasWriteRejected,
 } from '../api/qa';
 
-type ConversationCommand = { kind: 'create'; body: ConversationCreate }
+type ConversationCommand = { kind: 'create'; body: ConversationCreate; firstQuestion: string; draftId: number }
   | { kind: 'rename'; id: string; title: string } | { kind: 'delete'; id: string };
 type TurnCommand = { kind: 'ask'; question: string; requestId: string } | { kind: 'retry'; id: string; requestId: string };
 type WriteState<Command, Value> = { command: Command } & (
@@ -48,6 +48,7 @@ function observedFeedbackWrite(feedback: Feedback, command: FeedbackCommand) {
 export const useQaWrites = defineStore('qaWrites', () => {
   const conversations = shallowReactive(new Map<string, WriteState<ConversationCommand, Conversation | null>>());
   const turns = shallowReactive(new Map<string, TurnWrite>());
+  const drafts = shallowReactive(new Map<string, string>());
   const feedbackWrites = shallowReactive(new Map<string, FeedbackState>());
 
   async function saveConversation(courseId: string, command: ConversationCommand) {
@@ -66,7 +67,19 @@ export const useQaWrites = defineStore('qaWrites', () => {
         if (!value) throw new Error('会话操作响应缺少会话。');
         assertConversation(value, courseId, command.kind === 'rename' ? command.id : value.id);
       }
+      if (command.kind === 'create' && command.body.scope === 'selected' && value) {
+        const selected = new Set(command.body.document_ids);
+        if (value.document_ids.length !== selected.size || value.document_ids.some(id => !selected.delete(id))) {
+          throw new Error('新会话返回的资料范围与所选资料不一致。');
+        }
+      }
       conversations.set(courseId, { phase: 'done', command, value });
+      if (command.kind === 'create' && command.firstQuestion && value) {
+        // Bind the first question to the confirmed creation even if the user has since navigated away.
+        drafts.set(value.id, command.firstQuestion);
+        void submitTurn(value.id, { kind: 'ask', question: command.firstQuestion, requestId: crypto.randomUUID() });
+      }
+      if (command.kind === 'delete') drafts.delete(command.id);
     } catch (error) {
       const reason = signal.aborted ? new Error('等待会话操作响应超时。') : writeError(error);
       conversations.set(courseId, { phase: wasWriteRejected(error) ? 'rejected' : 'unknown', command, error: reason });
@@ -91,6 +104,7 @@ export const useQaWrites = defineStore('qaWrites', () => {
         throw new Error('响应中的请求编号或重试来源不一致。');
       }
       turns.set(conversationId, { phase: 'done', command, value });
+      if (command.kind === 'ask' && drafts.get(conversationId)?.trim() === command.question) drafts.delete(conversationId);
     } catch (error) {
       const reason = signal.aborted ? new Error('等待问答提交响应超时。') : writeError(error);
       const earlierUnconfirmed = previous?.phase === 'unknown' || reuse;
@@ -180,6 +194,6 @@ export const useQaWrites = defineStore('qaWrites', () => {
     return false;
   }
 
-  return { conversations, turns, feedbackWrites, saveConversation, submitTurn, recoverTurn, releaseTurn,
+  return { conversations, turns, drafts, feedbackWrites, saveConversation, submitTurn, recoverTurn, releaseTurn,
     saveFeedback, checkFeedback, acknowledgeFeedback };
 });

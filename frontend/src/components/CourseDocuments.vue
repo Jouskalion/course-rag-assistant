@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, shallowReactive, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { assertDocumentIdentity, getDocument, getDocumentPage, listDocumentChunks, listDocuments } from '../api/documents';
 import type { ChunkList, Document, DocumentList, DocumentPage, ImportAccepted, ImportJob } from '../api/generated';
 import { useDocumentCleanup } from '../composables/useDocumentCleanup';
@@ -11,6 +12,7 @@ import {
   canRetryImport, cleanupFailed, instantKey, isCleaning, useDocumentActions, type DocumentAction,
 } from '../stores/documentActions';
 import { useDocumentUploads } from '../stores/documentUploads';
+import { useWorkspace } from '../stores/workspace';
 import PdfViewer from './PdfViewer.vue';
 import RequestError from './RequestError.vue';
 import UploadQueue from './UploadQueue.vue';
@@ -18,6 +20,8 @@ import UiIcon from './UiIcon.vue';
 
 const props = defineProps<{ courseId: string }>();
 const courseId = props.courseId;
+const router = useRouter();
+const workspace = useWorkspace();
 const pageSize = 20;
 const chunkPageSize = 20;
 const uploads = useDocumentUploads();
@@ -336,6 +340,10 @@ function formatFileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
+
+function askFrom(doc: Document) {
+  if (workspace.askFromDocument(doc)) void router.push('/chat');
+}
 </script>
 
 <template>
@@ -375,12 +383,14 @@ function formatFileSize(bytes: number) {
             <p>上传课程 PDF 后，可在这里查看导入状态和原文。</p>
           </div>
           <ul v-else class="course-list">
-            <li v-for="item in listItems" :key="item.id">
+            <li v-for="item in listItems" :key="item.id" class="document-library-item">
               <button class="button document-row" type="button" :aria-pressed="selectedId === item.id"
                 @click="selectDocument(item.id)">
                 <span class="course-row-name">{{ item.file_name }}</span>
                 <span class="course-row-meta">{{ documentLabel(item) }} · {{ formatFileSize(item.file_size_bytes) }}</span>
               </button>
+              <button v-if="item.status === 'ready' && item.enabled" type="button" class="document-ask"
+                :aria-label="`就《${item.file_name}》提问`" @click="askFrom(item)"><UiIcon name="chat" />提问</button>
             </li>
           </ul>
           <nav v-if="totalListPages > 1" class="pagination" aria-label="资料列表分页">

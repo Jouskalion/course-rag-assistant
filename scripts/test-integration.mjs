@@ -479,8 +479,8 @@ async function run() {
   assert.equal((await api.listKnowledgeBases(1, 20)).total, 0);
   pass('deletion, preserved citation excerpt, foreign-key cleanup and empty final catalog');
   if (process.argv.includes('--browser')) {
-    await checkBrowser(base, home, primary, question, academicCode);
-    pass('Chromium UI uploaded a PDF, asked a question, compared three strategies and rendered page 2 from both citation and search result');
+    await checkBrowser(base, home, primary, question, academicCode, pdf(['Supplementary practice exercises.']));
+    pass('Chromium verified source selection, first question, restored chat, cited passage, responsive PDF reader, and three retrieval strategies');
   }
 }
 

@@ -7,6 +7,8 @@ import { useDocumentRead } from '../composables/useDocumentRead';
 import { useQaWrites } from '../stores/qaWrites';
 import { useWorkspace } from '../stores/workspace';
 import ConversationChat from './ConversationChat.vue';
+import ChatSourcePicker from './ChatSourcePicker.vue';
+import QuestionComposer from './QuestionComposer.vue';
 import RequestError from './RequestError.vue';
 import UiIcon from './UiIcon.vue';
 
@@ -21,7 +23,8 @@ const maxSelectedDocuments = 100;
 const localDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 const pageCount = computed(() => Math.max(1, Math.ceil((conversations.data.value?.total ?? 0) / pageSize)));
 const eligible = computed(() => (documents.data.value ?? []).filter(doc => doc.status === 'ready' && doc.enabled));
-const selectedIds = computed(() => new Set(workspace.documentIds));
+const draft = computed(() => workspace.newQuestion);
+const selectedIds = computed(() => new Set(draft.value.sourceIds));
 const selectedDocuments = computed(() => eligible.value.filter(doc => selectedIds.value.has(doc.id)));
 const documentNames = computed(() => new Map(documents.data.value?.map(doc => [doc.id, doc.file_name])));
 const conversationWrite = computed(() => writes.conversations.get(courseId));
@@ -33,14 +36,16 @@ const reviewReady = computed(() => reviewed.value !== null && reviewed.value ===
   && !conversations.pending.value && !conversations.error.value);
 const refreshVersion = ref(0);
 const dialog = ref<HTMLDialogElement | null>(null);
-const editing = shallowRef<{ kind: 'create' } | { kind: 'rename' | 'delete'; conversation: Conversation } | null>(null);
+const editing = shallowRef<{ kind: 'rename' | 'delete'; conversation: Conversation } | null>(null);
 const title = ref('');
-const scope = ref<ConversationCreate['scope']>('all');
 const titleLength = computed(() => Array.from(title.value.trim()).length);
-const canCreate = computed(() => !!documents.data.value && !documents.pending.value && !documents.error.value
-  && (scope.value === 'all' ? eligible.value.length > 0
-    : selectedDocuments.value.length > 0 && selectedDocuments.value.length <= maxSelectedDocuments));
-let submittedWithSelection: string | null | undefined;
+const missingSelected = computed(() => (draft.value.sourceIds?.length ?? 0) - selectedDocuments.value.length);
+const canCreate = computed(() => !writeLocked.value && !!documents.data.value && !documents.pending.value && !documents.error.value
+  && Array.from(draft.value.title.trim()).length <= 80
+  && (draft.value.sourceIds === null ? eligible.value.length > 0
+    : !missingSelected.value && selectedDocuments.value.length > 0 && selectedDocuments.value.length <= maxSelectedDocuments));
+const historyExpanded = ref(false);
+const composer = ref<InstanceType<typeof QuestionComposer> | null>(null);
 
 async function readConversations(nextPage = page.value) {
   const keepData = nextPage === page.value;
@@ -66,6 +71,7 @@ function readDocuments() {
 }
 
 function selectConversation(conversation: Conversation) {
+  historyExpanded.value = false;
   workspace.selectConversation(conversation);
 }
 
@@ -83,12 +89,10 @@ function showDialog() {
 
 function startNew(previous?: Conversation) {
   if (writeLocked.value) return;
-  editing.value = { kind: 'create' };
-  title.value = '';
-  scope.value = previous ? 'selected' : 'all';
-  if (previous) workspace.setDocumentIds(previous.document_ids);
+  historyExpanded.value = false;
+  workspace.beginQuestion(previous ? [...previous.document_ids] : draft.value.sourceIds);
   void readDocuments();
-  showDialog();
+  void nextTick(() => composer.value?.focus());
 }
 
 function manage(kind: 'rename' | 'delete', conversation: Conversation) {
@@ -99,26 +103,21 @@ function manage(kind: 'rename' | 'delete', conversation: Conversation) {
   showDialog();
 }
 
-function toggleDocument(id: string, event: Event) {
-  const input = event.target as HTMLInputElement;
-  if (input.checked && (selectedDocuments.value.length >= maxSelectedDocuments || !eligible.value.some(doc => doc.id === id))) {
-    input.checked = selectedIds.value.has(id);
-    return;
-  }
-  workspace.setDocumentIds(input.checked ? [...workspace.documentIds, id] : workspace.documentIds.filter(value => value !== id));
+function createChat(withQuestion: boolean) {
+  if (!canCreate.value) return;
+  const firstQuestion = withQuestion ? draft.value.question.trim() : '';
+  if (withQuestion && (!firstQuestion || Array.from(firstQuestion).length > 2000)) return;
+  const body: ConversationCreate = { knowledge_base_id: courseId, scope: draft.value.sourceIds === null ? 'all' : 'selected' };
+  if (body.scope === 'selected') body.document_ids = selectedDocuments.value.map(doc => doc.id);
+  const displayTitle = draft.value.title.trim() || Array.from(firstQuestion).slice(0, 36).join('');
+  if (displayTitle) body.title = displayTitle;
+  void writes.saveConversation(courseId, { kind: 'create', body, firstQuestion, draftId: draft.value.id });
 }
 
 function submitDialog() {
   const current = editing.value;
   if (!current || writeLocked.value || titleLength.value > 80) return;
-  submittedWithSelection = workspace.conversationId;
-  if (current.kind === 'create') {
-    if (!canCreate.value) return;
-    const body: ConversationCreate = { knowledge_base_id: courseId, scope: scope.value };
-    if (titleLength.value) body.title = title.value.trim();
-    if (scope.value === 'selected') body.document_ids = selectedDocuments.value.map(doc => doc.id);
-    void writes.saveConversation(courseId, { kind: 'create', body });
-  } else if (current.kind === 'rename') {
+  if (current.kind === 'rename') {
     if (!titleLength.value) return;
     void writes.saveConversation(courseId, { kind: 'rename', id: current.conversation.id, title: title.value.trim() });
   } else {
@@ -139,9 +138,11 @@ function acknowledgeReview() {
 
 watch(conversationWrite, result => {
   if (result?.phase === 'done') {
-    if (result.command.kind === 'create' && result.value
-      && (!workspace.conversationId || workspace.conversationId === submittedWithSelection)) {
-      selectConversation(result.value);
+    if (result.command.kind === 'create' && result.command.draftId === draft.value.id) {
+      if (draft.value.question.trim() === result.command.firstQuestion) draft.value.question = '';
+      draft.value.title = '';
+      draft.value.sourceIds = null;
+      if (result.value && !workspace.conversationId) selectConversation(result.value);
     } else if (result.command.kind === 'delete' && workspace.conversationId === result.command.id) {
       workspace.selectConversation(null);
     }
@@ -168,6 +169,7 @@ onMounted(() => {
   <div class="chat-workspace">
     <RequestError v-if="conversationWrite?.phase === 'unknown'" :error="conversationWrite.error">
       <p>会话操作结果未知。请刷新并核对会话列表及当前会话，再决定是否重做。</p>
+      <p v-if="conversationWrite.command.kind === 'create' && conversationWrite.command.firstQuestion">首个问题仍保留在草稿中，尚未发送。</p>
       <div class="button-group">
         <button class="button button--small" type="button" :disabled="conversations.pending.value" @click="reviewWrite">刷新会话以核对</button>
         <button v-if="reviewReady" class="button button--small" type="button" @click="acknowledgeReview">我已核对会话</button>
@@ -175,11 +177,14 @@ onMounted(() => {
     </RequestError>
     <RequestError v-if="conversationWrite?.phase === 'rejected' && !editing" :error="conversationWrite.error" />
     <div class="chat-layout">
-      <section class="panel" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
+      <section class="panel session-panel" :class="{ 'is-expanded': historyExpanded }" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
         <div class="panel-heading">
-          <h2 id="chat-conversations-heading"><UiIcon name="chat" />会话</h2>
+          <h2 id="chat-conversations-heading"><UiIcon name="chat" />历史会话</h2>
+          <button class="button button--small history-toggle" type="button" aria-controls="session-list" :aria-expanded="historyExpanded"
+            @click="historyExpanded = !historyExpanded">{{ historyExpanded ? '收起历史' : '查看历史' }}</button>
           <button class="button button--small button--primary" type="button" :disabled="writeLocked" @click="startNew()"><UiIcon name="add" />新建会话</button>
         </div>
+        <div id="session-list">
         <p v-if="conversations.pending.value && !conversations.data.value" class="panel-message" role="status">正在加载会话…</p>
         <RequestError v-else-if="conversations.error.value" :error="conversations.error.value" unavailable-message="会话接口尚未实现（HTTP 501）。">
           <button class="button button--small" type="button" @click="readConversations()">重新加载</button>
@@ -202,59 +207,58 @@ onMounted(() => {
             <button class="button button--small" type="button" :disabled="page >= pageCount || conversations.pending.value" @click="readConversations(page + 1)">下一页</button>
           </nav>
         </template>
+        </div>
       </section>
 
       <ConversationChat v-if="workspace.conversationId" :key="workspace.conversationId" :course-id="courseId"
         :conversation-id="workspace.conversationId" :document-names="documentNames" :write-locked="writeLocked"
         :deleting="deletingCurrent" :refresh-version="refreshVersion" @changed="readConversations()" @missing="clearMissing"
         @manage="manage" @new-scope="startNew" />
-      <section v-else class="panel">
-        <div class="empty-state empty-state--workspace">
-          <span class="empty-symbol"><UiIcon name="chat" /></span>
-          <h2>{{ conversations.data.value?.total === 0 ? '开始第一次课程问答' : '选择会话' }}</h2>
-          <template v-if="documents.data.value && !documents.error.value && !eligible.length">
-            <p>先导入并启用一份资料，就能围绕它提问。</p>
-            <RouterLink to="/documents" class="button button--primary"><UiIcon name="documents" />前往资料管理</RouterLink>
-          </template>
-          <p v-else>选择已有会话查看问答，或新建会话并选定资料范围。</p>
+      <section v-else class="panel chat-start" aria-labelledby="new-question-heading">
+        <div class="chat-start-heading">
+          <span class="page-symbol"><UiIcon name="book" /></span>
+          <div><h2 id="new-question-heading">向课程资料提问</h2>
+            <p>{{ workspace.course?.name }}</p></div>
         </div>
+        <RequestError v-if="documents.error.value" :error="documents.error.value">
+          <button class="button button--small" type="button" @click="readDocuments">重新读取资料</button>
+        </RequestError>
+        <p v-else-if="!documents.data.value" class="panel-message" role="status">正在读取可用资料…</p>
+        <div v-else-if="!eligible.length" class="empty-state">
+          <h3>先添加一份可用资料</h3>
+          <p>课程 PDF 导入完成并启用后，就可以在这里提问。</p>
+          <RouterLink to="/documents" class="button button--primary"><UiIcon name="upload" />前往资料管理</RouterLink>
+        </div>
+        <template v-else>
+          <div class="chat-start-sources">
+            <ChatSourcePicker v-model="draft.sourceIds" :documents="eligible" :disabled="writeLocked" :limit="maxSelectedDocuments" />
+            <p v-if="missingSelected" class="document-status-note" role="status">所选资料中有 {{ missingSelected }} 份已不可用。
+              <button type="button" class="text-action" :disabled="writeLocked" @click="draft.sourceIds = selectedDocuments.map(doc => doc.id)">移除不可用资料</button></p>
+          </div>
+          <QuestionComposer ref="composer" v-model="draft.question" :enabled="canCreate" :locked="writeLocked" suggestions
+            :status="conversationWrite?.phase === 'pending' ? '正在建立会话…' : ''" @send="createChat(true)" />
+          <details class="new-chat-options">
+            <summary>会话设置</summary>
+            <label for="draft-chat-title">会话标题（可选）</label>
+            <input id="draft-chat-title" v-model="draft.title" class="chat-input" :disabled="writeLocked" placeholder="默认使用第一个问题" />
+            <p v-if="Array.from(draft.title.trim()).length > 80" class="field-error">标题最多 80 个字符。</p>
+            <button class="button button--small" type="button" :disabled="!canCreate" @click="createChat(false)">仅创建会话</button>
+          </details>
+        </template>
       </section>
     </div>
 
     <dialog ref="dialog" class="course-dialog chat-scope-dialog" aria-labelledby="chat-dialog-heading"
       @close="editing = null" @cancel="conversationWrite?.phase === 'pending' && $event.preventDefault()">
       <form v-if="editing" class="chat-form" @submit.prevent="submitDialog">
-        <h2 id="chat-dialog-heading">{{ editing.kind === 'create' ? '新建会话' : editing.kind === 'rename' ? '修改会话标题' : '删除会话' }}</h2>
-        <template v-if="editing.kind !== 'delete'">
+        <h2 id="chat-dialog-heading">{{ editing.kind === 'rename' ? '修改会话标题' : '删除会话' }}</h2>
+        <template v-if="editing.kind === 'rename'">
           <div>
-            <label for="chat-title">会话标题 <span v-if="editing.kind === 'create'" class="muted">（可选）</span></label>
-            <input id="chat-title" v-model="title" :required="editing.kind === 'rename'" :disabled="writeLocked" autofocus
+            <label for="chat-title">会话标题</label>
+            <input id="chat-title" v-model="title" required :disabled="writeLocked" autofocus
               placeholder="新会话" :aria-invalid="titleLength > 80">
             <p v-if="titleLength > 80" class="field-error">标题最多 80 个字符。</p>
           </div>
-          <template v-if="editing.kind === 'create'">
-            <fieldset class="chat-fieldset" :disabled="writeLocked">
-              <legend>资料范围</legend>
-              <label class="chat-choice"><input v-model="scope" type="radio" value="all">全部可用资料</label>
-              <label class="chat-choice"><input v-model="scope" type="radio" value="selected">选择资料</label>
-            </fieldset>
-            <p v-if="documents.pending.value" class="document-status-note" role="status">正在读取可用资料…</p>
-            <RequestError v-else-if="documents.error.value" :error="documents.error.value">
-              <button class="button button--small" type="button" @click="readDocuments">重新读取资料</button>
-            </RequestError>
-            <p v-else-if="!eligible.length" class="document-status-note">还没有可用资料。
-              <RouterLink to="/documents">前往资料管理</RouterLink>完成导入并启用。</p>
-            <fieldset v-else-if="scope === 'selected'" class="chat-fieldset chat-document-picks" :disabled="writeLocked">
-              <legend>可用资料（已选 {{ selectedDocuments.length }} 份，最多 {{ maxSelectedDocuments }} 份）</legend>
-              <label v-for="doc in eligible" :key="doc.id" class="chat-choice">
-                <input type="checkbox" :checked="selectedIds.has(doc.id)"
-                  :disabled="!selectedIds.has(doc.id) && selectedDocuments.length >= maxSelectedDocuments" @change="toggleDocument(doc.id, $event)">
-                <span>{{ doc.file_name }}</span>
-              </label>
-            </fieldset>
-            <p v-else class="document-status-note">当前可用 {{ eligible.length }} 份资料。</p>
-            <p class="document-status-note">创建后资料范围固定，修改范围需要新建会话。</p>
-          </template>
         </template>
         <p v-else>确认删除「{{ editing.conversation.title }}」及其问答历史与反馈？</p>
         <RequestError v-if="conversationWrite?.phase === 'rejected'" :error="conversationWrite.error" />
@@ -262,8 +266,7 @@ onMounted(() => {
         <div class="dialog-actions">
           <button class="button" type="button" :disabled="conversationWrite?.phase === 'pending'" @click="dialog?.close()">取消</button>
           <button class="button" :class="editing.kind === 'delete' ? 'button--danger' : 'button--primary'" type="submit"
-            :disabled="writeLocked || (editing.kind === 'create' && !canCreate) || (editing.kind !== 'delete' && titleLength > 80)
-              || (editing.kind === 'rename' && !titleLength)">{{ editing.kind === 'delete' ? '确认删除' : editing.kind === 'rename' ? '保存标题' : '创建会话' }}</button>
+            :disabled="writeLocked || (editing.kind === 'rename' && (!titleLength || titleLength > 80))">{{ editing.kind === 'delete' ? '确认删除' : '保存标题' }}</button>
         </div>
       </form>
     </dialog>

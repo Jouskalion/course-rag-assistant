@@ -5,6 +5,7 @@ import { ApiFailure } from '../api/http';
 import { strategyNames, type RetrievalComparison, type SearchStrategy } from '../composables/useRetrievalComparison';
 import PdfViewer from './PdfViewer.vue';
 import RequestError from './RequestError.vue';
+import SourcePassage from './SourcePassage.vue';
 
 const props = defineProps<{ comparison: RetrievalComparison; running: boolean; documentNames: ReadonlyMap<string, string> }>();
 const modelError = (error: Error) => error instanceof ApiFailure && error.payload?.error.code === 'MODEL_NOT_CONFIGURED';
@@ -23,8 +24,10 @@ const cancelledCount = computed(() => props.comparison.strategies.filter(item =>
 const selectedHit = shallowRef<SearchHit | null>(null);
 const dialog = ref<HTMLDialogElement | null>(null);
 const page = ref(1);
+const showLocation = ref(false);
 
 async function showSource(hit: SearchHit) {
+  showLocation.value = false;
   selectedHit.value = hit;
   page.value = hit.page_no;
   await nextTick();
@@ -135,7 +138,13 @@ function exportResults() {
       <details class="source-excerpt"><summary>查看命中片段</summary>
         <blockquote class="chat-excerpt chat-message-text">{{ selectedHit.text }}</blockquote>
       </details>
-      <PdfViewer v-model:page-number="page" :document-id="selectedHit.document_id"
+      <div class="reader-modes" role="group" aria-label="阅读方式">
+        <button type="button" :aria-pressed="showLocation" @click="showLocation = true">页内定位</button>
+        <button type="button" :aria-pressed="!showLocation" @click="showLocation = false">查看 PDF 原文</button>
+      </div>
+      <SourcePassage v-if="showLocation" :document-id="selectedHit.document_id" :page-no="selectedHit.page_no"
+        :excerpt="selectedHit.text" :start="selectedHit.char_start" :end="selectedHit.char_end" />
+      <PdfViewer v-else v-model:page-number="page" :document-id="selectedHit.document_id"
         :reference-page="selectedHit.page_no" reference-label="回到命中页" />
     </div>
   </dialog>

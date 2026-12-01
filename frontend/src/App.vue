@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import campusMark from './assets/campus-mark.svg';
 import HealthPanel from './components/HealthPanel.vue';
 import UiIcon, { type IconName } from './components/UiIcon.vue';
 import { useWorkspace } from './stores/workspace';
+import { useWorkspaceRestore } from './composables/useWorkspaceRestore';
+import RequestError from './components/RequestError.vue';
 
 const workspace = useWorkspace();
 const route = useRoute();
+const router = useRouter();
+const recovery = useWorkspaceRestore();
 const main = ref<HTMLElement | null>(null);
 const sections: { path: string; label: string; icon: IconName }[] = [
   { path: '/', label: '课程管理', icon: 'courses' },
@@ -56,7 +60,14 @@ watch(() => route.path, async () => {
         </div>
       </header>
       <main id="main-content" ref="main" class="main-area" tabindex="-1">
-        <RouterView v-slot="{ Component }">
+        <p v-if="recovery.pending.value" class="panel panel-message" role="status">正在打开上次的课程…</p>
+        <RequestError v-else-if="recovery.error.value" :error="recovery.error.value">
+          <div class="button-group">
+            <button class="button button--small" type="button" @click="recovery.restore">重试打开课程</button>
+            <button class="button button--small" type="button" @click="recovery.forget(); router.push('/')">重新选择课程</button>
+          </div>
+        </RequestError>
+        <RouterView v-else v-slot="{ Component }">
           <div :key="route.path" class="route-page"><component :is="Component" /></div>
         </RouterView>
       </main>

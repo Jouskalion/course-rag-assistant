@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export async function checkBrowser(origin, home, pdf, question, marker) {
+export async function checkBrowser(origin, home, pdf, question, marker, supplementary) {
   let exe;
   for (const candidate of [process.env.CHROME_BIN,
     process.env.PROGRAMFILES && path.join(process.env.PROGRAMFILES, 'Google/Chrome/Application/chrome.exe'),
@@ -19,8 +19,10 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
   }
   assert.ok(exe, 'Set CHROME_BIN to a Chromium browser executable');
   const profile = path.join(home, 'browser');
-  const file = path.join(home, 'browser-lab.pdf');
+  const file = path.join(home, '数据库实验讲义.pdf');
+  const secondFile = path.join(home, '复习提纲.pdf');
   await fs.writeFile(file, pdf);
+  await fs.writeFile(secondFile, supplementary);
   const proc = spawn(exe, ['--headless', '--disable-gpu', '--no-first-run', '--disable-background-networking',
     '--disable-extensions', '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
   const closed = once(proc, 'exit');
@@ -52,7 +54,7 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
   }
   const js = JSON.stringify;
   const click = selector => wait(() => evaluate('(()=>{const el=document.querySelector(' + js(selector) + ');if(!el||el.disabled)return false;el.click();return true})()'), selector);
-  const clickText = label => wait(() => evaluate('(()=>{const el=[...document.querySelectorAll("button,a")].find(b=>b.textContent.trim()===' + js(label) + '&&!b.disabled);if(!el)return false;el.click();return true})()'), label);
+  const clickText = label => wait(() => evaluate('(()=>{const el=[...document.querySelectorAll("button,a")].find(b=>b.textContent.trim()===' + js(label) + '&&!b.disabled&&b.getClientRects().length);if(!el)return false;el.click();return true})()'), label);
   const fill = (selector, value) => wait(() => evaluate('(()=>{const el=document.querySelector(' + js(selector) + ');if(!el)return false;el.value=' + js(value) + ';el.dispatchEvent(new Event("input",{bubbles:true}));return true})()'), selector);
   const readerPage = page => wait(() => evaluate('document.querySelector('
     + js('dialog[open] canvas[aria-label="PDF 第 ' + page + ' 页"]') + ')?.width > 0'), 'rendered PDF page ' + page);
@@ -113,9 +115,9 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await clickText('前往课程管理');
     await viewport(1366, 768);
     await click('.course-hero-action');
-    await fill('#course-name', 'Browser lab');
+    await fill('#course-name', '数据库原理');
     await click('dialog[open] button[type=submit]');
-    await wait(() => evaluate('document.querySelector(".workspace-context strong")?.textContent==="Browser lab"'), 'course selection');
+    await wait(() => evaluate('document.querySelector(".workspace-context strong")?.textContent==="数据库原理"'), 'course selection');
     await clickText('资料管理');
     await wait(() => evaluate('!!document.querySelector("input[type=file]")'), 'upload control');
     const drop = (name, type) => evaluate('(' + ((name, type) => {
@@ -132,18 +134,44 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await clickText('取消选择');
     const dom = await command('DOM.getDocument');
     const input = await command('DOM.querySelector', { nodeId: dom.root.nodeId, selector: 'input[type=file]' });
-    await command('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [file] });
+    await command('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [file, secondFile] });
     await clickText('上传所选文件');
-    await wait(() => evaluate('[...document.querySelectorAll(".document-row")].some(el=>el.textContent.includes("browser-lab.pdf") && el.textContent.includes("已启用"))'), 'uploaded and indexed document');
+    await wait(() => evaluate('document.querySelectorAll(".document-ask").length === 2'), 'both PDFs indexed and eligible for chat');
     await capture('course-documents');
+    await click('[aria-label="就《数据库实验讲义.pdf》提问"]');
+    await wait(() => evaluate('document.querySelector(".source-picker summary strong")?.textContent === "数据库实验讲义.pdf"'), 'single source carried from library');
+    await capture('course-first-question');
+    await clickText('梳理知识点');
+    assert.ok(await evaluate('document.activeElement.id === "chat-question" && document.activeElement.value.includes("核心知识点") && !document.querySelector(".chat-session")'));
+    await click('.source-picker summary');
+    await fill('input[aria-label="搜索资料名称"]', '复习');
+    assert.equal(await evaluate('document.querySelectorAll(".source-options-list input").length'), 1);
+    assert.equal(await evaluate('document.querySelector(".source-options-list input").checked'), false);
+    await fill('input[aria-label="搜索资料名称"]', '实验');
+    await click('.source-options-list input');
+    assert.ok(await evaluate('document.querySelector(".chat-composer button[type=submit]").disabled'));
+    await click('.source-options-list input');
+    await click('.source-picker summary');
+    await clickText('资料管理');
     await clickText('课程问答');
-    await clickText('新建会话');
-    await click('dialog[open] button[type=submit]');
+    await wait(() => evaluate('document.querySelector("#chat-question")?.value.includes("核心知识点")'), 'draft survived a trip to the library');
     await fill('#chat-question', question);
-    await clickText('发送问题');
+    await evaluate('(()=>{const send=document.querySelector(".chat-composer button[type=submit]");send.click();send.click()})()');
     await wait(() => evaluate('document.querySelector(".chat-turns")?.textContent.includes(' + js(marker) + ')'), 'grounded answer', 90000);
+    await wait(() => evaluate('document.querySelectorAll(".chat-session").length === 1 && document.querySelectorAll(".chat-turn").length === 1'), 'one conversation and one first question');
+    assert.ok(await evaluate('document.querySelector(".chat-scope ul").textContent.trim() === "数据库实验讲义.pdf"'));
+    await command('Page.reload');
+    await wait(() => evaluate('performance.getEntriesByType("navigation")[0]?.type==="reload" && document.querySelector(".chat-turns")?.textContent.includes(' + js(marker) + ')'), 'course and conversation restored after reload');
+    await clickText('复制回答');
+    await wait(() => evaluate('document.querySelector(".answer-tools")?.textContent.includes("已复制回答和出处") || document.querySelector(".manual-copy textarea")?.value.includes("数据库实验讲义.pdf，第 2 页")'), 'copy includes a source or offers selectable text');
+    if (await evaluate('!!document.querySelector(".manual-copy")')) await clickText('收起');
     await click('.chat-citation-link');
     await wait(() => evaluate('document.querySelector("dialog[open] blockquote")?.textContent.includes(' + js(marker) + ')'), 'citation text');
+    await clickText('页内定位');
+    await wait(() => evaluate('document.querySelector(".passage-text mark")?.textContent.includes(' + js(marker) + ')'), 'unique passage located in the actual page text');
+    assert.ok(await evaluate('document.querySelector(".chat-conversation").getBoundingClientRect().right <= document.querySelector(".citation-reader").getBoundingClientRect().left && !document.querySelector("dialog:modal")'));
+    await fill('#chat-question', '把这段原文和上一个概念对照一下。');
+    await capture('course-citation-context');
     await clickText('查看 PDF 原文');
     await readerPage(2);
     // Reopen after Vue flushes the close, without giving the browser a frame to dispatch a deferred close event.
@@ -157,6 +185,8 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await readerPage(2);
     await capture('course-citation-reader');
     await viewport(390, 844);
+    await wait(() => evaluate('!!document.querySelector(".citation-reader:modal")'), 'mobile reader traps focus');
+    await capture('course-reader-mobile');
     await click('dialog[open] [aria-label="上一页"]');
     await readerPage(1);
     await clickText('回到引用页（2）');
@@ -169,6 +199,11 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await command('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await wait(() => evaluate('!document.querySelector("dialog[open]") && document.activeElement?.matches(".citation-page")'), 'focus returned to the source page chip');
+    assert.equal(await evaluate('document.querySelector("#chat-question").value'), '把这段原文和上一个概念对照一下。');
+    assert.ok(await evaluate('getComputedStyle(document.querySelector("#session-list")).display === "none"'));
+    await clickText('查看历史');
+    await click('.chat-session');
+    await wait(() => evaluate('getComputedStyle(document.querySelector("#session-list")).display === "none"'), 'mobile history returns to the chat');
     await viewport(1366, 768);
     await clickText('检索调试');
     await fill('#retrieval-query', question);
@@ -185,6 +220,8 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await readerPage(1);
     await clickText('回到命中页（2）');
     await readerPage(2);
+    await clickText('页内定位');
+    await wait(() => evaluate('document.querySelector("dialog[open] mark")?.textContent.includes(' + js(marker) + ')'), 'search result highlights its own code-point range');
     await click('dialog[open] button[autofocus]');
     await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await clickText('课程管理');

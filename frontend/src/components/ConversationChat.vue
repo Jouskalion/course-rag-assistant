@@ -8,8 +8,8 @@ import { useQaWrites } from '../stores/qaWrites';
 import { useWorkspace } from '../stores/workspace';
 import AnswerBlock from './AnswerBlock.vue';
 import CitationCard from './CitationCard.vue';
+import QuestionComposer from './QuestionComposer.vue';
 import RequestError from './RequestError.vue';
-import UiIcon from './UiIcon.vue';
 
 const props = defineProps<{
   courseId: string; conversationId: string; documentNames: ReadonlyMap<string, string>;
@@ -38,14 +38,29 @@ const submitting = computed(() => write.value?.phase === 'pending' || write.valu
 const canRelease = computed(() => write.value?.phase === 'review' && submissionReview.data.value?.active_turn_id === null
   && !activeId.value && !submissionReview.pending.value && !submissionReview.error.value);
 const unavailable = computed(() => conversation.data.value?.unavailable_document_ids ?? []);
-const question = ref('');
+const question = computed({
+  get: () => writes.drafts.get(conversationId) ?? '',
+  set: value => { if (value) writes.drafts.set(conversationId, value); else writes.drafts.delete(conversationId); },
+});
 const questionLength = computed(() => Array.from(question.value.trim()).length);
 const canAsk = computed(() => !!conversation.data.value && !conversation.error.value && !submitting.value
   && !props.deleting && !activeId.value && !unavailable.value.length);
 const pollError = shallowRef<Error | null>(null);
 const pollAttempt = ref(0);
-const selectedCitation = shallowRef<{ turnId: string; citation: Citation; openSource: boolean } | null>(null);
+const selectedCitation = shallowRef<{ turnId: string; citation: Citation; openSource: boolean; trigger: HTMLElement } | null>(null);
+const readerRequest = ref(0);
 const historyViewport = ref<HTMLElement | null>(null);
+
+function showCitation(turnId: string, citation: Citation, openSource: boolean, trigger: HTMLElement) {
+  readerRequest.value++;
+  selectedCitation.value = { turnId, citation, openSource, trigger };
+}
+
+function closeCitation() {
+  const trigger = selectedCitation.value?.trigger;
+  selectedCitation.value = null;
+  void nextTick(() => trigger?.focus({ preventScroll: true }));
+}
 
 const visibleTurns = computed(() => {
   const turns = (history.data.value?.items ?? []).map(turn => snapshots.get(turn.id) ?? turn);
@@ -255,12 +270,6 @@ function ask() {
   void writes.submitTurn(conversationId, { kind: 'ask', question: question.value.trim(), requestId: crypto.randomUUID() });
 }
 
-function handleComposerKey(event: KeyboardEvent) {
-  if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.isComposing || event.repeat) return;
-  event.preventDefault();
-  ask();
-}
-
 function retry(turn: Turn) {
   if (canAsk.value && turn.conversation_id === conversationId && (turn.status === 'failed' || turn.status === 'interrupted')
     && turn.error?.retryable) {
@@ -293,14 +302,14 @@ function resend() {
       <div class="chat-scope">
         <div class="chat-scope-heading">
           <details>
-            <summary>固定范围 · {{ conversation.data.value.document_ids.length }} 份资料</summary>
+            <summary>本次提问资料 · {{ conversation.data.value.document_ids.length }} 份</summary>
             <ul>
               <li v-for="id in conversation.data.value.document_ids" :key="id">
                 {{ documentNames.get(id) ?? id }}<span v-if="unavailable.includes(id)"> · 当前不可检索</span>
               </li>
             </ul>
           </details>
-          <button class="button button--small" type="button" :disabled="writeLocked" @click="emit('newScope', conversation.data.value)">更换范围并新建</button>
+          <button class="button button--small" type="button" :disabled="writeLocked" @click="emit('newScope', conversation.data.value)">换资料开新会话</button>
         </div>
         <p v-if="unavailable.length" class="request-error" role="status">固定范围有 {{ unavailable.length }} 份资料不可检索。需要重新选择范围才能继续提问，历史回答仍可查看。</p>
       </div>
@@ -317,7 +326,7 @@ function resend() {
           <ol class="chat-turns">
             <li v-for="turn in visibleTurns" :key="turn.id">
               <AnswerBlock :turn="turn" :feedback="feedbacks.get(turn.id) ?? null" :can-retry="canAsk"
-                @cite="(citation, openSource) => selectedCitation = { turnId: turn.id, citation, openSource }"
+                @cite="(citation, openSource, trigger) => showCitation(turn.id, citation, openSource, trigger)"
                 @retry="retry(turn)" @feedback="rememberFeedback" />
             </li>
           </ol>
@@ -332,7 +341,8 @@ function resend() {
         </nav>
       </div>
 
-      <form class="chat-composer" @submit.prevent="ask">
+      <QuestionComposer v-model="question" :enabled="canAsk" :locked="submitting" :suggestions="!visibleTurns.length && !history.pending.value && !history.error.value"
+        :status="write?.phase === 'pending' ? '正在提交问答…' : activeId ? '正在处理当前问题…' : ''" @send="ask">
         <RequestError v-if="pollError" :error="pollError" unavailable-message="问答状态接口尚未实现（HTTP 501）。">
           <button class="button button--small" type="button" @click="pollAttempt++">恢复查询</button>
         </RequestError>
@@ -355,23 +365,10 @@ function resend() {
         </RequestError>
         <RequestError v-else-if="write?.phase === 'rejected'" :error="write.error" unavailable-message="提交问答接口尚未实现（HTTP 501）。" />
         <p v-else-if="write?.phase === 'released'" class="document-status-note" role="status">本地提交锁已解除。再次提交相同操作会沿用原请求编号。</p>
-        <label for="chat-question">问题</label>
-        <textarea id="chat-question" v-model="question" class="chat-input" rows="3" placeholder="输入关于当前资料的问题"
-          :readonly="submitting" :aria-invalid="questionLength > 2000" aria-describedby="chat-question-length chat-shortcut"
-          @keydown="handleComposerKey" />
-        <div class="chat-composer-actions">
-          <p id="chat-question-length" class="document-status-note" :class="{ 'field-error': questionLength > 2000 }">{{ questionLength }} / 2000</p>
-          <p v-if="write?.phase === 'pending'" class="document-status-note" role="status">正在提交问答…</p>
-          <p v-else-if="activeId" class="document-status-note" role="status">当前会话有一条问答正在处理。</p>
-          <span id="chat-shortcut" class="keyboard-hint">Ctrl / ⌘ + Enter 发送</span>
-          <button class="button button--primary" type="submit" :disabled="!canAsk || !questionLength || questionLength > 2000">
-            <UiIcon name="send" />发送问题
-          </button>
-        </div>
-      </form>
+      </QuestionComposer>
     </template>
   </section>
-  <CitationCard v-if="selectedCitation" :key="`${selectedCitation.turnId}-${selectedCitation.citation.citation_id}`"
+  <CitationCard v-if="selectedCitation" :key="readerRequest"
     :turn-id="selectedCitation.turnId" :conversation-id="conversationId" :citation="selectedCitation.citation" :open-source="selectedCitation.openSource"
-    @close="selectedCitation = null" />
+    @close="closeCitation" />
 </template>
