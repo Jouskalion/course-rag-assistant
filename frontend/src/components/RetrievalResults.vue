@@ -31,10 +31,12 @@ async function showSource(hit: SearchHit) {
   if (selectedHit.value === hit && !dialog.value?.open) dialog.value?.showModal();
 }
 
-watch(() => props.comparison.conditions, () => {
+function closeSource() {
   dialog.value?.close();
   selectedHit.value = null;
-});
+}
+
+watch(() => props.comparison.conditions, closeSource);
 
 function exportResults() {
   if (props.running || !successCount.value) return;
@@ -123,11 +125,11 @@ function exportResults() {
     </section>
   </div>
 
-  <dialog ref="dialog" class="course-dialog chat-citation-dialog" aria-labelledby="retrieval-source-heading" @close="selectedHit = null">
+  <dialog ref="dialog" class="course-dialog chat-citation-dialog" aria-labelledby="retrieval-source-heading" @cancel.prevent="closeSource">
     <div v-if="selectedHit" class="chat-citation-content">
       <div class="chat-history-heading reader-heading">
         <h2 id="retrieval-source-heading">PDF 原文</h2>
-        <button class="button button--small" type="button" autofocus @click="dialog?.close()">关闭</button>
+        <button class="button button--small" type="button" autofocus @click="closeSource">关闭</button>
       </div>
       <p class="chat-citation-name">{{ selectedHit.file_name }} · 命中第 {{ selectedHit.page_no }} 页</p>
       <details class="source-excerpt"><summary>查看命中片段</summary>

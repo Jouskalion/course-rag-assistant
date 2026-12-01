@@ -146,10 +146,14 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await wait(() => evaluate('document.querySelector("dialog[open] blockquote")?.textContent.includes(' + js(marker) + ')'), 'citation text');
     await clickText('查看 PDF 原文');
     await readerPage(2);
-    await click('dialog[open] button[autofocus]');
-    // The page chip opens the verified source directly, while the first chip keeps the lighter excerpt flow.
-    await evaluate('document.querySelector(".citation-page").focus()');
-    await click('.citation-page');
+    // Reopen after Vue flushes the close, without giving the browser a frame to dispatch a deferred close event.
+    await evaluate(`(async () => {
+      document.querySelector('dialog[open] button[autofocus]').click();
+      await Promise.resolve();
+      const source = document.querySelector('.citation-page');
+      source.focus();
+      source.click();
+    })()`);
     await readerPage(2);
     await capture('course-citation-reader');
     await viewport(390, 844);

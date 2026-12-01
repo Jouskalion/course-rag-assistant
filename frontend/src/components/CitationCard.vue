@@ -19,6 +19,11 @@ onMounted(() => {
   if (props.openSource) void openPdf();
 });
 
+function dismiss() {
+  dialog.value?.close();
+  emit('close');
+}
+
 async function openPdf() {
   if (!citation.value.source_available || validation.pending.value) return;
   const loaded = await validation.load(async scope => {
@@ -39,11 +44,11 @@ async function openPdf() {
 </script>
 
 <template>
-  <dialog ref="dialog" class="course-dialog chat-citation-dialog" aria-labelledby="chat-citation-heading" @close="emit('close')">
+  <dialog ref="dialog" class="course-dialog chat-citation-dialog" aria-labelledby="chat-citation-heading" @cancel.prevent="dismiss">
     <div class="chat-citation-content">
       <div class="chat-history-heading reader-heading">
         <h2 id="chat-citation-heading">引用 {{ citation.citation_id }}</h2>
-        <button class="button button--small" type="button" autofocus @click="dialog?.close()">关闭</button>
+        <button class="button button--small" type="button" autofocus @click="dismiss">关闭</button>
       </div>
       <p class="chat-citation-name">{{ citation.file_name }} · 第 {{ citation.page_no }} 页</p>
       <details v-if="showPdf" class="source-excerpt">
