@@ -3,9 +3,10 @@ import { computed } from 'vue';
 import type { Citation, Feedback, Turn } from '../api/generated';
 import { isActiveTurn } from '../api/qa';
 import TurnFeedback from './TurnFeedback.vue';
+import UiIcon from './UiIcon.vue';
 
 const props = defineProps<{ turn: Turn; feedback: Feedback | null; canRetry: boolean }>();
-const emit = defineEmits<{ cite: [citation: Citation]; retry: []; feedback: [feedback: Feedback] }>();
+const emit = defineEmits<{ cite: [citation: Citation, openSource: boolean]; retry: []; feedback: [feedback: Feedback] }>();
 const citations = computed(() => new Map(props.turn.citations.map(citation => [citation.citation_id, citation])));
 const active = computed(() => isActiveTurn(props.turn.status));
 const retryable = computed(() => (props.turn.status === 'failed' || props.turn.status === 'interrupted') && props.turn.error?.retryable);
@@ -15,9 +16,9 @@ const labels: Record<Turn['status'], string> = {
   insufficient_evidence: '资料依据不足', needs_clarification: '需要补充问题', failed: '问答失败', interrupted: '问答已中断',
 };
 
-function showCitation(id: number) {
+function showCitation(id: number, openSource = false) {
   const citation = citations.value.get(id);
-  if (citation) emit('cite', citation);
+  if (citation) emit('cite', citation, openSource);
 }
 </script>
 
@@ -29,14 +30,19 @@ function showCitation(id: number) {
     </div>
     <div class="chat-answer">
       <template v-if="turn.status === 'answered'">
-        <p class="chat-message-label">回答</p>
+        <p class="chat-message-label"><UiIcon name="book" />回答</p>
         <div v-for="(block, index) in turn.answer_blocks" :key="index" class="chat-answer-block">
           <p class="chat-message-text">{{ block.text }}</p>
           <div v-if="block.citation_ids.length" class="button-group" aria-label="本段引用">
             <template v-for="id in block.citation_ids" :key="id">
-              <button v-if="citations.has(id)" class="button button--small chat-citation-link" type="button"
-                :aria-label="`引用 ${id}，${citations.get(id)?.file_name}，第 ${citations.get(id)?.page_no} 页`"
-                @click="showCitation(id)">引用 {{ id }}</button>
+              <span v-if="citations.has(id)" class="citation-chip">
+                <button class="chat-citation-link" type="button" :title="citations.get(id)?.file_name"
+                  :aria-label="`查看引用 ${id} 的摘录，${citations.get(id)?.file_name}`"
+                  @click="showCitation(id)"><UiIcon name="document" />引用 {{ id }}</button>
+                <button v-if="citations.get(id)?.source_available" class="citation-page" type="button"
+                  :aria-label="`打开 ${citations.get(id)?.file_name} 原文第 ${citations.get(id)?.page_no} 页`"
+                  @click="showCitation(id, true)">第 {{ citations.get(id)?.page_no }} 页<UiIcon name="chevron" /></button>
+              </span>
             </template>
           </div>
         </div>

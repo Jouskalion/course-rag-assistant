@@ -1,19 +1,23 @@
 <script setup lang="ts">
+import UiIcon, { type IconName } from './UiIcon.vue';
 import { useWorkspace } from '../stores/workspace';
 
-defineProps<{ title: string; status: string }>();
+defineProps<{ title: string; description: string; icon: IconName; emptyHint: string }>();
 const workspace = useWorkspace();
 </script>
 
 <template>
-  <div class="page-heading">
-    <h1>{{ title }}</h1>
-  </div>
-  <section class="panel">
-    <div class="empty-state">
-      <h2>{{ workspace.course ? '功能尚未开放' : '未选择课程' }}</h2>
-      <p>{{ workspace.course ? status : '请先在课程管理中选择一门课程。' }}</p>
-      <RouterLink v-if="!workspace.course" to="/" class="button">前往课程管理</RouterLink>
+  <header class="page-heading">
+    <span class="page-symbol"><UiIcon :name="icon" /></span>
+    <div><h1>{{ title }}</h1><p>{{ description }}</p></div>
+  </header>
+  <slot v-if="workspace.knowledgeBaseId" :course-id="workspace.knowledgeBaseId" />
+  <section v-else class="panel">
+    <div class="empty-state empty-state--workspace">
+      <span class="empty-symbol"><UiIcon name="courses" /></span>
+      <h2>先选择一门课程</h2>
+      <p>{{ emptyHint }}</p>
+      <RouterLink to="/" class="button button--primary">前往课程管理<UiIcon name="next" /></RouterLink>
     </div>
   </section>
 </template>

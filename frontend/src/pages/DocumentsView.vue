@@ -1,21 +1,11 @@
 <script setup lang="ts">
 import CourseDocuments from '../components/CourseDocuments.vue';
-import { useWorkspace } from '../stores/workspace';
-
-const workspace = useWorkspace();
+import WorkspacePage from '../components/WorkspacePage.vue';
 </script>
 
 <template>
-  <div class="page-heading">
-    <h1>资料管理</h1>
-  </div>
-  <CourseDocuments v-if="workspace.knowledgeBaseId" :key="workspace.knowledgeBaseId"
-    :course-id="workspace.knowledgeBaseId" />
-  <section v-else class="panel">
-    <div class="empty-state">
-      <h2>未选择课程</h2>
-      <p>请先选择一门课程，再上传或查看该课程的 PDF。</p>
-      <RouterLink to="/" class="button">前往课程管理</RouterLink>
-    </div>
-  </section>
+  <WorkspacePage title="资料管理" icon="documents"
+    description="上传课程 PDF，查看导入进度、原文和索引片段。" empty-hint="选择课程后，就可以上传或查看这门课的 PDF。" v-slot="{ courseId }">
+    <CourseDocuments :key="courseId" :course-id="courseId" />
+  </WorkspacePage>
 </template>

@@ -1,43 +1,65 @@
 <script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import campusMark from './assets/campus-mark.svg';
 import HealthPanel from './components/HealthPanel.vue';
+import UiIcon, { type IconName } from './components/UiIcon.vue';
 import { useWorkspace } from './stores/workspace';
 
 const workspace = useWorkspace();
-const sections = [
-  { path: '/', label: '课程管理' },
-  { path: '/documents', label: '资料管理' },
-  { path: '/chat', label: '课程问答' },
-  { path: '/retrieval', label: '检索调试' },
+const route = useRoute();
+const main = ref<HTMLElement | null>(null);
+const sections: { path: string; label: string; icon: IconName }[] = [
+  { path: '/', label: '课程管理', icon: 'courses' },
+  { path: '/documents', label: '资料管理', icon: 'documents' },
+  { path: '/chat', label: '课程问答', icon: 'chat' },
+  { path: '/retrieval', label: '检索调试', icon: 'retrieval' },
 ];
+const section = computed(() => sections.find(item => item.path === route.path));
+watch(() => route.path, async () => {
+  await nextTick();
+  main.value?.focus({ preventScroll: true });
+});
 </script>
 
 <template>
+  <a class="skip-link" href="#main-content" @click.prevent="main?.focus()">跳到主要内容</a>
   <div class="app-shell">
     <aside class="sidebar">
       <RouterLink to="/" class="brand" aria-label="课程资料智能问答系统首页">
-        <img :src="campusMark" class="brand-mark" alt="" width="120" height="120" />
-        <span class="brand-name">
-          <span>课程资料</span>
-          <span>智能问答系统</span>
-        </span>
+        <img :src="campusMark" class="brand-mark" alt="" width="48" height="48" />
+        <span class="brand-name"><strong>课程资料</strong><span>智能问答系统</span></span>
       </RouterLink>
-
       <nav class="site-nav" aria-label="主导航">
-        <RouterLink v-for="section in sections" :key="section.path" :to="section.path">
-          {{ section.label }}
+        <RouterLink v-for="item in sections" :key="item.path" :to="item.path">
+          <UiIcon :name="item.icon" /><span>{{ item.label }}</span>
         </RouterLink>
       </nav>
-
       <HealthPanel />
     </aside>
 
-    <main class="main-area" id="main-content">
-      <div v-if="$route.path !== '/'" class="workspace-context">
-        <span>当前课程</span>
-        <strong>{{ workspace.course?.name ?? '未选择' }}</strong>
-      </div>
-      <RouterView />
-    </main>
+    <div class="workspace-body">
+      <header class="workspace-bar">
+        <div class="workspace-bar-inner">
+          <div class="breadcrumb" aria-label="所在位置">
+            <UiIcon name="dashboard" /><span>学习工作台</span><UiIcon name="chevron" />
+            <strong>{{ section?.label }}</strong>
+          </div>
+          <div v-if="route.path === '/'" class="workspace-context" :title="workspace.course?.name">
+            <UiIcon name="book" /><span>当前课程</span><strong>{{ workspace.course?.name ?? '未选择' }}</strong>
+          </div>
+          <RouterLink v-else to="/" class="workspace-context context-link"
+            :title="workspace.course ? '切换课程 · ' + workspace.course.name : '前往选择课程'">
+            <UiIcon name="book" /><span>当前课程</span><strong>{{ workspace.course?.name ?? '未选择' }}</strong>
+            <UiIcon name="chevron" />
+          </RouterLink>
+        </div>
+      </header>
+      <main id="main-content" ref="main" class="main-area" tabindex="-1">
+        <RouterView v-slot="{ Component }">
+          <div :key="route.path" class="route-page"><component :is="Component" /></div>
+        </RouterView>
+      </main>
+    </div>
   </div>
 </template>

@@ -6,6 +6,7 @@ import { useDocumentRead } from '../composables/useDocumentRead';
 import { searchStrategies, strategyNames, useRetrievalComparison, type SearchStrategy } from '../composables/useRetrievalComparison';
 import RequestError from './RequestError.vue';
 import RetrievalResults from './RetrievalResults.vue';
+import UiIcon from './UiIcon.vue';
 
 const { courseId } = defineProps<{ courseId: string }>();
 const documents = useDocumentRead<Document[]>();
@@ -60,8 +61,8 @@ function submit() {
   <div class="retrieval-workspace">
     <section class="panel" aria-labelledby="retrieval-conditions-heading">
       <div class="panel-heading">
-        <h2 id="retrieval-conditions-heading">检索条件</h2>
-        <button class="button button--small" type="button" :disabled="running || documents.pending.value" @click="readDocuments">刷新资料</button>
+        <h2 id="retrieval-conditions-heading"><UiIcon name="retrieval" />检索条件</h2>
+        <button class="button button--small" type="button" :disabled="running || documents.pending.value" @click="readDocuments"><UiIcon name="refresh" />刷新资料</button>
       </div>
       <form class="retrieval-form" @submit.prevent="submit">
         <fieldset class="retrieval-fields" :disabled="running">
@@ -71,13 +72,15 @@ function submit() {
               :aria-invalid="queryLength > 2000" aria-describedby="retrieval-length" />
             <p id="retrieval-length" class="document-status-note" :class="{ 'field-error': queryLength > 2000 }">{{ queryLength }} / 2000</p>
           </div>
-          <div>
-            <label for="retrieval-mode">检索策略</label>
-            <select id="retrieval-mode" v-model="mode" class="chat-input">
-              <option value="compare">三策略对比</option>
-              <option v-for="strategy in searchStrategies" :key="strategy" :value="strategy">{{ strategyNames[strategy] }}</option>
-            </select>
-          </div>
+          <fieldset id="retrieval-mode" class="strategy-picker">
+            <legend>检索策略</legend>
+            <div class="strategy-options">
+              <label><input v-model="mode" type="radio" name="retrieval-mode" value="compare" /><span>三策略对比</span></label>
+              <label v-for="strategy in searchStrategies" :key="strategy">
+                <input v-model="mode" type="radio" name="retrieval-mode" :value="strategy" /><span>{{ strategyNames[strategy] }}</span>
+              </label>
+            </div>
+          </fieldset>
           <div>
             <label for="retrieval-top-k">每种策略的片段上限</label>
             <input id="retrieval-top-k" v-model.number="topK" class="chat-input" type="number" min="1" max="10" step="1" required
@@ -91,7 +94,8 @@ function submit() {
           <p v-if="documents.pending.value" class="document-status-note" role="status">正在读取课程资料…</p>
           <RequestError v-else-if="documents.error.value" :error="documents.error.value"
             unavailable-message="资料列表接口尚未实现（HTTP 501）。" />
-          <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请在资料管理中完成导入并启用。</p>
+          <p v-else-if="!eligible.length" class="document-status-note">还没有可用资料。
+            <RouterLink to="/documents">前往资料管理</RouterLink>完成导入并启用。</p>
           <template v-else>
             <div class="button-group">
               <button v-if="eligible.length <= maxDocuments" class="button button--small" type="button" @click="selectAll">选择全部可用资料</button>
@@ -118,7 +122,7 @@ function submit() {
           <div class="button-group">
             <button v-if="running" class="button" type="button" @click="cancel">停止等待</button>
             <button class="button button--primary" type="submit" :disabled="!canSearch">
-              {{ running ? '检索中…' : mode === 'compare' ? '运行对比' : '运行检索' }}
+              <UiIcon name="retrieval" />{{ running ? '检索中…' : mode === 'compare' ? '运行对比' : '运行检索' }}
             </button>
           </div>
         </div>

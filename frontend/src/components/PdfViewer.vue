@@ -4,8 +4,9 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { getDocumentPdf } from '../api/documents';
 import RequestError from './RequestError.vue';
+import UiIcon from './UiIcon.vue';
 
-const props = defineProps<{ documentId: string }>();
+const props = defineProps<{ documentId: string; referencePage?: number; referenceLabel?: string }>();
 const pageNumber = defineModel<number>('pageNumber', { default: 1 });
 const canvasHost = ref<HTMLDivElement | null>(null);
 const pdf = shallowRef<PDFDocumentProxy | null>(null);
@@ -15,10 +16,19 @@ const openError = shallowRef<Error | null>(null);
 const renderError = shallowRef<Error | null>(null);
 const openAttempt = ref(0);
 const renderAttempt = ref(0);
+const zoomed = ref(false);
+const pageDraft = ref<number | string>(1);
 const displayedPage = computed(() => {
   const requested = Number.isInteger(pageNumber.value) ? pageNumber.value : 1;
   return Math.min(pdf.value?.numPages ?? 1, Math.max(1, requested));
 });
+
+watch(displayedPage, page => { pageDraft.value = page; }, { immediate: true });
+
+function jumpToPage() {
+  const target = Number(pageDraft.value);
+  if (pdf.value && Number.isInteger(target) && target >= 1 && target <= pdf.value.numPages) pageNumber.value = target;
+}
 
 watch([() => props.documentId, openAttempt], async ([id], _previous, onCleanup) => {
   const controller = new AbortController();
@@ -56,7 +66,7 @@ watch([() => props.documentId, openAttempt], async ([id], _previous, onCleanup) 
   }
 }, { immediate: true });
 
-watch([pdf, displayedPage, canvasHost, renderAttempt], async ([document, pageNo, host], _previous, onCleanup) => {
+watch([pdf, displayedPage, canvasHost, zoomed, renderAttempt], async ([document, pageNo, host, enlarged], _previous, onCleanup) => {
   let stale = false;
   let task: RenderTask | undefined;
   onCleanup(() => {
@@ -73,7 +83,8 @@ watch([pdf, displayedPage, canvasHost, renderAttempt], async ([document, pageNo,
     const page = await document.getPage(pageNo);
     if (stale) return;
     const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: Math.min(1100 / base.width, 1800 / base.height) });
+    const scale = Math.min(1100 / base.width, 1800 / base.height) * (enlarged ? 1.5 : 1);
+    const viewport = page.getViewport({ scale });
     const canvas = host.ownerDocument.createElement('canvas');
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
@@ -101,18 +112,30 @@ watch([pdf, displayedPage, canvasHost, renderAttempt], async ([document, pageNo,
       <button type="button" class="button button--small" @click="openAttempt++">重新加载 PDF</button>
     </RequestError>
     <template v-if="pdf">
-      <nav class="pdf-controls" aria-label="PDF 翻页">
-        <button type="button" class="button button--small" :disabled="displayedPage <= 1"
-          @click="pageNumber = displayedPage - 1">上一页</button>
-        <span>第 {{ displayedPage }} / {{ pdf.numPages }} 页</span>
-        <button type="button" class="button button--small" :disabled="displayedPage >= pdf.numPages"
-          @click="pageNumber = displayedPage + 1">下一页</button>
-      </nav>
-      <p v-if="rendering" class="document-status-note" role="status">正在渲染第 {{ displayedPage }} 页…</p>
+      <div class="reader-toolbar">
+        <nav class="pdf-controls" aria-label="PDF 翻页">
+          <button type="button" class="button button--small page-arrow" aria-label="上一页" title="上一页"
+            :disabled="displayedPage <= 1" @click="pageNumber = displayedPage - 1"><UiIcon class="flip" name="chevron" /></button>
+          <span class="page-position" aria-live="polite">第 {{ displayedPage }} / {{ pdf.numPages }} 页</span>
+          <button type="button" class="button button--small page-arrow" aria-label="下一页" title="下一页"
+            :disabled="displayedPage >= pdf.numPages" @click="pageNumber = displayedPage + 1"><UiIcon name="chevron" /></button>
+        </nav>
+        <form v-if="pdf.numPages > 1" class="pdf-page-jump" @submit.prevent="jumpToPage">
+          <input v-model="pageDraft" type="number" min="1" :max="pdf.numPages" step="1" required inputmode="numeric" aria-label="跳转页码" />
+          <button type="submit" class="button button--small">跳转</button>
+        </form>
+        <button class="button button--small" type="button" :aria-pressed="zoomed" @click="zoomed = !zoomed">放大阅读</button>
+        <button v-if="referencePage && referencePage <= pdf.numPages" class="text-action" type="button" :disabled="displayedPage === referencePage"
+          @click="pageNumber = referencePage">{{ referenceLabel }}（{{ referencePage }}）</button>
+      </div>
       <RequestError v-if="renderError" :error="renderError">
         <button type="button" class="button button--small" @click="renderAttempt++">重新渲染本页</button>
       </RequestError>
-      <div ref="canvasHost" class="pdf-canvas"></div>
+      <div v-show="!renderError" class="reader-sheet">
+        <p v-if="rendering" class="reader-loading" role="status">正在渲染第 {{ displayedPage }} 页…</p>
+        <div ref="canvasHost" class="pdf-canvas" :class="{ 'is-zoomed': zoomed }" role="region" tabindex="0"
+          aria-label="PDF 页面，可滚动阅读" :aria-busy="rendering"></div>
+      </div>
     </template>
   </div>
 </template>

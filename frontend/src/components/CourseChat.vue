@@ -8,6 +8,7 @@ import { useQaWrites } from '../stores/qaWrites';
 import { useWorkspace } from '../stores/workspace';
 import ConversationChat from './ConversationChat.vue';
 import RequestError from './RequestError.vue';
+import UiIcon from './UiIcon.vue';
 
 const { courseId } = defineProps<{ courseId: string }>();
 const workspace = useWorkspace();
@@ -176,8 +177,8 @@ onMounted(() => {
     <div class="chat-layout">
       <section class="panel" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
         <div class="panel-heading">
-          <h2 id="chat-conversations-heading">会话</h2>
-          <button class="button button--small button--primary" type="button" :disabled="writeLocked" @click="startNew()">新建会话</button>
+          <h2 id="chat-conversations-heading"><UiIcon name="chat" />会话</h2>
+          <button class="button button--small button--primary" type="button" :disabled="writeLocked" @click="startNew()"><UiIcon name="add" />新建会话</button>
         </div>
         <p v-if="conversations.pending.value && !conversations.data.value" class="panel-message" role="status">正在加载会话…</p>
         <RequestError v-else-if="conversations.error.value" :error="conversations.error.value" unavailable-message="会话接口尚未实现（HTTP 501）。">
@@ -208,9 +209,14 @@ onMounted(() => {
         :deleting="deletingCurrent" :refresh-version="refreshVersion" @changed="readConversations()" @missing="clearMissing"
         @manage="manage" @new-scope="startNew" />
       <section v-else class="panel">
-        <div class="empty-state">
-          <h2>选择会话</h2>
-          <p>选择已有会话查看问答，或新建会话并选定用于回答的课程资料。</p>
+        <div class="empty-state empty-state--workspace">
+          <span class="empty-symbol"><UiIcon name="chat" /></span>
+          <h2>{{ conversations.data.value?.total === 0 ? '开始第一次课程问答' : '选择会话' }}</h2>
+          <template v-if="documents.data.value && !documents.error.value && !eligible.length">
+            <p>先导入并启用一份资料，就能围绕它提问。</p>
+            <RouterLink to="/documents" class="button button--primary"><UiIcon name="documents" />前往资料管理</RouterLink>
+          </template>
+          <p v-else>选择已有会话查看问答，或新建会话并选定资料范围。</p>
         </div>
       </section>
     </div>
@@ -236,7 +242,8 @@ onMounted(() => {
             <RequestError v-else-if="documents.error.value" :error="documents.error.value">
               <button class="button button--small" type="button" @click="readDocuments">重新读取资料</button>
             </RequestError>
-            <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请先在资料管理中完成导入并启用。</p>
+            <p v-else-if="!eligible.length" class="document-status-note">还没有可用资料。
+              <RouterLink to="/documents">前往资料管理</RouterLink>完成导入并启用。</p>
             <fieldset v-else-if="scope === 'selected'" class="chat-fieldset chat-document-picks" :disabled="writeLocked">
               <legend>可用资料（已选 {{ selectedDocuments.length }} 份，最多 {{ maxSelectedDocuments }} 份）</legend>
               <label v-for="doc in eligible" :key="doc.id" class="chat-choice">

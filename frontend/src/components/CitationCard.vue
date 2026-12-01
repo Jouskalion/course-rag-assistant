@@ -6,7 +6,7 @@ import { useDocumentRead } from '../composables/useDocumentRead';
 import PdfViewer from './PdfViewer.vue';
 import RequestError from './RequestError.vue';
 
-const props = defineProps<{ turnId: string; conversationId: string; citation: Citation }>();
+const props = defineProps<{ turnId: string; conversationId: string; citation: Citation; openSource: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const citation = shallowRef(props.citation);
@@ -14,7 +14,10 @@ const validation = useDocumentRead<Citation>();
 const showPdf = ref(false);
 const page = ref(citation.value.page_no);
 
-onMounted(() => dialog.value?.showModal());
+onMounted(() => {
+  dialog.value?.showModal();
+  if (props.openSource) void openPdf();
+});
 
 async function openPdf() {
   if (!citation.value.source_available || validation.pending.value) return;
@@ -38,12 +41,16 @@ async function openPdf() {
 <template>
   <dialog ref="dialog" class="course-dialog chat-citation-dialog" aria-labelledby="chat-citation-heading" @close="emit('close')">
     <div class="chat-citation-content">
-      <div class="chat-history-heading">
+      <div class="chat-history-heading reader-heading">
         <h2 id="chat-citation-heading">引用 {{ citation.citation_id }}</h2>
         <button class="button button--small" type="button" autofocus @click="dialog?.close()">关闭</button>
       </div>
       <p class="chat-citation-name">{{ citation.file_name }} · 第 {{ citation.page_no }} 页</p>
-      <blockquote class="chat-excerpt chat-message-text">{{ citation.excerpt }}</blockquote>
+      <details v-if="showPdf" class="source-excerpt">
+        <summary>查看引用摘录</summary>
+        <blockquote class="chat-excerpt chat-message-text">{{ citation.excerpt }}</blockquote>
+      </details>
+      <blockquote v-else class="chat-excerpt chat-message-text">{{ citation.excerpt }}</blockquote>
       <p v-if="!citation.source_available" class="document-status-note">原文件当前不可打开，历史摘录仍可查看。</p>
       <RequestError v-if="validation.error.value" :error="validation.error.value" />
       <div v-if="citation.source_available" class="button-group">
@@ -52,7 +59,8 @@ async function openPdf() {
         </button>
         <button v-else class="button button--small" type="button" @click="showPdf = false">收起原文</button>
       </div>
-      <PdfViewer v-if="showPdf" v-model:page-number="page" :document-id="citation.document_id" />
+      <PdfViewer v-if="showPdf" v-model:page-number="page" :document-id="citation.document_id"
+        :reference-page="citation.page_no" reference-label="回到引用页" />
     </div>
   </dialog>
 </template>

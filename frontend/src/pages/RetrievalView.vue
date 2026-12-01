@@ -1,18 +1,11 @@
 <script setup lang="ts">
 import CourseRetrieval from '../components/CourseRetrieval.vue';
-import { useWorkspace } from '../stores/workspace';
-
-const workspace = useWorkspace();
+import WorkspacePage from '../components/WorkspacePage.vue';
 </script>
 
 <template>
-  <div class="page-heading"><h1>检索调试</h1></div>
-  <CourseRetrieval v-if="workspace.knowledgeBaseId" :key="workspace.knowledgeBaseId" :course-id="workspace.knowledgeBaseId" />
-  <section v-else class="panel">
-    <div class="empty-state">
-      <h2>未选择课程</h2>
-      <p>请先选择课程，再在其资料范围内运行检索。</p>
-      <RouterLink to="/" class="button">前往课程管理</RouterLink>
-    </div>
-  </section>
+  <WorkspacePage title="检索调试" icon="retrieval"
+    description="比较关键词、向量和混合检索，查看各策略命中的原文片段。" empty-hint="选择课程后，即可在其资料范围内比较检索结果。" v-slot="{ courseId }">
+    <CourseRetrieval :key="courseId" :course-id="courseId" />
+  </WorkspacePage>
 </template>

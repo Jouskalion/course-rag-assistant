@@ -5,6 +5,7 @@ import type { DocumentList } from '../api/generated';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import { useDocumentUploads, type UploadEntry } from '../stores/documentUploads';
 import RequestError from './RequestError.vue';
+import UiIcon from './UiIcon.vue';
 
 const props = defineProps<{
   courseId: string;
@@ -14,6 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{ inspect: [documentId: string] }>();
 const uploads = useDocumentUploads();
 const fileInput = ref<HTMLInputElement | null>(null);
+const dragDepth = ref(0);
 const selectionError = ref('');
 const batch = computed(() => uploads.batches[props.courseId] ?? []);
 const hasSelection = computed(() => batch.value.some(entry => entry.state === 'selected'));
@@ -38,10 +40,19 @@ const status: Record<UploadEntry['state'], string> = {
   unconfirmed: '上传结果未知',
 };
 
+function stageFiles(files: FileList | null) {
+  dragDepth.value = 0;
+  if (files?.length) selectionError.value = uploads.selectFiles(props.courseId, Array.from(files)) ?? '';
+}
+
 function chooseFiles(event: Event) {
   const input = event.target as HTMLInputElement;
-  selectionError.value = uploads.selectFiles(props.courseId, Array.from(input.files ?? [])) ?? '';
+  stageFiles(input.files);
   input.value = '';
+}
+
+function enterDropZone(event: DragEvent) {
+  if (event.dataTransfer?.types.includes('Files')) dragDepth.value++;
 }
 
 watch(reviewKey, () => {
@@ -90,13 +101,18 @@ async function clearBatch() {
 <template>
   <section class="panel" aria-labelledby="upload-heading">
     <div class="panel-heading">
-      <h2 id="upload-heading">上传资料</h2>
+      <h2 id="upload-heading"><UiIcon name="upload" />上传资料</h2>
     </div>
     <div class="document-content">
-      <p id="pdf-upload-limits" class="document-status-note">每批最多 5 份 PDF，每份不超过 20 MiB。</p>
-      <div v-if="!batch.length" class="button-group">
-        <button class="button" type="button" aria-describedby="pdf-upload-limits" @click="fileInput?.click()">
-          选择 PDF 文件
+      <div v-if="!batch.length" class="upload-zone" :class="{ 'is-dragging': dragDepth > 0 }"
+        @dragenter.prevent="enterDropZone" @dragover.prevent @dragleave.prevent="dragDepth = Math.max(0, dragDepth - 1)"
+        @drop.prevent="stageFiles($event.dataTransfer?.files ?? null)">
+        <span class="upload-symbol"><UiIcon name="upload" /></span>
+        <div><strong>{{ dragDepth ? '松开以选择文件' : '将 PDF 拖到这里' }}</strong>
+          <p id="pdf-upload-limits" class="document-status-note">每批最多 5 份，每份不超过 20 MiB。</p>
+        </div>
+        <button class="button button--primary" type="button" aria-describedby="pdf-upload-limits" @click="fileInput?.click()">
+          <UiIcon name="add" />选择 PDF 文件
         </button>
         <input ref="fileInput" type="file" accept=".pdf,application/pdf" multiple hidden @change="chooseFiles" />
       </div>

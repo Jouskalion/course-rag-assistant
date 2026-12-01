@@ -125,12 +125,16 @@ function exportResults() {
 
   <dialog ref="dialog" class="course-dialog chat-citation-dialog" aria-labelledby="retrieval-source-heading" @close="selectedHit = null">
     <div v-if="selectedHit" class="chat-citation-content">
-      <div class="chat-history-heading">
+      <div class="chat-history-heading reader-heading">
         <h2 id="retrieval-source-heading">PDF 原文</h2>
         <button class="button button--small" type="button" autofocus @click="dialog?.close()">关闭</button>
       </div>
       <p class="chat-citation-name">{{ selectedHit.file_name }} · 命中第 {{ selectedHit.page_no }} 页</p>
-      <PdfViewer v-model:page-number="page" :document-id="selectedHit.document_id" />
+      <details class="source-excerpt"><summary>查看命中片段</summary>
+        <blockquote class="chat-excerpt chat-message-text">{{ selectedHit.text }}</blockquote>
+      </details>
+      <PdfViewer v-model:page-number="page" :document-id="selectedHit.document_id"
+        :reference-page="selectedHit.page_no" reference-label="回到命中页" />
     </div>
   </dialog>
 </template>

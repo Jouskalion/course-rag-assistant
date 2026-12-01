@@ -54,6 +54,8 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
   const click = selector => wait(() => evaluate('(()=>{const el=document.querySelector(' + js(selector) + ');if(!el||el.disabled)return false;el.click();return true})()'), selector);
   const clickText = label => wait(() => evaluate('(()=>{const el=[...document.querySelectorAll("button,a")].find(b=>b.textContent.trim()===' + js(label) + '&&!b.disabled);if(!el)return false;el.click();return true})()'), label);
   const fill = (selector, value) => wait(() => evaluate('(()=>{const el=document.querySelector(' + js(selector) + ');if(!el)return false;el.value=' + js(value) + ';el.dispatchEvent(new Event("input",{bubbles:true}));return true})()'), selector);
+  const readerPage = page => wait(() => evaluate('document.querySelector('
+    + js('dialog[open] canvas[aria-label="PDF 第 ' + page + ' 页"]') + ')?.width > 0'), 'rendered PDF page ' + page);
   try {
     const port = await wait(async () => {
       if (proc.exitCode !== null)
@@ -104,8 +106,24 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await click('.chat-citation-link');
     await wait(() => evaluate('document.querySelector("dialog[open] blockquote")?.textContent.includes(' + js(marker) + ')'), 'citation text');
     await clickText('查看 PDF 原文');
-    await wait(() => evaluate('document.querySelector(' + js('dialog[open] canvas[aria-label="PDF 第 2 页"]') + ')?.width > 0'), 'rendered citation page 2');
+    await readerPage(2);
     await click('dialog[open] button[autofocus]');
+    // The page chip opens the verified source directly, while the first chip keeps the lighter excerpt flow.
+    await evaluate('document.querySelector(".citation-page").focus()');
+    await click('.citation-page');
+    await readerPage(2);
+    await click('dialog[open] [aria-label="上一页"]');
+    await readerPage(1);
+    await clickText('回到引用页（2）');
+    await readerPage(2);
+    await fill('dialog[open] input[aria-label="跳转页码"]', '1');
+    await clickText('跳转');
+    await readerPage(1);
+    await clickText('放大阅读');
+    await wait(() => evaluate('!!document.querySelector("dialog[open] .pdf-canvas.is-zoomed canvas")'), 'enlarged reader');
+    await command('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await wait(() => evaluate('!document.querySelector("dialog[open]") && document.activeElement?.matches(".citation-page")'), 'focus returned to the source page chip');
     await clickText('检索调试');
     await fill('#retrieval-query', question);
     await clickText('选择全部可用资料');
@@ -116,7 +134,11 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
         + ')].some(hit => hit.textContent.includes(' + js(marker) + '))'), strategy + ' result in the comparison');
     }
     await clickText('打开原文第 2 页');
-    await wait(() => evaluate('document.querySelector(' + js('dialog[open] canvas[aria-label="PDF 第 2 页"]') + ')?.width > 0'), 'rendered search result page 2');
+    await readerPage(2);
+    await click('dialog[open] [aria-label="上一页"]');
+    await readerPage(1);
+    await clickText('回到命中页（2）');
+    await readerPage(2);
   } finally {
     if (socket?.readyState === WebSocket.OPEN) {
       try {

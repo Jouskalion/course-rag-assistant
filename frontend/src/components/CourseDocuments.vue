@@ -14,6 +14,7 @@ import { useDocumentUploads } from '../stores/documentUploads';
 import PdfViewer from './PdfViewer.vue';
 import RequestError from './RequestError.vue';
 import UploadQueue from './UploadQueue.vue';
+import UiIcon from './UiIcon.vue';
 
 const props = defineProps<{ courseId: string }>();
 const courseId = props.courseId;
@@ -358,9 +359,9 @@ function formatFileSize(bytes: number) {
     <div class="documents-layout">
       <section class="panel" aria-labelledby="documents-list-heading" :aria-busy="list.pending.value">
         <div class="panel-heading">
-          <h2 id="documents-list-heading">资料列表</h2>
+          <h2 id="documents-list-heading"><UiIcon name="files" />资料列表</h2>
           <button class="button button--small" type="button" :disabled="list.pending.value"
-            @click="refreshVisibleDocuments">刷新列表</button>
+            @click="refreshVisibleDocuments"><UiIcon name="refresh" />刷新列表</button>
         </div>
         <p v-if="list.pending.value && !list.data.value" class="panel-message" role="status">正在加载资料…</p>
         <RequestError v-else-if="list.error.value" :error="list.error.value"
@@ -369,6 +370,7 @@ function formatFileSize(bytes: number) {
         </RequestError>
         <template v-else-if="list.data.value">
           <div v-if="!listItems.length" class="empty-state">
+            <span class="empty-symbol"><UiIcon name="documents" /></span>
             <h3>暂无资料</h3>
             <p>上传课程 PDF 后，可在这里查看导入状态和原文。</p>
           </div>
@@ -393,12 +395,13 @@ function formatFileSize(bytes: number) {
 
       <section class="panel" aria-labelledby="document-details-heading">
         <div class="panel-heading">
-          <h2 id="document-details-heading">资料详情</h2>
+          <h2 id="document-details-heading"><UiIcon name="document" />资料详情</h2>
           <button v-if="readable"
             class="button button--small" type="button" :aria-expanded="showingPdf"
             @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
         </div>
         <div v-if="!selectedId" class="empty-state">
+          <span class="empty-symbol"><UiIcon name="document" /></span>
           <h3>未选择资料</h3>
           <p>从资料列表选择文件，查看导入状态、原文和片段。</p>
         </div>
@@ -453,8 +456,10 @@ function formatFileSize(bytes: number) {
           <div v-if="selectedJob" class="import-progress" :data-state="selectedJob.status" aria-label="导入任务">
             <p>{{ jobStatus[selectedJob.status] }} · {{ jobStage[selectedJob.stage] }}</p>
             <dl>
-              <div><dt>已处理页</dt><dd>{{ selectedJob.pages_processed }} / {{ selectedJob.pages_total ?? '未知' }}</dd></div>
-              <div><dt>已向量化片段</dt><dd>{{ selectedJob.chunks_embedded }} / {{ selectedJob.chunks_total ?? '未知' }}</dd></div>
+              <div><dt>已处理页</dt><dd>{{ selectedJob.pages_processed }} / {{ selectedJob.pages_total ?? '未知' }}
+                <progress v-if="selectedJob.pages_total" :max="selectedJob.pages_total" :value="selectedJob.pages_processed" aria-label="已处理页" /></dd></div>
+              <div><dt>已向量化片段</dt><dd>{{ selectedJob.chunks_embedded }} / {{ selectedJob.chunks_total ?? '未知' }}
+                <progress v-if="selectedJob.chunks_total" :max="selectedJob.chunks_total" :value="selectedJob.chunks_embedded" aria-label="已向量化片段" /></dd></div>
             </dl>
           </div>
           <p v-if="(readable && (selectedJob?.error || document.error))

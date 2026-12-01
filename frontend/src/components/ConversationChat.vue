@@ -9,6 +9,7 @@ import { useWorkspace } from '../stores/workspace';
 import AnswerBlock from './AnswerBlock.vue';
 import CitationCard from './CitationCard.vue';
 import RequestError from './RequestError.vue';
+import UiIcon from './UiIcon.vue';
 
 const props = defineProps<{
   courseId: string; conversationId: string; documentNames: ReadonlyMap<string, string>;
@@ -43,7 +44,7 @@ const canAsk = computed(() => !!conversation.data.value && !conversation.error.v
   && !props.deleting && !activeId.value && !unavailable.value.length);
 const pollError = shallowRef<Error | null>(null);
 const pollAttempt = ref(0);
-const selectedCitation = shallowRef<{ turnId: string; citation: Citation } | null>(null);
+const selectedCitation = shallowRef<{ turnId: string; citation: Citation; openSource: boolean } | null>(null);
 const historyViewport = ref<HTMLElement | null>(null);
 
 const visibleTurns = computed(() => {
@@ -254,6 +255,12 @@ function ask() {
   void writes.submitTurn(conversationId, { kind: 'ask', question: question.value.trim(), requestId: crypto.randomUUID() });
 }
 
+function handleComposerKey(event: KeyboardEvent) {
+  if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.isComposing || event.repeat) return;
+  event.preventDefault();
+  ask();
+}
+
 function retry(turn: Turn) {
   if (canAsk.value && turn.conversation_id === conversationId && (turn.status === 'failed' || turn.status === 'interrupted')
     && turn.error?.retryable) {
@@ -310,7 +317,8 @@ function resend() {
           <ol class="chat-turns">
             <li v-for="turn in visibleTurns" :key="turn.id">
               <AnswerBlock :turn="turn" :feedback="feedbacks.get(turn.id) ?? null" :can-retry="canAsk"
-                @cite="selectedCitation = { turnId: turn.id, citation: $event }" @retry="retry(turn)" @feedback="rememberFeedback" />
+                @cite="(citation, openSource) => selectedCitation = { turnId: turn.id, citation, openSource }"
+                @retry="retry(turn)" @feedback="rememberFeedback" />
             </li>
           </ol>
         </div>
@@ -349,17 +357,21 @@ function resend() {
         <p v-else-if="write?.phase === 'released'" class="document-status-note" role="status">本地提交锁已解除。再次提交相同操作会沿用原请求编号。</p>
         <label for="chat-question">问题</label>
         <textarea id="chat-question" v-model="question" class="chat-input" rows="3" placeholder="输入关于当前资料的问题"
-          :readonly="submitting" :aria-invalid="questionLength > 2000" aria-describedby="chat-question-length" />
+          :readonly="submitting" :aria-invalid="questionLength > 2000" aria-describedby="chat-question-length chat-shortcut"
+          @keydown="handleComposerKey" />
         <div class="chat-composer-actions">
           <p id="chat-question-length" class="document-status-note" :class="{ 'field-error': questionLength > 2000 }">{{ questionLength }} / 2000</p>
           <p v-if="write?.phase === 'pending'" class="document-status-note" role="status">正在提交问答…</p>
           <p v-else-if="activeId" class="document-status-note" role="status">当前会话有一条问答正在处理。</p>
-          <button class="button button--primary" type="submit" :disabled="!canAsk || !questionLength || questionLength > 2000">发送问题</button>
+          <span id="chat-shortcut" class="keyboard-hint">Ctrl / ⌘ + Enter 发送</span>
+          <button class="button button--primary" type="submit" :disabled="!canAsk || !questionLength || questionLength > 2000">
+            <UiIcon name="send" />发送问题
+          </button>
         </div>
       </form>
     </template>
   </section>
   <CitationCard v-if="selectedCitation" :key="`${selectedCitation.turnId}-${selectedCitation.citation.citation_id}`"
-    :turn-id="selectedCitation.turnId" :conversation-id="conversationId" :citation="selectedCitation.citation"
+    :turn-id="selectedCitation.turnId" :conversation-id="conversationId" :citation="selectedCitation.citation" :open-source="selectedCitation.openSource"
     @close="selectedCitation = null" />
 </template>

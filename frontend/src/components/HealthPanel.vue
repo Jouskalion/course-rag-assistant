@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import type { Health } from '../api/generated';
 import { request } from '../api/http';
+import UiIcon from './UiIcon.vue';
 
 const health = ref<Health | null>(null);
 const pending = ref(true);
@@ -36,20 +37,22 @@ onUnmounted(() => healthRequest?.abort());
 </script>
 
 <template>
-  <section class="health-panel" aria-label="后端状态">
-    <div aria-live="polite">
-      <p class="health-label">
-        <span class="health-indicator"
-          :data-state="pending ? 'pending' : health?.database_ready ? 'ready' : 'attention'"
-          aria-hidden="true"></span>
-        {{ label }}
-      </p>
+  <details class="health-panel">
+    <summary>
+      <span class="health-indicator" :data-state="pending ? 'pending' : health?.database_ready ? 'ready' : 'attention'"
+        aria-hidden="true"></span>
+      <span aria-live="polite">{{ label }}</span>
+      <UiIcon name="down" />
+    </summary>
+    <div class="health-details" aria-live="polite">
       <template v-if="health && !pending">
         <p>{{ health.database_ready ? '数据库已就绪' : '数据库尚未就绪' }}</p>
         <p>{{ health.model_configured ? '问答和向量模型配置已填写' : '请检查问答和向量模型配置' }}</p>
       </template>
       <p v-if="errorMessage">{{ errorMessage }}</p>
+      <button class="health-refresh" type="button" :disabled="pending" @click="refresh">
+        <UiIcon name="refresh" />刷新状态
+      </button>
     </div>
-    <button class="button button--small" type="button" :disabled="pending" @click="refresh">刷新状态</button>
-  </section>
+  </details>
 </template>
