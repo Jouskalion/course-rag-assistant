@@ -33,12 +33,27 @@ jobs:
         run: bash mvnw -B -ntp package
       - name: Prepare browser fonts
         run: |
-          if ! fc-list :lang=zh | grep -q .; then
-            sudo apt-get -qq update
-            sudo apt-get -qq install -y fonts-noto-cjk
-          fi
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y fonts-noto-cjk python3-pil
       - name: Test packaged app through Chromium
         run: node scripts/test-integration.mjs --browser
+      - name: Review rendered layouts
+        run: |
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image
+          from base64 import b64encode
+          from pathlib import Path
+          from io import BytesIO
+          import os
+          for name in ['course-workspace-desktop', 'course-workspace-mobile', 'course-citation-reader']:
+              image = Image.open(Path(os.environ['COURSEQA_UI_CAPTURE']) / (name + '.png')).convert('RGB')
+              image.thumbnail((1080, 760))
+              out = BytesIO()
+              image.save(out, format='WEBP', quality=72)
+              data = b64encode(out.getvalue()).decode('ascii')
+              for i in range(0, len(data), 1400):
+                  print('WORKSPACE_FRAME ' + name + ' ' + str(i) + ' ' + data[i:i+1400])
+          PY
       - name: Save screenshots
         if: always()
         uses: actions/upload-artifact@v4

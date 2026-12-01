@@ -100,8 +100,11 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await command('DOM.enable');
     await command('Page.navigate', { url: origin + '/' });
     await wait(() => evaluate('!!document.querySelector(".empty-state--library")'), 'empty course library');
+    await viewport(1920, 1080);
     await viewport(1366, 768);
     await capture('course-workspace-desktop');
+    await viewport(1024, 768);
+    await viewport(768, 1024);
     await viewport(320, 640);
     await viewport(390, 844);
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".site-nav")).position'), 'fixed');
@@ -115,6 +118,18 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await wait(() => evaluate('document.querySelector(".workspace-context strong")?.textContent==="Browser lab"'), 'course selection');
     await clickText('资料管理');
     await wait(() => evaluate('!!document.querySelector("input[type=file]")'), 'upload control');
+    const drop = (name, type) => evaluate('(' + ((name, type) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(['selection check'], name, { type }));
+      const zone = document.querySelector('.upload-zone');
+      for (const event of ['dragenter', 'drop'])
+        zone.dispatchEvent(new DragEvent(event, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    }).toString() + ')(' + js(name) + ',' + js(type) + ')');
+    await drop('wrong.txt', 'text/plain');
+    await wait(() => evaluate('document.querySelector(".field-error")?.textContent.includes("不是 PDF")'), 'invalid drop feedback');
+    await drop('selection.pdf', 'application/pdf');
+    await wait(() => evaluate('document.querySelector(".upload-entry-status")?.textContent.includes("待提交")'), 'drop stages without uploading');
+    await clickText('取消选择');
     const dom = await command('DOM.getDocument');
     const input = await command('DOM.querySelector', { nodeId: dom.root.nodeId, selector: 'input[type=file]' });
     await command('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [file] });
