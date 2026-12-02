@@ -376,10 +376,18 @@ a { color: var(--accent); }
   text-decoration: none;
   cursor: pointer;
   transform: skewX(-8deg) perspective(46rem) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transition: transform 150ms ease-out, box-shadow 220ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
+  transition:
+    transform 150ms ease-out,
+    box-shadow 220ms ease-out,
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    margin-inline 240ms cubic-bezier(.3, .7, .35, 1);
 }
-/* 悬停：反色（白底黑字 → 黑底白字）、解触斜切、投影加深，一道高光从左向右扫过。 */
+/* 悬停：反色（白底黑字 → 黑底白字）、向两侧丝滑扩展挤入相邻卡片的间隙、
+   解触斜切、投影加深，一道高光从左向右扫过。 */
 .tech-card:hover {
+  z-index: 2;
+  margin-inline: -.75rem;
   transform: skewX(-4deg) perspective(46rem) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-.25rem);
   box-shadow: 0 18px 38px -6px rgb(0 0 0 / 50%), 0 4px 14px rgb(0 0 0 / 35%);
   color: #f5f5f7;
