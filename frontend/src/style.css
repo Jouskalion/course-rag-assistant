@@ -384,11 +384,12 @@ a { color: var(--accent); }
     margin-inline 240ms cubic-bezier(.3, .7, .35, 1);
 }
 /* 悬停：反色（白底黑字 → 黑底白字）、向两侧丝滑扩展挤入相邻卡片的间隙、
-   解触斜切、投影加深，一道高光从左向右扫过。 */
+   投影加深，一道高光从左向右扫过；斜切角保持 -8deg 与相邻卡片平行，
+   否则边缘对不上、无法产生"连在一起"的观感。 */
 .tech-card:hover {
   z-index: 2;
   margin-inline: -.75rem;
-  transform: skewX(-4deg) perspective(46rem) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-.25rem);
+  transform: skewX(-8deg) perspective(46rem) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-.25rem);
   box-shadow: 0 18px 38px -6px rgb(0 0 0 / 50%), 0 4px 14px rgb(0 0 0 / 35%);
   color: #f5f5f7;
   background: #101013;
@@ -414,7 +415,7 @@ a { color: var(--accent); }
   padding: clamp(1rem, 2.2vw, 1.75rem) .5rem;
   transform: skewX(8deg);
 }
-.tech-card:hover .tech-card-inner { transform: skewX(4deg); }
+.tech-card:hover .tech-card-inner { transform: skewX(8deg); }
 .tech-card-icon {
   display: grid;
   place-items: center;
