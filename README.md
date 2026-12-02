@@ -12,6 +12,14 @@
 
 导图使用课件中可提取的文字，直接在本机生成。图片中的文字需要先在 PowerPoint 中转成文本。XMind 导入保留主题层级和纯文本笔记，画布按工作台的分支样式重新排版。
 
+### 学习工作台
+
+在桌面侧栏选择「学习工作台」。作业定位可导入带文字的 PDF、DOCX、TXT 或 Markdown，核对题目后按题查找课程原页。知识对照表按自定义主题和维度寻找原文。大纲覆盖按目标显示出处、已学标记和关联的已存作业、导图。检索使用已启用、已就绪的课程资料，结果可逐项核对。
+
+计算题推演支持按步检查事务调度、读写冲突、优先图和等价串行顺序，也可逐趟计算外部归并排序的有序段数与读写页数。PDF 和 PowerPoint 的「查看原文」中可框选公式或表格，校正文字、保存原图与页码，并通过已有课程问答发起追问。文字 PDF 优先读取选区文字层。图片使用本机 OCR。Windows 使用系统识别语言，Linux 和 macOS 使用已安装的 Tesseract（可通过 `RAG_OCR_LANGUAGES` 指定语言包）。未读出文字时可对照原图输入。
+
+「保存到课程」将学习记录写入 SQLite。当前标签页会暂存编辑草稿，已打开的旧修订在发生写入冲突时可另存为副本。
+
 B 的资料接口、导入生命周期、数据库迁移及单机打包启动见 [成员 B 资料与持久化模块](docs/B_DOCUMENTS.md)。
 
 C 的检索参数、导入取消与重试规则、课程快照缓存上限、已存向量错误处理及 B/D 联调条件见 [C 向量与检索模块](docs/C_RETRIEVAL.md)。
@@ -24,9 +32,9 @@ D 的问答处理、执行期限、引用和 A/B/C 对接方式见 [成员 D 问
 
 1. `docs/START.md`：环境、启动与第一批任务。
 2. `docs/OWNERSHIP.md`：每个人应修改的目录和文件。
-3. `docs/HTTP_API.md`：34 项 HTTP 操作与 41 个数据结构。
+3. `docs/HTTP_API.md`：39 项 HTTP 操作与 46 个数据结构。
 4. `docs/INTERNAL_API.md`：B、C、D 的内部方法和交换类型。
-5. `docs/DATABASE.md`：12 张表、约束、状态和删除规则。
+5. `docs/DATABASE.md`：13 张表、约束、状态和删除规则。
 6. `docs/AI_REVIEW.md`：每次合并前的 AI 审查规则。
 7. `docs/BUILD_STATUS.md`：本启动包实际完成的构建与启动检查。
 
@@ -61,3 +69,5 @@ D 的问答处理、执行期限、引用和 A/B/C 对接方式见 [成员 D 问
 ## 交付状态
 
 打包后运行 `node scripts/test-integration.mjs --browser`，可用临时数据库验证课程、上传、三种检索、问答、引用原页、反馈、重启恢复、PowerPoint 与导图版本。真实模型验收命令见 [启动与联调说明](docs/START.md)。
+
+学习功能的独立算法校验为 `node scripts/test-study-algorithms.mjs`。打包后运行 `node scripts/test-integration.mjs --study-browser` 可在临时课程和数据库中执行桌面交互测试。此命令使用 Chrome、Playwright 和本机 OCR，`CHROME_BIN` 与 `PLAYWRIGHT_MODULE` 可指定各自位置。测试模型沿用项目的协议测试配置。

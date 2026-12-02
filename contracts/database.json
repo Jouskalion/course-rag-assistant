@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "tables": [
     {
       "name": "knowledge_bases",
@@ -648,6 +648,49 @@
         }
       ],
       "constraints": []
+    },
+    {
+      "name": "study_sheets",
+      "owner": "B",
+      "purpose": "按课程保存作业、对照表、大纲、推演进度和原页摘录",
+      "columns": [
+        {
+          "name": "id",
+          "sql": "TEXT PRIMARY KEY NOT NULL",
+          "description": "客户端分配编号"
+        },
+        {
+          "name": "knowledge_base_id",
+          "sql": "TEXT NOT NULL REFERENCES knowledge_bases(id) ON DELETE CASCADE",
+          "description": "课程"
+        },
+        {
+          "name": "kind",
+          "sql": "TEXT NOT NULL",
+          "description": "学习记录类型"
+        },
+        {
+          "name": "title",
+          "sql": "TEXT NOT NULL",
+          "description": "标题"
+        },
+        {
+          "name": "content",
+          "sql": "TEXT NOT NULL",
+          "description": "带版本的工作内容"
+        },
+        {
+          "name": "revision",
+          "sql": "INTEGER NOT NULL",
+          "description": "乐观并发修订号"
+        },
+        {
+          "name": "updated_at",
+          "sql": "TEXT NOT NULL",
+          "description": "UTC ISO 8601"
+        }
+      ],
+      "constraints": []
     }
   ],
   "indexes": [
@@ -660,7 +703,8 @@
     "CREATE INDEX ix_turns_history ON turns(conversation_id,created_at,id);",
     "CREATE UNIQUE INDEX ux_turn_active ON turns(conversation_id) WHERE status IN ('queued','rewriting','retrieving','generating','validating');",
     "CREATE INDEX ix_citations_document ON citations(document_id);",
-    "CREATE INDEX ix_mind_maps_course_time ON course_mind_maps(knowledge_base_id, created_at DESC, id);"
+    "CREATE INDEX ix_mind_maps_course_time ON course_mind_maps(knowledge_base_id, created_at DESC, id);",
+    "CREATE INDEX ix_study_sheets_course ON study_sheets(knowledge_base_id, updated_at DESC, id);"
   ],
   "rules": [
     "所有 ID 由应用生成小写 UUID",

@@ -232,3 +232,7 @@ CREATE INDEX ix_turns_history ON turns(conversation_id,created_at,id);
 CREATE UNIQUE INDEX ux_turn_active ON turns(conversation_id) WHERE status IN ('queued','rewriting','retrieving','generating','validating');
 CREATE INDEX ix_citations_document ON citations(document_id);
 ```
+
+## V003 学习记录
+
+`study_sheets` 按课程归属存储学习记录类型、标题、版本化 JSON、乐观并发修订号与更新时间。列表只读取摘要。资料删除后，已存的文字和框选图片仍可查阅。课程仍有学习记录时，删除课程返回冲突。

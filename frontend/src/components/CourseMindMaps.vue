@@ -159,7 +159,8 @@ async function openSaved(id: string) {
     signal.throwIfAborted();
     if (map.knowledge_base_id !== courseId || map.id !== id) throw new Error('导图与当前课程不符。');
     root.value = prepareReview(map.root);
-    savedFocus.value = null;
+    const focus = route.query.focus;
+    savedFocus.value = typeof focus === 'string' && /^\d+(?:\.\d+)*$/.test(focus) ? focus.split('.').map(Number) : null;
     title.value = map.root.title;
     openedId.value = id;
     excluded.value = new Set();

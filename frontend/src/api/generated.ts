@@ -560,3 +560,58 @@ export interface SavedMindMap {
   /**  */
   root: MapTopic;
 }
+
+export interface StudySheetSummary {
+  /**  */
+  id: string;
+  /**  */
+  knowledge_base_id: string;
+  /**  */
+  kind: "assignment" | "comparison" | "syllabus" | "lab" | "region";
+  /**  */
+  title: string;
+  /**  */
+  revision: number;
+  /**  */
+  updated_at: string;
+}
+
+export interface StudySheetList {
+  /**  */
+  items: Array<StudySheetSummary>;
+}
+
+export interface StudySheetWrite {
+  /**  */
+  kind: "assignment" | "comparison" | "syllabus" | "lab" | "region";
+  /**  */
+  title: string;
+  /**  */
+  expected_revision: number;
+  /** 带格式版本的学习记录 JSON，保留编辑内容、已核对出处或框选图像 */
+  content: string;
+}
+
+export interface StudySheet {
+  /**  */
+  id: string;
+  /**  */
+  knowledge_base_id: string;
+  /**  */
+  kind: "assignment" | "comparison" | "syllabus" | "lab" | "region";
+  /**  */
+  title: string;
+  /**  */
+  revision: number;
+  /**  */
+  updated_at: string;
+  /** 带格式版本的学习记录 JSON，保留编辑内容、已核对出处或框选图像 */
+  content: string;
+}
+
+export interface RegionRecognition {
+  /**  */
+  text: string;
+  /**  */
+  available: boolean;
+}

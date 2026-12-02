@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue';
 import type { Document } from '../api/generated';
 import UiIcon from './UiIcon.vue';
+import type { PageSurface } from '../study/region';
 
 const props = defineProps<{ document: Document; referencePage?: number; referenceLabel?: string }>();
 const page = defineModel<number>('pageNumber', { default: 1 });
 const pages = computed(() => props.document.page_count ?? 0);
 const draft = ref<number | string>(page.value);
 const zoom = ref(false);
+const picture = ref<HTMLImageElement>();
 const attempt = ref(0);
 const phase = ref<'loading' | 'done' | 'error'>('loading');
 const docUrl = computed(() => '/api/v1/documents/' + encodeURIComponent(props.document.id));
@@ -17,6 +19,11 @@ function jump() {
   const target = Number(draft.value);
   if (Number.isInteger(target) && target >= 1 && target <= pages.value) page.value = target;
 }
+async function capture(): Promise<PageSurface | null> {
+  if (phase.value !== 'done' || !picture.value?.naturalWidth) return null;
+  return {image: picture.value, page: page.value, runs: []};
+}
+defineExpose({capture});
 </script>
 
 <template>
@@ -42,7 +49,7 @@ function jump() {
         <button class="text-action" @click="attempt++">重新加载</button>
       </div>
       <div class="slide-sheet" :class="{ enlarged: zoom }" tabindex="0" aria-label="幻灯片预览">
-        <img :key="src" :src="src" :alt="`${document.file_name} · 第 ${page} 张幻灯片`"
+        <img ref="picture" :key="src" :src="src" :alt="`${document.file_name} · 第 ${page} 张幻灯片`"
           @load="phase = 'done'" @error="phase = 'error'" />
       </div>
     </template>

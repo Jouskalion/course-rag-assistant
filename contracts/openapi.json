@@ -1773,6 +1773,286 @@
           }
         }
       }
+    },
+    "/knowledge-bases/{knowledge_base_id}/study-sheets": {
+      "get": {
+        "operationId": "listStudySheets",
+        "tags": [
+          "B"
+        ],
+        "summary": "列出课程学习记录",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "knowledge_base_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySheetList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/knowledge-bases/{knowledge_base_id}/study-sheets/{sheet_id}": {
+      "get": {
+        "operationId": "getStudySheet",
+        "tags": [
+          "B"
+        ],
+        "summary": "打开学习记录",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "knowledge_base_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sheet_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveStudySheet",
+        "tags": [
+          "B"
+        ],
+        "summary": "按修订号创建或更新学习记录",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "knowledge_base_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sheet_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudySheetWrite"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteStudySheet",
+        "tags": [
+          "B"
+        ],
+        "summary": "按修订号删除学习记录",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "knowledge_base_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sheet_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "已删除"
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{document_id}/pages/{page_no}/recognize-region": {
+      "post": {
+        "operationId": "recognizeRegion",
+        "tags": [
+          "B"
+        ],
+        "summary": "读取本机 OCR 对所选区域的转写",
+        "x-owner": "B",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "业务编号",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_no",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionRecognition"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败；未实现业务在启动骨架中返回 501 FEATURE_NOT_IMPLEMENTED。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "image"
+                ],
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3777,6 +4057,176 @@
           },
           "root": {
             "$ref": "#/components/schemas/MapTopic"
+          }
+        },
+        "x-owner": "B"
+      },
+      "StudySheetSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "knowledge_base_id",
+          "kind",
+          "title",
+          "revision",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knowledge_base_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "assignment",
+              "comparison",
+              "syllabus",
+              "lab",
+              "region"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "x-owner": "B"
+      },
+      "StudySheetList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySheetSummary"
+            }
+          }
+        },
+        "x-owner": "B"
+      },
+      "StudySheetWrite": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "title",
+          "expected_revision",
+          "content"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "assignment",
+              "comparison",
+              "syllabus",
+              "lab",
+              "region"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "content": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 1900000,
+            "description": "带格式版本的学习记录 JSON，保留编辑内容、已核对出处或框选图像"
+          }
+        },
+        "x-owner": "B"
+      },
+      "StudySheet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "knowledge_base_id",
+          "kind",
+          "title",
+          "revision",
+          "updated_at",
+          "content"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "knowledge_base_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "assignment",
+              "comparison",
+              "syllabus",
+              "lab",
+              "region"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 1900000,
+            "description": "带格式版本的学习记录 JSON，保留编辑内容、已核对出处或框选图像"
+          }
+        },
+        "x-owner": "B"
+      },
+      "RegionRecognition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "available"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
           }
         },
         "x-owner": "B"

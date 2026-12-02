@@ -5,6 +5,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { getDocumentPdf } from '../api/documents';
 import RequestError from './RequestError.vue';
 import UiIcon from './UiIcon.vue';
+import { pdfRuns, type PageSurface } from '../study/region';
 
 const props = defineProps<{ documentId: string; referencePage?: number; referenceLabel?: string }>();
 const pageNumber = defineModel<number>('pageNumber', { default: 1 });
@@ -103,6 +104,15 @@ watch([pdf, displayedPage, canvasHost, zoomed, renderAttempt], async ([document,
     if (!stale) rendering.value = false;
   }
 }, { flush: 'post' });
+async function capture(): Promise<PageSurface | null> {
+  const document = pdf.value, pageNo = displayedPage.value;
+  const image = canvasHost.value?.querySelector('canvas');
+  if (!document || !image || rendering.value || image.getAttribute('aria-label') !== 'PDF 第 ' + pageNo + ' 页') return null;
+  const source = await document.getPage(pageNo);
+  const runs = await pdfRuns(source).catch(() => []);
+  return displayedPage.value === pageNo && document === pdf.value ? { image, page: pageNo, runs } : null;
+}
+defineExpose({capture});
 </script>
 
 <template>

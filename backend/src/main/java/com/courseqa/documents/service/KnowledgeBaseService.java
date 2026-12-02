@@ -95,8 +95,8 @@ public class KnowledgeBaseService extends ServiceImpl<KnowledgeBaseRepository, K
                     .ne(DocumentEntity::getStatus, "deleted")
                     .count();
             if (documents > 0 || getBaseMapper().countConversations(id) > 0 || getBaseMapper().countActiveJobs(id) > 0
-                    || getBaseMapper().countMindMaps(id) > 0) {
-                throw new ServiceException("KNOWLEDGE_BASE_NOT_EMPTY", 409, "课程仍有资料、导图、会话或活动任务", false);
+                    || getBaseMapper().countMindMaps(id) > 0 || getBaseMapper().countStudySheets(id) > 0) {
+                throw new ServiceException("KNOWLEDGE_BASE_NOT_EMPTY", 409, "课程仍有资料、导图、学习记录、会话或活动任务", false);
             }
             // 前置校验忽略墓碑，但 FK RESTRICT 要求先物理删墓碑，子表由级联清理。
             documentService.lambdaUpdate()

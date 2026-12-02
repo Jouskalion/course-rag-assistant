@@ -7,6 +7,9 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface KnowledgeBaseRepository extends BaseMapper<KnowledgeBaseEntity> {
+    @Select("SELECT COUNT(*) FROM study_sheets WHERE knowledge_base_id = #{id}")
+    long countStudySheets(@Param("id") String id);
+
     @Select("SELECT COUNT(*) FROM course_mind_maps WHERE knowledge_base_id = #{id}")
     long countMindMaps(@Param("id") String id);
 

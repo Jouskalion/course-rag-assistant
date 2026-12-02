@@ -16,8 +16,10 @@ const sections: { path: string; label: string; icon: IconName }[] = [
   { path: '/documents', label: '课程资料', icon: 'documents' },
   { path: '/chat', label: '课程问答', icon: 'chat' },
   { path: '/documents/maps', label: '思维导图', icon: 'map' },
+  { path: '/study', label: '学习工作台', icon: 'book' },
 ];
-const currentLabel = computed(() => sections.find(entry => entry.path === route.path)?.label ?? '检索调试');
+const sectionPath = computed(() => route.path.startsWith('/study/') ? '/study' : route.path);
+const currentLabel = computed(() => sections.find(entry => entry.path === sectionPath.value)?.label ?? '检索调试');
 watch(() => route.path, async () => {
   await nextTick();
   main.value?.focus({ preventScroll: true });
@@ -35,8 +37,8 @@ watch(() => route.path, async () => {
       <nav class="site-nav" aria-label="主导航">
         <span class="rail-heading">学习空间</span>
         <RouterLink v-for="item in sections" :key="item.path" :to="item.path" :title="item.label"
-          :aria-label="item.label" :aria-current="route.path === item.path ? 'page' : undefined"
-          :class="{ current: route.path === item.path }">
+          :aria-label="item.label" :aria-current="sectionPath === item.path ? 'page' : undefined"
+          :class="{ current: sectionPath === item.path }">
           <UiIcon :name="item.icon" /><span>{{ item.label }}</span>
         </RouterLink>
       </nav>

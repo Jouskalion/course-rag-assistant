@@ -15,13 +15,16 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { checkBrowser } from './test-browser.mjs';
 import { checkSlides } from './test-slides.mjs';
+import { runStudyBrowser } from './test-study-browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const backend = path.join(root, 'backend');
 const jar = path.join(backend, 'target', 'course-rag-backend.jar');
 const liveChat = process.argv.includes('--live-chat');
 const liveAll = process.argv.includes('--live');
-assert.ok(process.argv.slice(2).every(s => ['--live-chat', '--live', '--browser'].includes(s)) && !(liveAll && liveChat), 'Choose one test mode');
+const studyOnly = process.argv.includes('--study-browser');
+assert.ok(process.argv.slice(2).every(s => ['--live-chat', '--live', '--browser', '--study-browser'].includes(s))
+  && !(liveAll && liveChat) && !(studyOnly && process.argv.slice(2).length > 1), 'Choose one test mode');
 await fs.access(jar);
 const home = await fs.mkdtemp(path.join(os.tmpdir(), 'courseqa-integration-'));
 const requestFetch = globalThis.fetch;
@@ -518,7 +521,24 @@ try {
     await once(model, 'listening');
   }
   await start();
-  await run();
+  if (studyOnly) {
+    const directory = path.join(home,'study-fixtures');
+    const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME,'bin',process.platform==='win32'?'java.exe':'java') : 'java';
+    for (const name of ['SlideFixtures','StudyFixtures']) {
+      await promisify(execFile)(java, ['-Dloader.path='+path.join(backend,'target','test-classes'),
+        '-Dloader.main=com.courseqa.fixtures.'+name,'-cp',jar,'org.springframework.boot.loader.launch.PropertiesLauncher',directory], {windowsHide:true});
+    }
+    const input = async (name,mimeType) => ({name,mimeType,buffer:await fs.readFile(path.join(directory,name))});
+    const result = await runStudyBrowser(base,home,pdf,pass,
+      await input('并发控制.pptx','application/vnd.openxmlformats-officedocument.presentationml.presentation'),
+      await input('syllabus.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+      await input('table-image.pdf','application/pdf'));
+    await stop(); await start();
+    const persisted=await (await requestFetch(base+'/api/v1/knowledge-bases/'+result.course+'/study-sheets/'+result.sheet)).json();
+    assert.equal(persisted.id,result.sheet);
+    assert.ok(JSON.parse(persisted.content).rows.some(row=>row.cells.some(cell=>cell.checked)));
+    pass('学习记录、人工核对和原页引用在后端重启后保留');
+  } else await run();
   console.log('PASS complete: ' + stages + ' groups; ' + (liveAll ? 'live embedding and DeepSeek' : liveChat ? 'test embeddings and live DeepSeek' : 'local model protocol fixtures'));
 } finally {
   globalThis.fetch = requestFetch;

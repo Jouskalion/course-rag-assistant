@@ -5,4 +5,5 @@ import router from './router';
 import './style.css';
 import './workspace.css';
 import './mindmap.css';
+import './study.css';
 createApp(App).use(createPinia()).use(router).mount('#app');

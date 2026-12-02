@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { defineAsyncComponent, ref, watch } from 'vue';
 import type { Document } from '../api/generated';
 import { getDocument } from '../api/documents';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import PdfViewer from './PdfViewer.vue';
 import SlideViewer from './SlideViewer.vue';
 import RequestError from './RequestError.vue';
+import type {PageSurface} from '../study/region';
+const RegionCapture = defineAsyncComponent(() => import('./RegionCapture.vue'));
+const reader = ref<{capture: () => Promise<PageSurface | null>}>();
+const capture = async () => await reader.value?.capture() ?? null;
 
 const props = defineProps<{ documentId: string; known?: Document; referencePage?: number; referenceLabel?: string }>();
 const page = defineModel<number>('pageNumber', { default: 1 });
@@ -29,9 +33,10 @@ watch(() => [props.documentId, props.known, retry.value], () => {
   </RequestError>
   <p v-else-if="meta.data.value && ['deleted', 'deleting'].includes(meta.data.value.status)" class="document-status-note" role="status">这份资料已被移除，无法打开原文件。</p>
   <template v-else-if="meta.data.value">
-    <PdfViewer v-if="meta.data.value.source_format === 'pdf' || !meta.data.value.source_format" :document-id="documentId"
+    <RegionCapture :key="documentId + '-region'" :doc="meta.data.value" :capture="capture"/>
+    <PdfViewer ref="reader" v-if="meta.data.value.source_format === 'pdf' || !meta.data.value.source_format" :document-id="documentId"
       v-model:page-number="page" :reference-page="referencePage" :reference-label="referenceLabel" />
-    <SlideViewer v-else :document="meta.data.value" v-model:page-number="page"
+    <SlideViewer ref="reader" v-else :document="meta.data.value" v-model:page-number="page"
       :reference-page="referencePage" :reference-label="referenceLabel" />
   </template>
 </template>

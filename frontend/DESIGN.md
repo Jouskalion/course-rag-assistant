@@ -23,6 +23,12 @@
 
 视觉设计参考 Anthropic 的 Frontend Design 和 Impeccable 的 Distill。前者用于从课程内容确定排版和配色，后者用于减少重复控件、明确主操作和安排次级操作。[Frontend Design](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) · [Impeccable Distill](https://github.com/pbakaus/impeccable/blob/main/plugin/skills/impeccable/reference/distill.md)
 
+## 学习任务的入口与返回
+
+侧栏和首页提供学习工作台入口。作业、对照表和教学大纲共用资料范围与原页阅读器。核对原页后可通过 Esc 或返回按钮回到刚才的出处。大纲区分检索命中、手动核对及学生标记已学习。事务调度用连续的读写操作、冲突来源和逐步生成的优先图解释结果。
+
+公式和表格的框选入口位于原文阅读器。鼠标选择和键盘百分比调节作用于同一幅原图。提交前同时显示选区、可校正文字、原页上下文和问题。已存记录按课程和工具归档。
+
 ## 思维导图引擎
 
 前端直接依赖 Mind Elixir 6.0.3。构建包以 `file:vendor/mind-elixir-6.0.3-source-build.tgz` 锁定，安装时使用本地制品。制品由官方标签 `v6.0.3`（提交 `b11fafc73e53381f94ed735d611697b472c699f7`）源码构建，保留上游模块、类型声明、CSS 和 MIT 许可。压缩包的 SHA-256 为 `e76ab8eecf0f09ce16fc317a078648567f7bec004eaa59a70fc6b00455dfdd2e`。上游依赖按需随导图页面加载。[Mind Elixir](https://github.com/SSShooter/mind-elixir-core/tree/v6.0.3) · [许可声明](public/mindmap-notices.txt)

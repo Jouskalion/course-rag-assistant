@@ -11,6 +11,8 @@ export default createRouter({
     { path: '/documents', component: DocumentsView },
     { path: '/documents/maps', component: DocumentsView },
     { path: '/chat', component: ChatView },
+    { path: '/study', redirect: '/study/assignment' },
+    { path: '/study/:tool(assignment|comparison|syllabus|lab|region)', component: () => import('./pages/StudyView.vue') },
     { path: '/retrieval', component: RetrievalView },
   ],
   scrollBehavior: (_to, _from, savedPosition) => savedPosition ?? { top: 0 },

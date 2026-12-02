@@ -393,6 +393,10 @@ async function submit() {
     </section>
 
       <HomeDocuments v-if="course" :key="course.id" :course-id="course.id" />
+      <RouterLink v-if="course" to="/study/assignment" class="map-shortcut">
+        <span class="tool-icon mapping"><UiIcon name="book" /></span><span><strong>作业与复习</strong><small>按题找课件，按大纲查漏补缺</small></span>
+        <UiIcon name="chevron" />
+      </RouterLink>
       <RouterLink v-if="course" to="/documents/maps" class="map-shortcut">
         <span class="tool-icon mapping"><UiIcon name="map" /></span><span><strong>课件思维导图</strong><small>梳理知识点，回看对应幻灯片</small></span>
         <UiIcon name="chevron" />
@@ -405,7 +409,7 @@ async function submit() {
       <h2 id="dialog-title">{{ dialogTitle }}</h2>
       <template v-if="action.kind === 'delete'">
         <p>确定删除「{{ action.target.name }}」？</p>
-        <p class="muted">只有没有资料、导图、会话和活动任务的课程可以删除。</p>
+        <p class="muted">请先清空课程中的资料、导图、学习记录、会话和活动任务。</p>
       </template>
       <template v-else>
         <label for="course-name">课程名称</label>
