@@ -15,7 +15,6 @@ const icons = {
   document: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
-  book: '<path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/>',
 };
 const cards = computed<HomeCard[]>(() => [
   { key: 'courses', label: '课程管理', caption: `${courseTotal.value} 门课程`, icon: icons.folder,
@@ -28,8 +27,6 @@ const cards = computed<HomeCard[]>(() => [
     from: '#1a8ff0', to: '#35c3f5', route: '/chat' },
   { key: 'retrieval', label: '检索调试', caption: '对比三种策略', icon: icons.search,
     from: '#6f36e8', to: '#a24df0', route: '/retrieval' },
-  { key: 'current', label: '当前课程', caption: workspace.course?.name ?? '尚未选择课程', icon: icons.book,
-    from: '#e8483a', to: '#f78a3c', route: workspace.course ? '/documents' : '/courses' },
 ]);
 
 // 课程总数只用于首页计数条，取一页最小请求即可；列表变更时跟随 revision 刷新。

@@ -315,7 +315,7 @@ a { color: var(--accent); }
 
 .tech-cards {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(.5rem, 1.2vw, 1rem);
   margin: 0;
   /* 底部留出固定时间数字的空间，避免与右下角重叠。 */
