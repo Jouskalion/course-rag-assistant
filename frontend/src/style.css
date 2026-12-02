@@ -265,35 +265,23 @@ a { color: var(--accent); }
 .page-heading h1 { font-size: var(--text-page-title); }
 .page-heading p { color: var(--muted); margin-block-start: var(--space-xs); }
 
-/* 首页科技风首屏：欢迎标题、斜切快捷卡片、城市剪影与数码管数据条。 */
+/* 首页科技风首屏：欢迎标题 + 3D 霓虹智慧城市导航（NeonCity.vue）。 */
 .tech-hero {
   --font-tech: "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-rows: 1fr auto;
-  gap: clamp(1.25rem, 3vw, 2.5rem);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(1rem, 2.5vw, 2rem);
   min-height: calc(100vh - 6rem);
-  padding: clamp(1.75rem, 4vw, 3.5rem) clamp(1.25rem, 3vw, 3rem) 0;
-  margin-block-end: var(--space-lg);
-  overflow: hidden;
+  padding: clamp(1.5rem, 3vw, 2.75rem) clamp(1.25rem, 3vw, 3rem) 0;
+  margin-block-end: 0;
   color: #eef1ff;
   background: none;
 }
-.tech-hero-skyline {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  z-index: -1;
-  height: clamp(4rem, 12vw, 9rem);
-  color: rgb(30 38 96 / 45%);
-  pointer-events: none;
-}
-.tech-hero-skyline svg { display: block; width: 100%; height: 100%; }
 .tech-hero-copy {
   display: grid;
-  align-self: center;
   justify-items: center;
   gap: var(--space-sm);
   max-width: 46rem;
@@ -303,7 +291,7 @@ a { color: var(--accent); }
 }
 .tech-hero-copy h1 {
   font-family: "ZQKFreefont", var(--font-tech);
-  font-size: clamp(3.25rem, 9vw, 7.5rem);
+  font-size: clamp(2.75rem, 7vw, 6rem);
   font-weight: 700;
   letter-spacing: .04em;
   line-height: 1.1;
@@ -311,77 +299,42 @@ a { color: var(--accent); }
   -webkit-text-stroke-width: 0;
   text-shadow: 0 2px 18px rgb(90 120 255 / 45%);
 }
-.tech-hero-copy p { color: #b8c0ea; font-size: var(--text-status); }
 
-.tech-cards {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(.5rem, 1.2vw, 1rem);
-  margin: 0;
-  /* 底部留出固定时间数字的空间，避免与右下角重叠。 */
-  padding: .75rem 0 3.25rem;
-  list-style: none;
-}
-.tech-card {
-  --card-from: #19b8a6;
-  --card-to: #2fd48a;
-
-  display: block;
+/* 3D 城市容器：填满标题以下的剩余空间，黑底融入页面。 */
+.tech-city { min-height: 0; }
+.neon-city {
+  position: relative;
   width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: .5rem;
-  color: #ffffff;
-  background: linear-gradient(135deg, var(--card-from), var(--card-to));
-  box-shadow: 0 10px 24px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 35%);
-  font-family: var(--font-tech);
-  text-decoration: none;
-  cursor: pointer;
-  transform: skewX(-8deg);
-  transition: transform 150ms ease-out, box-shadow 150ms ease-out, filter 150ms ease-out;
-}
-.tech-card-inner {
-  display: grid;
-  justify-items: center;
-  gap: .5rem;
-  padding: clamp(1rem, 2.2vw, 1.75rem) .5rem;
-  transform: skewX(8deg);
-}
-.tech-card-icon {
-  display: grid;
-  place-items: center;
-  width: clamp(2.75rem, 5vw, 3.75rem);
-  aspect-ratio: 1;
-  border: 1.5px solid rgb(255 255 255 / 85%);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 12%);
-}
-.tech-card-icon svg { width: 58%; height: 58%; fill: none; stroke: #ffffff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.tech-card-label { font-size: var(--text-body); font-weight: 600; letter-spacing: .08em; line-height: 1.3; }
-.tech-card-caption {
-  max-width: 100%;
+  height: 100%;
   overflow: hidden;
-  color: rgb(255 255 255 / 78%);
+  cursor: grab;
+}
+.neon-city:active { cursor: grabbing; }
+.neon-city canvas { display: block; }
+.city-tip {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -170%);
+  padding: .25rem .625rem;
+  border: 1px solid rgb(120 160 255 / 55%);
+  border-radius: .375rem;
+  background: rgb(6 10 30 / 88%);
+  color: #dfe6ff;
   font-size: var(--text-meta);
-  line-height: 1.3;
-  text-overflow: ellipsis;
+  font-weight: 600;
+  letter-spacing: .08em;
   white-space: nowrap;
+  pointer-events: none;
 }
-.tech-card:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
-.tech-card:disabled { cursor: not-allowed; filter: grayscale(.5) brightness(.7); }
-@media (hover: hover) and (pointer: fine) {
-  .tech-card:hover:not(:disabled) {
-    transform: skewX(-8deg) translateY(-.375rem);
-    box-shadow: 0 16px 30px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 40%);
-    filter: saturate(1.1);
-  }
+.city-fallback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  padding: var(--space-lg) 0;
 }
-.tech-card:active:not(:disabled) { transform: skewX(-8deg) translateY(-1px); box-shadow: var(--shadow-button-pressed); }
-@media (prefers-reduced-motion: reduce) {
-  .tech-card { transition: none; }
-  .tech-card:hover:not(:disabled), .tech-card:active:not(:disabled) { transform: skewX(-8deg); }
-}
+.city-fallback a { color: var(--accent); font-weight: 600; }
 
 /* 实时时间：固定在视口右下角，滚动不移动；纯黄色数字，无边框底色与标签。 */
 .tech-counter {
@@ -430,11 +383,9 @@ a { color: var(--accent); }
   .tech-hero-copy h1.hero-wave .hero-char { animation: none; }
 }
 
-@media (max-width: 64rem) {
-  .tech-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @media (max-width: 30rem) {
-  .tech-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tech-hero { min-height: calc(100vh - 9rem); }
+  .neon-city { min-height: 16rem; }
 }
 
 .course-grid {
