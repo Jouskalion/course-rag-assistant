@@ -73,18 +73,19 @@ a { color: var(--accent); }
 
 .app-shell {
   min-height: 100vh;
+  padding-inline-start: 3.5rem;
   background: linear-gradient(180deg, var(--canvas-top), var(--surface));
 }
-/* 科技风主题：全站覆盖 :root 的浅色变量，侧栏、面板、弹窗随变量变暗。:root 保留浅色值，移除此类即可回退。 */
+/* 科技风主题：全站覆盖 :root 的浅色变量。:root 保留浅色值，移除此类即可回退。 */
 .app-shell--tech {
-  --canvas: #0f1338;
-  --canvas-top: #1b2068;
-  --surface: #1c2160;
-  --surface-soft: #171b4f;
-  --surface-muted: #242a6e;
+  --canvas: #000000;
+  --canvas-top: #000000;
+  --surface: #0b0d1a;
+  --surface-soft: #070812;
+  --surface-muted: #10121f;
   --ink: #eef1ff;
   --muted: #a9b2dd;
-  --line: #343b85;
+  --line: #232746;
   --control-line: #5c66b0;
   --accent: #5b93ff;
   --accent-dark: #a9c6ff;
@@ -100,96 +101,75 @@ a { color: var(--accent); }
   --danger-dark: #ffb3bd;
   --danger-soft: rgb(255 122 138 / 12%);
   --danger-line: rgb(255 122 138 / 40%);
-  --backdrop: rgb(5 6 25 / 65%);
-  --shadow-panel: 0 2px 12px rgb(0 0 0 / 25%);
-  --shadow-dialog: 0 24px 64px rgb(0 0 0 / 55%);
-  --shadow-button-hover: 0 4px 10px rgb(0 0 0 / 30%);
-  --shadow-button-pressed: inset 0 2px 4px rgb(0 0 0 / 35%);
+  --backdrop: rgb(0 0 0 / 70%);
+  --shadow-panel: 0 2px 12px rgb(0 0 0 / 35%);
+  --shadow-dialog: 0 24px 64px rgb(0 0 0 / 65%);
+  --shadow-button-hover: 0 4px 10px rgb(0 0 0 / 40%);
+  --shadow-button-pressed: inset 0 2px 4px rgb(0 0 0 / 45%);
   color: var(--ink);
-
-  background:
-    radial-gradient(ellipse at 70% 0%, rgb(70 80 220 / 35%), transparent 40rem),
-    linear-gradient(180deg, var(--canvas-top), var(--canvas) 60%);
-}
-.app-shell--tech .top-bar {
-  border-block-end-color: var(--line);
-  background: linear-gradient(180deg, rgb(30 34 110 / 55%), transparent);
+  background: var(--canvas);
 }
 /* 面板去掉边框玻璃框，保留分区标题的分隔线维持结构。 */
 .app-shell--tech .panel { border: 0; background: transparent; box-shadow: none; }
 .app-shell--tech .panel-heading { border-block-end-color: rgb(120 150 255 / 16%); }
-.app-shell--tech .brand-name { color: #ffffff; }
 .app-shell--tech .button--primary { color: #ffffff; }
 .app-shell--tech .button--primary:hover:not(:disabled) { --interaction-fill: #7aa8ff; --interaction-border: #7aa8ff; }
 .app-shell--tech .button--danger { color: #ffffff; }
 .app-shell--tech .button--danger:hover:not(:disabled) { --interaction-fill: #ff5f72; --interaction-border: #ff5f72; }
 .app-shell--tech .course-dialog input, .app-shell--tech .course-dialog textarea { background: var(--surface-muted); }
-.top-bar {
+
+/* 左侧纯图标导航栏，悬停或键盘聚焦时显示文字提示。 */
+.icon-rail {
+  position: fixed;
+  inset-block: 0;
+  left: 0;
+  z-index: 40;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-lg);
-  padding: .75rem clamp(1.25rem, 4vw, 3.75rem);
-  border-block-end: 1px solid var(--line);
-  background: linear-gradient(180deg, var(--surface-soft), transparent);
+  gap: .5rem;
+  width: 3.5rem;
+  padding: 1rem .375rem;
+  border-inline-end: 1px solid var(--line);
+  background: rgb(0 0 0 / 65%);
+  backdrop-filter: blur(8px);
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  color: var(--ink);
-  text-decoration: none;
-}
-.brand-mark {
-  display: block;
+.icon-rail nav { display: grid; gap: .5rem; }
+.icon-rail a {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 2.75rem;
   height: 2.75rem;
+  border-radius: .625rem;
+  color: var(--muted);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
 }
-.brand-name {
-  font-family: var(--font-display);
-  font-size: var(--text-brand);
-  font-weight: 600;
-  letter-spacing: .055em;
+.icon-rail a svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon-rail a:hover { background: var(--surface-muted); color: var(--ink); }
+.icon-rail a.router-link-exact-active { background: var(--accent-soft); color: var(--accent); }
+.icon-rail a:focus-visible { outline-offset: -2px; }
+.rail-tip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + .5rem);
+  translate: 0 -50%;
+  z-index: 50;
+  padding: .3rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+  color: var(--ink);
+  font-size: var(--text-status);
   line-height: 1.3;
   white-space: nowrap;
-  -webkit-text-stroke-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms ease-out;
+  pointer-events: none;
 }
-
-.site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-inline-start: auto; }
-.site-nav a {
-  --interaction-fill: transparent;
-  --interaction-border: transparent;
-
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-height: 3rem;
-  padding: .5625rem .875rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  color: var(--muted);
-  font-size: var(--text-nav);
-  font-weight: 600;
-  text-decoration: none;
-}
-.site-nav a::before {
-  content: "";
-  width: .375rem;
-  height: .375rem;
-  flex: none;
-  border: 1px solid currentColor;
-  transform: rotate(45deg);
-}
-.site-nav a:hover { --interaction-fill: var(--surface-muted); color: var(--ink); }
-.site-nav a.router-link-exact-active {
-  --interaction-fill: var(--accent-soft);
-  --interaction-border: var(--accent-line);
-  color: var(--accent);
-}
-.site-nav a.router-link-exact-active:hover { --interaction-border: var(--ice); }
-.site-nav a.router-link-exact-active::before { background: currentColor; }
+.icon-rail a:hover .rail-tip, .icon-rail a:focus-visible .rail-tip { opacity: 1; visibility: visible; }
 
 .health-toast {
   position: fixed;
@@ -285,21 +265,8 @@ a { color: var(--accent); }
   padding: clamp(1.75rem, 4vw, 3.5rem) clamp(1.25rem, 3vw, 3rem) 0;
   margin-block-end: var(--space-lg);
   overflow: hidden;
-  border: 0;
-  border-radius: 1.25rem;
   color: #eef1ff;
-  background:
-    radial-gradient(ellipse at 50% -10%, rgb(92 110 255 / 55%), transparent 60%),
-    linear-gradient(180deg, #1b2068 0%, #151a52 55%, #0f1338 100%);
-}
-.tech-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: radial-gradient(rgb(255 255 255 / 10%) 1px, transparent 1.5px);
-  background-size: 1.125rem 1.125rem;
-  mask-image: linear-gradient(180deg, rgb(0 0 0 / 90%), transparent 85%);
+  background: none;
 }
 .tech-hero-skyline {
   position: absolute;
@@ -307,7 +274,7 @@ a { color: var(--accent); }
   bottom: 0;
   z-index: -1;
   height: clamp(4rem, 12vw, 9rem);
-  color: rgb(6 9 36 / 60%);
+  color: rgb(30 38 96 / 45%);
   pointer-events: none;
 }
 .tech-hero-skyline svg { display: block; width: 100%; height: 100%; }
@@ -640,7 +607,6 @@ a { color: var(--accent); }
 }
 
 @media (max-width: 47.5rem) {
-  .site-nav { margin-inline-start: 0; }
   .main-area { padding: var(--space-md) var(--space-md) var(--space-xl); }
   .page-heading { margin-block-start: var(--space-lg); }
   .tech-hero { padding-inline: var(--space-md); }
@@ -648,7 +614,8 @@ a { color: var(--accent); }
 }
 
 @media (max-width: 24rem) {
-  .site-nav a { min-height: 2.5rem; font-size: var(--text-status); }
+  .icon-rail { width: 3rem; padding-inline: .25rem; }
+  .app-shell { padding-inline-start: 3rem; }
 }
 
 .documents-stack, .documents-layout { display: grid; gap: var(--space-lg); }
