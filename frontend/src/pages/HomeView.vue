@@ -78,7 +78,7 @@ onUnmounted(() => {
     </div>
 
     <div class="tech-hero-copy">
-      <h1 id="course-hero-title">WELCOME! <span>欢迎来到课程资料智能问答系统</span></h1>
+      <h1 id="course-hero-title">WELCOME!</h1>
     </div>
 
     <ul class="tech-cards" aria-label="快捷入口">
@@ -95,8 +95,9 @@ onUnmounted(() => {
         </RouterLink>
       </li>
     </ul>
+  </header>
 
-    <div class="tech-counter" aria-label="实时数据">
+  <div class="tech-counter" aria-label="实时数据">
       <div class="tech-counter-group">
         <span class="tech-counter-label">当前时间</span>
         <span class="tech-digits" role="timer" :aria-label="`当前时间 ${clockText}`">
@@ -116,6 +117,5 @@ onUnmounted(() => {
           <span v-for="(char, index) in currentDocumentChars" :key="index" class="tech-digit" aria-hidden="true">{{ char }}</span>
         </span>
       </div>
-    </div>
-  </header>
+  </div>
 </template>
