@@ -3,10 +3,15 @@
   src: url("./assets/fonts/ZQKfreefont-2.ttf") format("truetype");
   font-display: swap;
 }
+@font-face {
+  font-family: "DingLieCi";
+  src: url("./assets/fonts/dinglieciweifont20250217-2.ttf") format("truetype");
+  font-display: swap;
+}
 
 :root {
-  --font-ui: "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
-  --font-display: "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
+  --font-ui: "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
+  --font-display: "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
   --text-page-title: clamp(2rem, 2vw + .5rem, 2.25rem);
   --text-home-title: clamp(2.25rem, 4vw, 2.875rem);
   --text-brand: 1.3125rem;
@@ -262,7 +267,7 @@ a { color: var(--accent); }
 
 /* 首页科技风首屏：欢迎标题、斜切快捷卡片、城市剪影与数码管数据条。 */
 .tech-hero {
-  --font-tech: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-tech: "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   position: relative;
   isolation: isolate;
@@ -313,8 +318,8 @@ a { color: var(--accent); }
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(.5rem, 1.2vw, 1rem);
   margin: 0;
-  /* 底部留出固定计数条的空间，避免与右下角数字重叠。 */
-  padding: .75rem 0 5.25rem;
+  /* 底部留出固定时间数字的空间，避免与右下角重叠。 */
+  padding: .75rem 0 3.25rem;
   list-style: none;
 }
 .tech-card {
@@ -378,23 +383,17 @@ a { color: var(--accent); }
   .tech-card:hover:not(:disabled), .tech-card:active:not(:disabled) { transform: skewX(-8deg); }
 }
 
-/* 实时数据：固定在视口右下角，滚动不跟随；纯黄色数字，无边框底色。 */
+/* 实时时间：固定在视口右下角，滚动不移动；纯黄色数字，无边框底色与标签。 */
 .tech-counter {
   position: fixed;
   right: clamp(1rem, 2.5vw, 2rem);
   bottom: clamp(1rem, 2.5vw, 1.75rem);
   z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: .5rem;
   margin: 0;
   padding: 0;
   font-family: var(--font-tech);
   pointer-events: none;
 }
-.tech-counter-group { display: flex; align-items: baseline; gap: .625rem; }
-.tech-counter-label { color: #8a92c8; font-size: var(--text-meta); font-weight: 600; letter-spacing: .12em; white-space: nowrap; }
 .tech-digits { display: inline-flex; gap: .05em; }
 .tech-digit {
   display: inline;
@@ -406,6 +405,29 @@ a { color: var(--accent); }
   font: 700 1.05rem/1.4 "Consolas", "SF Mono", Menlo, monospace;
   font-variant-numeric: tabular-nums;
   text-shadow: none;
+}
+
+/* WELCOME! 入场与悬停动画：整体柔和弹跳两次，随后字母自左向右依次起伏成波浪。 */
+.tech-hero-copy h1 .hero-char { display: inline-block; }
+.tech-hero-copy h1.hero-wave { animation: hero-bounce 1.25s ease-in-out both; }
+.tech-hero-copy h1.hero-wave .hero-char {
+  animation: hero-char-bob .55s ease-in-out both;
+  animation-delay: calc(1.25s + var(--char-i) * .07s);
+}
+@keyframes hero-bounce {
+  0% { transform: translateY(0); }
+  22% { transform: translateY(-.16em); }
+  42% { transform: translateY(0); }
+  62% { transform: translateY(-.09em); }
+  80%, 100% { transform: translateY(0); }
+}
+@keyframes hero-char-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-.2em); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tech-hero-copy h1.hero-wave,
+  .tech-hero-copy h1.hero-wave .hero-char { animation: none; }
 }
 
 @media (max-width: 64rem) {

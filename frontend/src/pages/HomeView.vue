@@ -55,9 +55,12 @@ const clockText = computed(() => {
   return `${pad2(time.getHours())}:${pad2(time.getMinutes())}:${pad2(time.getSeconds())}`;
 });
 const clockChars = computed(() => clockText.value.split(''));
-const courseTotalChars = computed(() => String(courseTotal.value).split(''));
-const currentDocumentChars = computed(() => String(workspace.course?.document_count ?? 0).split(''));
 let clockTimer: ReturnType<typeof setInterval> | undefined;
+
+// WELCOME! 动画：入场自动播放一次；鼠标碰到标题时通过换 key 重放。
+const heroKey = ref(0);
+const welcomeChars = 'WELCOME!'.split('');
+const replayHeroWave = () => { heroKey.value++; };
 
 onMounted(() => {
   void loadTotal();
@@ -78,7 +81,11 @@ onUnmounted(() => {
     </div>
 
     <div class="tech-hero-copy">
-      <h1 id="course-hero-title">WELCOME!</h1>
+      <h1 id="course-hero-title" :key="heroKey" class="hero-wave"
+        aria-label="WELCOME!" @mouseenter="replayHeroWave">
+        <span v-for="(char, index) in welcomeChars" :key="index" class="hero-char"
+          :style="{ '--char-i': index }" aria-hidden="true">{{ char }}</span>
+      </h1>
     </div>
 
     <ul class="tech-cards" aria-label="快捷入口">
@@ -97,25 +104,10 @@ onUnmounted(() => {
     </ul>
   </header>
 
-  <div class="tech-counter" aria-label="实时数据">
-      <div class="tech-counter-group">
-        <span class="tech-counter-label">当前时间</span>
-        <span class="tech-digits" role="timer" :aria-label="`当前时间 ${clockText}`">
-          <span v-for="(char, index) in clockChars" :key="index" class="tech-digit"
-            :class="{ 'tech-digit--sep': char === ':' }" aria-hidden="true">{{ char }}</span>
-        </span>
-      </div>
-      <div class="tech-counter-group">
-        <span class="tech-counter-label">课程总数</span>
-        <span class="tech-digits" role="group" :aria-label="`课程总数 ${courseTotal}`">
-          <span v-for="(char, index) in courseTotalChars" :key="index" class="tech-digit" aria-hidden="true">{{ char }}</span>
-        </span>
-      </div>
-      <div class="tech-counter-group">
-        <span class="tech-counter-label">当前课程资料</span>
-        <span class="tech-digits" role="group" :aria-label="`当前课程资料 ${workspace.course?.document_count ?? 0}`">
-          <span v-for="(char, index) in currentDocumentChars" :key="index" class="tech-digit" aria-hidden="true">{{ char }}</span>
-        </span>
-      </div>
+  <div class="tech-counter" role="timer" :aria-label="`当前时间 ${clockText}`">
+    <span class="tech-digits">
+      <span v-for="(char, index) in clockChars" :key="index" class="tech-digit"
+        :class="{ 'tech-digit--sep': char === ':' }" aria-hidden="true">{{ char }}</span>
+    </span>
   </div>
 </template>
