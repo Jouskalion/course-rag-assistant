@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
 import type { Conversation, KnowledgeBase, KnowledgeBaseList } from '../api/generated';
 import { ApiFailure } from '../api/http';
 import {
@@ -14,56 +13,6 @@ const pageSize = 20;
 const localDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 const workspace = useWorkspace();
 const course = computed(() => workspace.course);
-
-// 首页科技风首屏：六个快捷入口与实时数据条，只读取已有状态，不新增接口调用。
-type HeroCard = {
-  key: string; label: string; caption: string; icon: string; from: string; to: string;
-  route?: string; action?: 'create' | 'list';
-};
-const heroIcons = {
-  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
-  document: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
-  chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
-  search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
-  book: '<path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/>',
-};
-const createDisabled = computed(() =>
-  !!listError.value || !list.value || saving.value || !!workspace.unconfirmedCourseName);
-const heroCards = computed<HeroCard[]>(() => [
-  { key: 'courses', label: '课程管理', caption: `${list.value?.total ?? 0} 门课程`, icon: heroIcons.folder,
-    from: '#19b8a6', to: '#2fd48a', action: 'list' },
-  { key: 'create', label: '新建课程', caption: '创建课程工作区', icon: heroIcons.plus,
-    from: '#22c37a', to: '#7ad65a', action: 'create' },
-  { key: 'documents', label: '资料管理', caption: '上传与解析 PDF', icon: heroIcons.document,
-    from: '#1f5fe0', to: '#2f8bff', route: '/documents' },
-  { key: 'chat', label: '课程问答', caption: '检索并生成回答', icon: heroIcons.chat,
-    from: '#1a8ff0', to: '#35c3f5', route: '/chat' },
-  { key: 'retrieval', label: '检索调试', caption: '对比三种策略', icon: heroIcons.search,
-    from: '#6f36e8', to: '#a24df0', route: '/retrieval' },
-  { key: 'current', label: '当前课程', caption: course.value?.name ?? '尚未选择课程', icon: heroIcons.book,
-    from: '#e8483a', to: '#f78a3c', route: course.value ? '/documents' : undefined, action: course.value ? undefined : 'list' },
-]);
-const courseListSection = ref<HTMLElement | null>(null);
-const heroCardDisabled = (card: HeroCard) => card.action === 'create' && createDisabled.value;
-async function activateHeroCard(card: HeroCard) {
-  if (card.action === 'create') {
-    if (!createDisabled.value) await openDialog({ kind: 'create' });
-    return;
-  }
-  courseListSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-const now = ref(new Date());
-const pad2 = (value: number) => String(value).padStart(2, '0');
-const clockText = computed(() => {
-  const time = now.value;
-  return `${pad2(time.getHours())}:${pad2(time.getMinutes())}:${pad2(time.getSeconds())}`;
-});
-const clockChars = computed(() => clockText.value.split(''));
-const courseTotalChars = computed(() => String(list.value?.total ?? 0).split(''));
-const currentDocumentChars = computed(() => String(course.value?.document_count ?? 0).split(''));
-let clockTimer: ReturnType<typeof setInterval> | undefined;
 
 const page = ref(1);
 const list = ref<KnowledgeBaseList | null>(null);
@@ -183,13 +132,9 @@ watch(() => workspace.knowledgeBaseId, id => {
 }, { immediate: true });
 
 watch(() => workspace.courseListRevision, () => void loadCourses());
-onMounted(() => {
-  void loadCourses();
-  clockTimer = setInterval(() => { now.value = new Date(); }, 1000);
-});
+onMounted(() => void loadCourses());
 onUnmounted(() => {
   disposed = true;
-  if (clockTimer) clearInterval(clockTimer);
   listRequest?.abort();
   detailRequest?.abort();
   recentRequest?.abort();
@@ -306,58 +251,15 @@ async function submit() {
 </script>
 
 <template>
-  <header class="tech-hero" aria-labelledby="course-hero-title">
-    <div class="tech-hero-skyline" aria-hidden="true">
-      <svg viewBox="0 0 1200 160" preserveAspectRatio="none">
-        <path fill="currentColor" opacity=".45" d="M0 160V110h40V80h25v30h20V60h14v50h36V95h22V45h18v50h30V85h20V35h14v120h40V90h26V60h16v30h32V75h22v85h34V55h18V30h14v125h42V85h24V65h18v20h32V45h20v95h36V90h16V60h20v100h30V75h22V30h14v130h40V100h20V70h16v90h30V85h22V50h18v110h36V95h16V65h20v95h42V80h24V45h14v115h30V90h20V60h16v100h32V110z"/>
-      </svg>
-    </div>
-
-    <div class="tech-hero-copy">
-      <h1 id="course-hero-title">WELCOME! <span>欢迎来到课程资料智能问答系统</span></h1>
-    </div>
-
-    <ul class="tech-cards" aria-label="快捷入口">
-      <li v-for="card in heroCards" :key="card.key">
-        <component
-          :is="card.route ? RouterLink : 'button'"
-          class="tech-card"
-          :style="{ '--card-from': card.from, '--card-to': card.to }"
-          v-bind="card.route ? { to: card.route } : { type: 'button', disabled: heroCardDisabled(card) }"
-          @click="card.route ? undefined : activateHeroCard(card)">
-          <span class="tech-card-inner">
-            <span class="tech-card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" v-html="card.icon"></svg>
-            </span>
-            <span class="tech-card-label">{{ card.label }}</span>
-            <span class="tech-card-caption">{{ card.caption }}</span>
-          </span>
-        </component>
-      </li>
-    </ul>
-
-    <div class="tech-counter" aria-label="实时数据">
-      <div class="tech-counter-group">
-        <span class="tech-counter-label">当前时间</span>
-        <span class="tech-digits" role="timer" :aria-label="`当前时间 ${clockText}`">
-          <span v-for="(char, index) in clockChars" :key="index" class="tech-digit"
-            :class="{ 'tech-digit--sep': char === ':' }" aria-hidden="true">{{ char }}</span>
-        </span>
-      </div>
-      <div class="tech-counter-group">
-        <span class="tech-counter-label">课程总数</span>
-        <span class="tech-digits" role="group" :aria-label="`课程总数 ${list?.total ?? 0}`">
-          <span v-for="(char, index) in courseTotalChars" :key="index" class="tech-digit" aria-hidden="true">{{ char }}</span>
-        </span>
-      </div>
-      <div class="tech-counter-group">
-        <span class="tech-counter-label">当前课程资料</span>
-        <span class="tech-digits" role="group" :aria-label="`当前课程资料 ${course?.document_count ?? 0}`">
-          <span v-for="(char, index) in currentDocumentChars" :key="index" class="tech-digit" aria-hidden="true">{{ char }}</span>
-        </span>
-      </div>
-    </div>
-  </header>
+  <div class="page-heading">
+    <h1>课程管理</h1>
+    <p>选择一门课程，进入该课程的资料与问答工作区。</p>
+    <button class="button button--primary" type="button"
+      :disabled="!!listError || !list || saving || !!workspace.unconfirmedCourseName"
+      @click="openDialog({ kind: 'create' })">
+      <span aria-hidden="true">＋</span> 新建课程
+    </button>
+  </div>
 
   <div v-if="workspace.unconfirmedCourseName" class="request-error notice">
     <p role="alert">
@@ -373,7 +275,7 @@ async function submit() {
   <p v-if="saving" class="notice" role="status">正在提交课程变更…</p>
   <p v-if="notice" class="notice" role="status">{{ notice }}</p>
   <div class="course-grid">
-    <section ref="courseListSection" class="panel" aria-labelledby="course-list-heading" :aria-busy="listPending">
+    <section class="panel" aria-labelledby="course-list-heading" :aria-busy="listPending">
       <div class="panel-heading">
         <h2 id="course-list-heading">课程列表</h2>
         <span v-if="list && !listError" class="muted">共 {{ list.total }} 门</span>
