@@ -40,21 +40,6 @@ async function loadTotal() {
 }
 watch(() => workspace.courseListRevision, () => void loadTotal());
 
-// 卡片鼠标倾斜：按光标在卡片内的相对位置设置 rotateX/rotateY，离开时复位。
-function tiltCard(event: MouseEvent) {
-  const el = event.currentTarget as HTMLElement;
-  const rect = el.getBoundingClientRect();
-  const px = (event.clientX - rect.left) / rect.width - .5;
-  const py = (event.clientY - rect.top) / rect.height - .5;
-  el.style.setProperty('--tilt-y', `${(px * 10).toFixed(2)}deg`);
-  el.style.setProperty('--tilt-x', `${(-py * 8).toFixed(2)}deg`);
-}
-function resetTilt(event: MouseEvent) {
-  const el = event.currentTarget as HTMLElement;
-  el.style.setProperty('--tilt-x', '0deg');
-  el.style.setProperty('--tilt-y', '0deg');
-}
-
 const now = ref(new Date());
 const pad2 = (value: number) => String(value).padStart(2, '0');
 const clockText = computed(() => {
@@ -97,9 +82,8 @@ onUnmounted(() => {
     </div>
 
     <ul class="tech-cards" aria-label="快捷入口">
-      <li v-for="(card, index) in cards" :key="card.key" :style="{ '--card-i': index }">
-        <RouterLink class="tech-card" :to="card.route"
-          @mousemove="tiltCard" @mouseleave="resetTilt">
+      <li v-for="card in cards" :key="card.key">
+        <RouterLink class="tech-card" :to="card.route">
           <span class="tech-card-inner">
             <span class="tech-card-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" v-html="card.icon"></svg>

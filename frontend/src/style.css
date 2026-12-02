@@ -351,16 +351,9 @@ a { color: var(--accent); }
   padding: .75rem 0 3.25rem;
   list-style: none;
 }
-/* 五张卡片交错轻微漂浮：动画放在 li 上，避免覆盖卡片的斜切与倾斜变换。 */
-.tech-cards li { animation: card-float 3.6s ease-in-out infinite; animation-delay: calc(var(--card-i, 0) * .45s); }
-@keyframes card-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-.3rem); }
-}
+/* 卡片排保持静止对齐：漂浮动画、悬停上浮、鼠标倾斜都会让卡片偏离行基线，
+   与"向两侧扩展连成一体"的效果冲突，已移除。 */
 .tech-card {
-  --tilt-x: 0deg;
-  --tilt-y: 0deg;
-
   position: relative;
   display: block;
   width: 100%;
@@ -375,21 +368,19 @@ a { color: var(--accent); }
   font-family: var(--font-tech);
   text-decoration: none;
   cursor: pointer;
-  transform: skewX(-8deg) perspective(46rem) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transform: skewX(-8deg);
   transition:
-    transform 150ms ease-out,
     box-shadow 220ms ease-out,
     background-color 150ms ease-out,
     color 150ms ease-out,
     margin-inline 240ms cubic-bezier(.3, .7, .35, 1);
 }
 /* 悬停：反色（白底黑字 → 黑底白字）、向两侧丝滑扩展挤入相邻卡片的间隙、
-   投影加深，一道高光从左向右扫过；斜切角保持 -8deg 与相邻卡片平行，
-   否则边缘对不上、无法产生"连在一起"的观感。 */
+   投影加深，一道高光从左向右扫过；卡片始终停在行基线上，
+   斜切角保持 -8deg 与相邻卡片平行，扩展后边缘完全贴合。 */
 .tech-card:hover {
   z-index: 2;
   margin-inline: -.75rem;
-  transform: skewX(-8deg) perspective(46rem) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-.25rem);
   box-shadow: 0 18px 38px -6px rgb(0 0 0 / 50%), 0 4px 14px rgb(0 0 0 / 35%);
   color: #f5f5f7;
   background: #101013;
@@ -442,7 +433,6 @@ a { color: var(--accent); }
 .tech-card:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
 .tech-card:active { transform: skewX(-8deg) translateY(-1px); box-shadow: var(--shadow-button-pressed); }
 @media (prefers-reduced-motion: reduce) {
-  .tech-cards li { animation: none; }
   .tech-card, .tech-card-icon { transition: none; }
   .tech-card:hover::after { animation: none; }
 }
