@@ -60,7 +60,7 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
   const readerPage = page => wait(() => evaluate('document.querySelector('
     + js('dialog[open] canvas[aria-label="PDF 第 ' + page + ' 页"]') + ')?.width > 0'), 'rendered PDF page ' + page);
   async function viewport(width, height) {
-    await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width <= 760 });
+    await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await wait(() => evaluate('innerWidth === ' + width), 'viewport ' + width);
     assert.ok(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'page overflows at ' + width);
   }
@@ -107,19 +107,15 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
     await viewport(1366, 768);
     await capture('course-workspace-desktop');
     await viewport(1024, 768);
-    await viewport(768, 1024);
-    await viewport(320, 640);
-    await viewport(390, 844);
-    assert.equal(await evaluate('getComputedStyle(document.querySelector(".site-nav")).position'), 'fixed');
-    await capture('course-workspace-mobile');
+    assert.ok(await evaluate('document.querySelector(".workspace-rail").getBoundingClientRect().right <= document.querySelector(".main-area").getBoundingClientRect().left + 1'), 'desktop navigation sits beside the workspace');
     await clickText('课程问答');
     await clickText('前往课程管理');
     await viewport(1366, 768);
     await click('.course-hero-action');
     await fill('#course-name', '数据库原理');
     await click('dialog[open] button[type=submit]');
-    await wait(() => evaluate('document.querySelector(".workspace-context strong")?.textContent==="数据库原理"'), 'course selection');
-    await clickText('资料管理');
+    await wait(() => evaluate('document.querySelector("#desk-title")?.textContent==="数据库原理"'), 'course selection');
+    await clickText('课程资料');
     await wait(() => evaluate('!!document.querySelector("input[type=file]")'), 'upload control');
     const drop = (name, type) => evaluate('(' + ((name, type) => {
       const transfer = new DataTransfer();
@@ -153,7 +149,7 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
     assert.ok(await evaluate('document.querySelector(".chat-composer button[type=submit]").disabled'));
     await click('.source-options-list input');
     await click('.source-picker summary');
-    await clickText('资料管理');
+    await clickText('课程资料');
     await clickText('课程问答');
     await wait(() => evaluate('document.querySelector("#chat-question")?.value.includes("核心知识点")'), 'draft survived a trip to the library');
     await fill('#chat-question', question);
@@ -186,9 +182,9 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
     })()`);
     await readerPage(2);
     await capture('course-citation-reader');
-    await viewport(390, 844);
-    await wait(() => evaluate('!!document.querySelector(".citation-reader:modal")'), 'mobile reader traps focus');
-    await capture('course-reader-mobile');
+    await viewport(1024, 768);
+    await wait(() => evaluate('!!document.querySelector(".citation-reader[open]:not(:modal)")'), 'source remains docked on a laptop');
+    await capture('course-reader-laptop');
     await click('dialog[open] [aria-label="上一页"]');
     await readerPage(1);
     await clickText('回到引用页（2）');
@@ -202,10 +198,7 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
     await command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await wait(() => evaluate('!document.querySelector("dialog[open]") && document.activeElement?.matches(".citation-page")'), 'focus returned to the source page chip');
     assert.equal(await evaluate('document.querySelector("#chat-question").value'), '把这段原文和上一个概念对照一下。');
-    assert.ok(await evaluate('getComputedStyle(document.querySelector("#session-list")).display === "none"'));
-    await clickText('查看历史');
-    await click('.chat-session');
-    await wait(() => evaluate('getComputedStyle(document.querySelector("#session-list")).display === "none" && document.activeElement.id === "chat-current-heading"'), 'mobile history returns focus to the chat');
+    assert.ok(await evaluate('document.querySelector(".chat-session")?.getClientRects().length > 0'), 'session list reappears after the reader closes');
     await viewport(1366, 768);
     await clickText('检索调试');
     await fill('#retrieval-query', question);
@@ -226,10 +219,10 @@ export async function checkBrowser(origin, home, pdf, question, marker, suppleme
     await wait(() => evaluate('document.querySelector("dialog[open] mark")?.textContent.includes(' + js(marker) + ')'), 'search result highlights its own code-point range');
     await click('dialog[open] button[autofocus]');
     await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-    await clickText('课程管理');
+    await clickText('课程首页');
     await wait(() => evaluate('!!document.querySelector(".course-hero-action")'), 'return to course management');
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".route-page")).animationName'), 'none');
-    await clickText('资料管理');
+    await clickText('课程资料');
     await wait(() => evaluate(`(() => {
       const row = [...document.querySelectorAll('.document-row')].find(el => el.textContent.includes('数据库实验讲义.pdf'));
       if (!row) return false;

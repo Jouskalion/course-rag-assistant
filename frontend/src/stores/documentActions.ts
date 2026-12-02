@@ -18,10 +18,6 @@ type ActionResult = {
 
 const cleanupCheckDurationMs = 60_000;
 
-export function isCleaning(doc: Document) {
-  return doc.status === 'deleting' || doc.status === 'deleted';
-}
-
 export function canRetryImport(doc: Document) {
   return (doc.status === 'failed' || doc.status === 'interrupted') && doc.error?.retryable === true;
 }

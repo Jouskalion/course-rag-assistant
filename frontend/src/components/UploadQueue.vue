@@ -99,8 +99,8 @@ async function clearBatch() {
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="upload-heading">
-    <div class="panel-heading">
+  <section class="upload-shelf" :class="{ 'has-batch': batch.length }" aria-labelledby="upload-heading">
+    <div :class="batch.length ? 'panel-heading' : 'sr-only'">
       <h2 id="upload-heading"><UiIcon name="upload" />上传资料</h2>
     </div>
     <div class="document-content">

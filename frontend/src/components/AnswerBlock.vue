@@ -6,7 +6,7 @@ import { isActiveTurn } from '../api/qa';
 import TurnFeedback from './TurnFeedback.vue';
 import UiIcon from './UiIcon.vue';
 
-const props = defineProps<{ turn: Turn; feedback: Feedback | null; canRetry: boolean }>();
+const props = defineProps<{ turn: Turn; feedback: Feedback | null; canRetry: boolean; showModel?: boolean }>();
 const emit = defineEmits<{ cite: [citation: Citation, openSource: boolean, trigger: HTMLElement]; retry: []; feedback: [feedback: Feedback] }>();
 const citations = computed(() => new Map(props.turn.citations.map(citation => [citation.citation_id, citation])));
 const active = computed(() => isActiveTurn(props.turn.status));
@@ -50,7 +50,8 @@ function showCitation(id: number, event: MouseEvent, openSource = false) {
     </div>
     <div class="chat-answer">
       <template v-if="turn.status === 'answered'">
-        <p class="chat-message-label"><UiIcon name="book" />回答</p>
+        <p class="chat-message-label"><UiIcon name="book" />回答
+          <span v-if="showModel && turn.model_settings.actual_generation_model"> · {{ turn.model_settings.actual_generation_model }}</span></p>
         <div v-for="(block, index) in turn.answer_blocks" :key="index" class="chat-answer-block">
           <p class="chat-message-text">{{ block.text }}</p>
           <div v-if="block.citation_ids.length" class="button-group" aria-label="本段引用">

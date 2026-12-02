@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, shallowReactive, watch } from 'vue';
-import { useRouter } from 'vue-router';
-import { assertDocumentIdentity, getDocument, getDocumentPage, listDocumentChunks, listDocuments } from '../api/documents';
+import { useRoute, useRouter } from 'vue-router';
+import { assertDocumentIdentity, getDocument, getDocumentPage, hasSlideOutline, isCleaning, listDocumentChunks, listDocuments } from '../api/documents';
 import type { ChunkList, Document, DocumentList, DocumentPage, ImportAccepted, ImportJob } from '../api/generated';
 import { useDocumentCleanup } from '../composables/useDocumentCleanup';
 import { useDocumentRead } from '../composables/useDocumentRead';
@@ -10,7 +10,7 @@ import {
   documentStatus, isActiveJob, isImporting, jobStage, jobStatus, useImportProgress, type ImportTarget,
 } from '../composables/useImportProgress';
 import {
-  canRetryImport, cleanupFailed, instantKey, isCleaning, useDocumentActions, type DocumentAction,
+  canRetryImport, cleanupFailed, instantKey, useDocumentActions, type DocumentAction,
 } from '../stores/documentActions';
 import { useDocumentUploads } from '../stores/documentUploads';
 import { useWorkspace } from '../stores/workspace';
@@ -23,6 +23,7 @@ import UiIcon from './UiIcon.vue';
 const props = defineProps<{ courseId: string }>();
 const courseId = props.courseId;
 const router = useRouter();
+const route = useRoute();
 const workspace = useWorkspace();
 const pageSize = 20;
 const chunkPageSize = 20;
@@ -41,11 +42,10 @@ const pageNumber = ref(1);
 const selectedId = ref<string | null>(null);
 const showingOriginal = ref(false);
 const { ids: mapSelection, choose: chooseForMap } = useDocumentSelection();
-const forMap = (doc: Document) => !!doc.page_count && ['ppt', 'pptx'].includes(doc.source_format) && !isCleaning(doc);
 const mapRoute = (ids: string[]) => ({ path: '/documents/maps', query: { source: ids } });
 const deleteDialog = ref<HTMLDialogElement | null>(null);
 const deleteTarget = ref<Document | null>(null);
-const deleteNotice = ref('');
+const documentNotice = ref('');
 const totalListPages = computed(() => Math.max(1, Math.ceil((list.data.value?.total ?? 0) / pageSize)));
 const totalChunkPages = computed(() => Math.max(1, Math.ceil((chunks.data.value?.total ?? 0) / chunkPageSize)));
 const listItems = computed(() => (list.data.value?.items ?? [])
@@ -75,7 +75,7 @@ function rememberDocument(doc: Document, checkImportTransition = true) {
     return previous;
   }
   observed.set(doc.id, doc);
-  if (!forMap(doc) && mapSelection.value.includes(doc.id)) mapSelection.value = mapSelection.value.filter(id => id !== doc.id);
+  if (!hasSlideOutline(doc) && mapSelection.value.includes(doc.id)) mapSelection.value = mapSelection.value.filter(id => id !== doc.id);
   actions.recordCleanupOutcome(doc);
   const job = progress.jobs.get(doc.id);
   if (checkImportTransition && doc.active_job_id && isImporting(doc) && (
@@ -91,7 +91,7 @@ function rememberDocument(doc: Document, checkImportTransition = true) {
   }
   if (doc.status === 'deleted') {
     if (selectedId.value === doc.id) selectDocument(null);
-    deleteNotice.value = `已删除「${doc.file_name}」，清理完成。`;
+    documentNotice.value = `已删除「${doc.file_name}」，清理完成。`;
   }
   return doc;
 }
@@ -168,13 +168,16 @@ function clearReading() {
   showingOriginal.value = false;
 }
 
-function selectDocument(id: string | null) {
+let selectionRevision = 0;
+function selectDocument(id: string | null, known?: Document) {
   if (id === selectedId.value || (id && deletedDocuments.value.has(id))) return;
+  selectionRevision++;
   detail.reset();
   clearReading();
   selectedId.value = id;
   if (id) {
-    readDetail();
+    if (known) detail.data.value = rememberDocument(known);
+    else readDetail();
     readChunks();
   }
 }
@@ -337,6 +340,31 @@ function discoverImports() {
   });
 }
 
+watch([() => route.query.document, () => route.query.course], async ([id, scope], _previous, cleanup) => {
+  if (typeof id !== 'string' || scope !== courseId) return;
+  const request = new AbortController();
+  cleanup(() => request.abort());
+  const currentSelection = selectionRevision;
+  try {
+    const requested = await getDocument(id, request.signal);
+    assertDocumentIdentity(requested, courseId, id);
+    if (request.signal.aborted || selectionRevision !== currentSelection) return;
+    if (isCleaning(requested)) {
+      documentNotice.value = '这份资料已从课程中移除。';
+    } else {
+      selectDocument(id, requested);
+      showingOriginal.value = !!requested.page_count;
+    }
+  } catch {
+    if (!request.signal.aborted && selectionRevision === currentSelection) documentNotice.value = '这份资料暂时无法打开，请在资料列表中重新选择。';
+  } finally {
+    if (!request.signal.aborted) {
+      const { document: _document, course: _course, ...rest } = route.query;
+      void router.replace({ path: route.path, query: rest });
+    }
+  }
+}, { immediate: true });
+
 onMounted(() => {
   if (!list.pending.value) void readList();
 });
@@ -356,7 +384,7 @@ function askFrom(doc: Document) {
   <div class="documents-stack">
     <UploadQueue :course-id="courseId" :import-statuses="uploadStatuses" :deleted-documents="deletedDocuments"
       @inspect="selectDocument" />
-    <p v-if="deleteNotice" class="notice" role="status">{{ deleteNotice }}</p>
+    <p v-if="documentNotice" class="notice" role="status">{{ documentNotice }}</p>
     <RequestError v-if="discovery.error.value" :error="discovery.error.value"
       unavailable-message="资料列表接口尚未实现（HTTP 501），无法恢复其余分页的导入任务。">
       <button type="button" class="button button--small" @click="discoverImports">重新检查其余分页的任务</button>
@@ -393,7 +421,7 @@ function askFrom(doc: Document) {
           </div>
           <ul v-if="listItems.length" class="course-list">
             <li v-for="item in listItems" :key="item.id" class="document-library-item">
-              <input v-if="forMap(item)" :checked="mapSelection.includes(item.id)" type="checkbox" :value="item.id" @change="chooseForMap(item.id, $event)"
+              <input v-if="hasSlideOutline(item)" :checked="mapSelection.includes(item.id)" type="checkbox" :value="item.id" @change="chooseForMap(item.id, $event)"
                 :aria-label="'选择 '+item.file_name+' 生成导图'" class="map-select" />
               <button class="button document-row" type="button" :aria-pressed="selectedId === item.id"
                 @click="selectDocument(item.id)">
@@ -420,7 +448,7 @@ function askFrom(doc: Document) {
           <div v-if="readable && document" class="button-group">
             <button v-if="document.status === 'ready' && document.enabled" class="button button--small button--primary"
               type="button" :disabled="disabledActions" @click="askFrom(document)"><UiIcon name="chat" />就这份资料提问</button>
-            <RouterLink v-if="forMap(document)" class="text-action" :to="mapRoute([document.id])"><UiIcon name="map" />生成思维导图</RouterLink>
+            <RouterLink v-if="hasSlideOutline(document)" class="text-action" :to="mapRoute([document.id])"><UiIcon name="map" />生成思维导图</RouterLink>
             <button class="button button--small" type="button" :aria-expanded="showingOriginal"
               @click="showingOriginal = !showingOriginal">{{ showingOriginal ? '关闭原文' : '查看原文' }}</button>
           </div>
@@ -440,6 +468,7 @@ function askFrom(doc: Document) {
             <h3>{{ document.file_name }}</h3>
             <p class="document-status-note">{{ formatFileSize(document.file_size_bytes) }} · {{ documentLabel(document) }}</p>
           </div>
+          <OriginalViewer v-if="readable && showingOriginal" :known="document" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
           <section class="document-section" aria-labelledby="document-actions-heading"
             :aria-busy="selectedAction?.phase === 'pending' || selectedAction?.phase === 'checking' || selectedAction?.phase === 'trackingCleanup'">
             <h4 id="document-actions-heading">资料操作</h4>
@@ -498,7 +527,6 @@ function askFrom(doc: Document) {
             </li>
           </ul>
 
-          <OriginalViewer v-if="readable && showingOriginal" :known="document" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
 
           <section v-if="readable" class="document-section" aria-labelledby="page-text-heading">
             <h4 id="page-text-heading">逐页文字</h4>

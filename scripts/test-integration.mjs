@@ -507,7 +507,7 @@ async function run() {
   }
   if (process.argv.includes('--browser')) {
     await checkBrowser(base, home, primary, question, academicCode, pdf(['Supplementary practice exercises.']), directory);
-    pass('Chromium verified PowerPoint answer navigation, multi-deck map, mobile canvas, XMind/Markdown review, selective save and version history');
+    pass('Chromium verified PowerPoint answer navigation, multi-deck map, desktop canvas, XMind/Markdown review, selective save and version history');
     pass('Chromium verified source selection, first question, restored chat, cited passage, responsive PDF reader, and three retrieval strategies');
   }
 }

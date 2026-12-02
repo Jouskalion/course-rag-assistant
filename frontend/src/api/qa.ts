@@ -52,6 +52,12 @@ export function assertConversation(value: Conversation, courseId: string, id = v
   if (!id || value?.id !== id || value.knowledge_base_id !== courseId) throw new Error('响应中的会话与当前课程不一致。');
 }
 
+export function usesSelectedDocuments(chat: Conversation, ids: readonly string[]) {
+  const remaining = new Set(ids);
+  return chat.scope === 'selected' && chat.document_ids.length === remaining.size
+    && chat.document_ids.every(id => remaining.delete(id));
+}
+
 export function assertTurn(value: Turn, conversationId: string, id = value?.id) {
   if (!id || value?.id !== id || value.conversation_id !== conversationId) throw new Error('响应中的问答与当前会话不一致。');
 }

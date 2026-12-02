@@ -9,41 +9,27 @@ import RequestError from './RequestError.vue';
 import SourcePassage from './SourcePassage.vue';
 import UiIcon from './UiIcon.vue';
 
-const props = defineProps<{ turnId: string; conversationId: string; citation: Citation; openSource: boolean }>();
+const props = defineProps<{ turnId: string; conversationId: string; citation: Citation; openSource: boolean; fromMap?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const citation = shallowRef(props.citation);
 const validation = useDocumentRead<Citation>();
 const mode = ref<'excerpt' | 'text' | 'original'>('excerpt');
 const page = ref(citation.value.page_no);
-const breakpoint = window.matchMedia('(min-width: 72rem)');
-const docked = ref(breakpoint.matches);
-
-function positionReader() {
-  const reader = dialog.value;
-  if (!reader) return;
-  docked.value = breakpoint.matches;
-  if (reader.open && reader.matches(':modal') === !docked.value) return;
-  if (reader.open) reader.close();
-  if (docked.value) reader.show();
-  else reader.showModal();
-}
-
 function handleEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape' && !event.defaultPrevented && docked.value && !document.querySelector('dialog:modal')) {
+  if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog:modal')) {
     event.preventDefault();
     dismiss();
   }
 }
 
 onMounted(() => {
-  positionReader();
-  breakpoint.addEventListener('change', positionReader);
+  if (props.fromMap) dialog.value?.showModal();
+  else dialog.value?.show();
   window.addEventListener('keydown', handleEscape);
   if (props.openSource) void openSource('original');
 });
 onScopeDispose(() => {
-  breakpoint.removeEventListener('change', positionReader);
   window.removeEventListener('keydown', handleEscape);
 });
 
@@ -72,12 +58,12 @@ async function openSource(next: 'original' | 'text') {
 </script>
 
 <template>
-  <dialog ref="dialog" class="course-dialog chat-citation-dialog citation-reader" :class="{ 'is-docked': docked }"
-    :aria-modal="!docked" aria-labelledby="chat-citation-heading" @cancel.prevent="dismiss">
+  <dialog ref="dialog" class="course-dialog chat-citation-dialog citation-reader" :class="{ 'is-docked': !fromMap }"
+    :aria-modal="!!fromMap" aria-labelledby="chat-citation-heading" @cancel.prevent="dismiss">
     <div class="chat-citation-content">
       <div class="chat-history-heading reader-heading">
         <h2 id="chat-citation-heading"><UiIcon name="book" />引用 {{ citation.citation_id }}</h2>
-        <button class="button button--small" type="button" autofocus @click="dismiss">返回问答</button>
+        <button class="button button--small" type="button" autofocus @click="dismiss">{{ fromMap ? '返回知识点追问' : '返回问答' }}</button>
       </div>
       <p class="chat-citation-name">{{ citation.file_name }} · {{ pageLabel(citation.file_name, citation.page_no) }}</p>
       <details v-if="mode !== 'excerpt'" class="source-excerpt">

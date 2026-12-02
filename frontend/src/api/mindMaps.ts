@@ -20,6 +20,17 @@ export function importOutline(course: string, file: File, signal: AbortSignal) {
   body.append('file', file);
   return request<MapTopic>(collection(course) + '/import', { method: 'POST', body, signal });
 }
-export function readOutline(id: string, signal: AbortSignal) {
-  return request<SlideOutline>('/documents/' + encodeURIComponent(id) + '/slide-outline', { signal, cache: 'no-store' });
+export async function readOutline(id: string, signal: AbortSignal) {
+  const outline = await request<SlideOutline>('/documents/' + encodeURIComponent(id) + '/slide-outline', { signal, cache: 'no-store' });
+  if (outline.document_id !== id) throw new Error('课件响应不匹配，请重试。');
+  return outline;
+}
+
+export async function readSlideOutlines(ids: readonly string[], signal: AbortSignal) {
+  const outlines: SlideOutline[] = [];
+  for (let start = 0; start < ids.length; start += 3) {
+    const group = await Promise.all(ids.slice(start, start + 3).map(id => readOutline(id, signal)));
+    outlines.push(...group);
+  }
+  return outlines;
 }

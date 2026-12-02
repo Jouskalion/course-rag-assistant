@@ -13,6 +13,14 @@ function pagination(page: number, pageSize: number) {
   return new URLSearchParams({ page: String(page), page_size: String(pageSize) });
 }
 
+export function isCleaning(doc: Document) {
+  return doc.status === 'deleting' || doc.status === 'deleted';
+}
+
+export function hasSlideOutline(doc: Document) {
+  return (doc.source_format === 'ppt' || doc.source_format === 'pptx') && (doc.page_count ?? 0) > 0 && !isCleaning(doc);
+}
+
 export function assertDocumentIdentity(doc: Document, courseId: string, documentId: string) {
   if (doc?.id !== documentId || doc.knowledge_base_id !== courseId) {
     throw new Error('响应中的资料与当前操作不一致。');

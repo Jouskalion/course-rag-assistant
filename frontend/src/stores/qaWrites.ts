@@ -4,10 +4,10 @@ import type { Conversation, ConversationCreate, Feedback, FeedbackWrite, Turn } 
 import { ApiFailure } from '../api/http';
 import {
   assertConversation, assertTurn, createConversation, createTurn, deleteConversation, getTurn, putFeedback, qaTimeKey,
-  renameConversation, retryTurn, wasWriteRejected,
+  renameConversation, retryTurn, usesSelectedDocuments, wasWriteRejected,
 } from '../api/qa';
 
-type ConversationCommand = { kind: 'create'; body: ConversationCreate; firstQuestion: string; draftId: number }
+type ConversationCommand = { kind: 'create'; body: ConversationCreate; firstQuestion: string; draftId?: number }
   | { kind: 'rename'; id: string; title: string } | { kind: 'delete'; id: string };
 type TurnCommand = { kind: 'ask'; question: string; requestId: string } | { kind: 'retry'; id: string; requestId: string };
 type WriteState<Command, Value> = { command: Command } & (
@@ -51,11 +51,11 @@ export const useQaWrites = defineStore('qaWrites', () => {
   const drafts = shallowReactive(new Map<string, string>());
   const feedbackWrites = shallowReactive(new Map<string, FeedbackState>());
 
-  async function saveConversation(courseId: string, command: ConversationCommand) {
-    const previous = conversations.get(courseId);
+  async function saveConversation(courseId: string, command: ConversationCommand, owner = courseId) {
+    const previous = conversations.get(owner);
     if (previous?.phase === 'pending' || previous?.phase === 'unknown') return;
     if (command.kind === 'create' && command.body.knowledge_base_id !== courseId) return;
-    conversations.set(courseId, { phase: 'pending', command });
+    conversations.set(owner, { phase: 'pending', command });
     const signal = AbortSignal.timeout(30_000);
     try {
       let value: Conversation | null = null;
@@ -67,13 +67,10 @@ export const useQaWrites = defineStore('qaWrites', () => {
         if (!value) throw new Error('会话操作响应缺少会话。');
         assertConversation(value, courseId, command.kind === 'rename' ? command.id : value.id);
       }
-      if (command.kind === 'create' && command.body.scope === 'selected' && value) {
-        const selected = new Set(command.body.document_ids);
-        if (value.document_ids.length !== selected.size || value.document_ids.some(id => !selected.delete(id))) {
-          throw new Error('新会话返回的资料范围与所选资料不一致。');
-        }
+      if (command.kind === 'create' && command.body.scope === 'selected' && value && !usesSelectedDocuments(value, command.body.document_ids ?? [])) {
+        throw new Error('新会话返回的资料范围与所选资料不一致。');
       }
-      conversations.set(courseId, { phase: 'done', command, value });
+      conversations.set(owner, { phase: 'done', command, value });
       if (command.kind === 'create' && command.firstQuestion && value) {
         // Bind the first question to the confirmed creation even if the user has since navigated away.
         drafts.set(value.id, command.firstQuestion);
@@ -82,7 +79,7 @@ export const useQaWrites = defineStore('qaWrites', () => {
       if (command.kind === 'delete') drafts.delete(command.id);
     } catch (error) {
       const reason = signal.aborted ? new Error('等待会话操作响应超时。') : writeError(error);
-      conversations.set(courseId, { phase: wasWriteRejected(error) ? 'rejected' : 'unknown', command, error: reason });
+      conversations.set(owner, { phase: wasWriteRejected(error) ? 'rejected' : 'unknown', command, error: reason });
     }
   }
 

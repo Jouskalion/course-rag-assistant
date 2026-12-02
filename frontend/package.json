@@ -16,9 +16,8 @@
     "vue": "3.5.45",
     "vue-router": "4.6.3",
     "pinia": "3.0.4",
-    "element-plus": "2.11.8",
     "pdfjs-dist": "5.4.394",
-    "marked": "17.0.1"
+    "mind-elixir": "file:vendor/mind-elixir-6.0.3-source-build.tgz"
   },
   "devDependencies": {
     "vite": "7.3.8",

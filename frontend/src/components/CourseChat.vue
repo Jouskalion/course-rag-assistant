@@ -44,7 +44,6 @@ const canCreate = computed(() => !writeLocked.value && !!documents.data.value &&
   && Array.from(draft.value.title.trim()).length <= 80
   && (draft.value.sourceIds === null ? eligible.value.length > 0
     : !missingSelected.value && selectedDocuments.value.length > 0 && selectedDocuments.value.length <= maxSelectedDocuments));
-const historyExpanded = ref(false);
 const composer = ref<InstanceType<typeof QuestionComposer> | null>(null);
 
 async function readConversations(nextPage = page.value) {
@@ -71,10 +70,7 @@ function readDocuments() {
 }
 
 function selectConversation(conversation: Conversation) {
-  const fromMobileHistory = historyExpanded.value;
-  historyExpanded.value = false;
   workspace.selectConversation(conversation);
-  if (fromMobileHistory) void nextTick(() => document.getElementById('chat-current-heading')?.focus());
 }
 
 function clearMissing(id: string) {
@@ -91,7 +87,6 @@ function showDialog() {
 
 function startNew(previous?: Conversation) {
   if (writeLocked.value) return;
-  historyExpanded.value = false;
   workspace.beginQuestion(previous ? [...previous.document_ids] : draft.value.sourceIds);
   void readDocuments();
   void nextTick(() => composer.value?.focus());
@@ -183,11 +178,9 @@ onMounted(() => {
     </RequestError>
     <RequestError v-if="conversationWrite?.phase === 'rejected' && !editing" :error="conversationWrite.error" />
     <div class="chat-layout">
-      <section class="panel session-panel" :class="{ 'is-expanded': historyExpanded }" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
+      <section class="panel session-panel" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
         <div class="panel-heading">
           <h2 id="chat-conversations-heading"><UiIcon name="chat" />历史会话</h2>
-          <button class="button button--small history-toggle" type="button" aria-controls="session-list" :aria-expanded="historyExpanded"
-            @click="historyExpanded = !historyExpanded">{{ historyExpanded ? '收起历史' : '查看历史' }}</button>
           <button class="button button--small button--primary" type="button" :disabled="writeLocked" @click="startNew()"><UiIcon name="add" />新建会话</button>
         </div>
         <div id="session-list">

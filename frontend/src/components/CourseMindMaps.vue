@@ -2,11 +2,11 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Document, MapSource, MapTopic, MindMapSummary } from '../api/generated';
-import { listAllDocuments } from '../api/documents';
-import { deleteMap, importOutline, listMaps, readMap, readOutline, saveMap } from '../api/mindMaps';
+import { hasSlideOutline, listAllDocuments } from '../api/documents';
+import { deleteMap, importOutline, listMaps, readMap, readSlideOutlines, saveMap } from '../api/mindMaps';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import { useDocumentSelection } from '../composables/useDocumentSelection';
-import { fromSlides, prepareReview, snapshot, type ReviewTopic } from '../mindmap/topics';
+import { fromSlides, prepareReview, snapshot, type BranchSupplement, type ReviewTopic } from '../mindmap/topics';
 import { useWorkspace } from '../stores/workspace';
 import TopicCanvas from './TopicCanvas.vue';
 import OriginalViewer from './OriginalViewer.vue';
@@ -23,7 +23,7 @@ const stage = ref<'library'|'setup'|'preview'|'saved'>('library');
 const mode = ref<'new'|'supplement'>('new');
 const { ids, choose } = useDocumentSelection();
 const search = ref('');
-const available = computed(() => (docs.data.value ?? []).filter(doc => ['ppt', 'pptx'].includes(doc.source_format) && doc.page_count && !['deleted','deleting'].includes(doc.status)));
+const available = computed(() => (docs.data.value ?? []).filter(hasSlideOutline));
 const filtered = computed(() => available.value.filter(d => d.file_name.toLowerCase().includes(search.value.trim().toLowerCase())));
 const parsingSlides = computed(() => (docs.data.value ?? []).some(doc =>
   ['ppt', 'pptx'].includes(doc.source_format) && ['queued', 'parsing'].includes(doc.status)));
@@ -37,6 +37,7 @@ const busy = ref('');
 const error = ref('');
 const notice = ref('');
 const openedId = ref('');
+const savedFocus = ref<number[] | null>(null);
 const deleteDialog = ref<HTMLDialogElement | null>(null);
 const sourceDialog = ref<HTMLDialogElement | null>(null);
 const source = ref<MapSource | null>(null);
@@ -130,26 +131,15 @@ function uploadBase(event: Event) {
 async function assemble() {
   if (!canBuild.value) return;
   await run('正在整理课件…', async signal => {
-    const chosen = ids.value.map(id => {
-      const doc = available.value.find(item => item.id === id);
-      if (!doc) throw new Error('所选课件有变化，请刷新资料后重新选择。');
-      return doc;
-    });
+    const chosen = [...ids.value];
+    if (chosen.some(id => !available.value.some(doc => doc.id === id))) throw new Error('所选课件有变化，请刷新资料后重新选择。');
     let base: MapTopic | undefined;
     if (mode.value === 'supplement') {
       base = sourceFile.value
         ? await importOutline(courseId, sourceFile.value, signal)
         : (await readMap(courseId, baseId.value, signal)).root;
     }
-    const decks = [];
-    for (let i = 0; i < chosen.length; i += 3) {
-      const group = await Promise.all(chosen.slice(i, i + 3).map(async doc => {
-        const outline = await readOutline(doc.id, signal);
-        if (outline.document_id !== doc.id) throw new Error('课件响应不匹配，请重试。');
-        return outline;
-      }));
-      decks.push(...group);
-    }
+    const decks = await readSlideOutlines(chosen, signal);
     signal.throwIfAborted();
     const name = base?.title ?? (decks.length === 1
       ? decks[0].file_name.replace(/\.pptx?$/i, '')
@@ -157,6 +147,7 @@ async function assemble() {
     root.value = prepareReview(fromSlides(decks, name), base);
     excluded.value = new Set();
     title.value = name;
+    savedFocus.value = null;
     saveAttempt = null;
     stage.value = 'preview';
   });
@@ -168,6 +159,7 @@ async function openSaved(id: string) {
     signal.throwIfAborted();
     if (map.knowledge_base_id !== courseId || map.id !== id) throw new Error('导图与当前课程不符。');
     root.value = prepareReview(map.root);
+    savedFocus.value = null;
     title.value = map.root.title;
     openedId.value = id;
     excluded.value = new Set();
@@ -181,9 +173,9 @@ function toggle(key: number) {
   else next.add(key);
   excluded.value = next;
 }
-async function save() {
+async function save(branch?: BranchSupplement, focus: number[] | null = null) {
   if (!root.value || !title.value.trim()) return;
-  const body = snapshot(root.value, excluded.value);
+  const body = snapshot(root.value, excluded.value, branch);
   body.title = title.value.trim();
   const serialized = JSON.stringify(body);
   if (saveAttempt?.body !== serialized) saveAttempt = { id: crypto.randomUUID(), body: serialized };
@@ -191,11 +183,13 @@ async function save() {
   await run('正在保存…', async signal => {
     const saved = await saveMap(courseId, id, body, signal);
     signal.throwIfAborted();
+    if (saved.knowledge_base_id !== courseId || saved.id !== id) throw new Error('保存响应与当前导图不符。');
+    savedFocus.value = focus;
     root.value = prepareReview(saved.root);
     openedId.value = saved.id;
     excluded.value = new Set();
     stage.value = 'saved';
-    notice.value = '此版本已保存到课程。';
+    notice.value = branch ? '已将选中的子主题保存为新版本。' : '此版本已保存到课程。';
     changeUrl(id);
     await listShelf();
   });
@@ -246,18 +240,21 @@ onMounted(async () => {
 
 <template>
   <section class="map-workspace">
-    <header class="map-heading"><div><p class="map-course"><UiIcon name="book" />{{ workspace.course?.name }}</p>
-      <h2>{{ stage==='preview' ? '预览导图' : stage==='saved' ? title : '课程思维导图' }}</h2></div>
+    <header class="map-heading"><div>
+      <h2>{{ stage==='preview' ? '预览导图' : stage==='saved' ? title : stage==='setup' ? '选择课件与底稿' : '已存导图' }}</h2></div>
       <div class="map-actions">
         <button v-if="stage!=='library'" class="button button--small" :disabled="!!busy" @click="library">导图列表</button>
         <button v-if="stage==='library'" class="button button--primary" :disabled="!!busy" @click="setup('new')"><UiIcon name="add" />新建导图</button>
         <button v-if="stage==='saved'" class="button button--primary" :disabled="!!busy" @click="setup('supplement',openedId)">用课件补充此图</button>
-        <button v-if="stage==='preview'" class="button button--primary" :disabled="!!busy || !title.trim()" @click="save">保存为新版本</button>
+        <button v-if="stage==='preview'" class="button button--primary" :disabled="!!busy || !title.trim()" @click="save()">保存为新版本</button>
       </div>
     </header>
     <p v-if="busy || notice" class="notice" role="status">{{ busy || notice }}</p>
     <p v-if="error" class="request-error" role="alert">{{ error }}</p>
     <RequestError v-if="shelf.error.value" :error="shelf.error.value"><button class="text-action" @click="listShelf">重新读取导图列表</button></RequestError>
+    <RequestError v-if="docs.error.value && (stage === 'saved' || stage === 'preview')" :error="docs.error.value">
+      <button class="text-action" @click="listDocs">重新读取关联资料</button>
+    </RequestError>
     <template v-if="stage==='library'">
       <p v-if="shelf.pending.value" class="panel-message" role="status">正在读取导图…</p>
       <ul v-else-if="shelf.data.value?.length" class="map-library">
@@ -304,7 +301,10 @@ onMounted(async () => {
       <div v-if="stage==='preview'" class="map-title-edit"><label for="map-title">导图名称</label>
         <input id="map-title" v-model="title" maxlength="500" :disabled="!!busy" class="chat-input" />
         <button class="text-action" :disabled="!!busy" @click="stage='setup'">重新选课件</button></div>
-      <TopicCanvas :root="root" :title="title" :blocked="blocked" :excluded="omitted" :review="stage==='preview' && mode==='supplement' && !busy" @toggle="toggle" @source="openSource" />
+      <TopicCanvas :root="root" :title="title" :course-id="courseId" :documents="docs.data.value ?? []"
+        :version="stage === 'saved' ? openedId : undefined" :saved-focus="savedFocus" :saving="!!busy || !title.trim()"
+        :blocked="blocked" :excluded="omitted" :review="stage==='preview' && mode==='supplement' && !busy"
+        @toggle="toggle" @source="openSource" @supplement="(branch, focus) => save(branch, focus)" />
       <details v-if="stage==='preview' && mode==='supplement'" class="map-review"><summary>逐项核对补充内容（{{ changes.length }}）</summary>
         <p v-if="!changes.length">所选课件没有带来新的主题或出处。</p>
         <label v-for="{n,depth,blocked} in changes" :key="n.key" :style="{paddingInlineStart:Math.min(depth,4)*.75+'rem'}">

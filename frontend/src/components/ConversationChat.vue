@@ -10,16 +10,26 @@ import AnswerBlock from './AnswerBlock.vue';
 import CitationCard from './CitationCard.vue';
 import QuestionComposer from './QuestionComposer.vue';
 import RequestError from './RequestError.vue';
+import UiIcon from './UiIcon.vue';
 
 const props = defineProps<{
   courseId: string; conversationId: string; documentNames: ReadonlyMap<string, string>;
-  writeLocked: boolean; deleting: boolean; refreshVersion: number;
+  writeLocked: boolean; deleting: boolean; refreshVersion: number; embedded?: boolean;
 }>();
 const { courseId, conversationId } = props;
 const emit = defineEmits<{
   changed: []; missing: [conversationId: string];
   manage: [kind: 'rename' | 'delete', conversation: Conversation]; newScope: [conversation: Conversation];
 }>();
+const settings = ref<HTMLDetailsElement | null>(null);
+function closeSettings(restoreFocus = false) {
+  if (!settings.value) return;
+  settings.value.open = false;
+  if (restoreFocus) settings.value.querySelector('summary')?.focus();
+}
+function leaveSettings(event: FocusEvent) {
+  if (!settings.value?.contains(event.relatedTarget as Node | null)) closeSettings();
+}
 const workspace = useWorkspace();
 const writes = useQaWrites();
 const conversation = useDocumentRead<Conversation>();
@@ -27,7 +37,7 @@ const history = useDocumentRead<TurnList>();
 const submissionReview = useDocumentRead<Conversation>();
 const snapshots = shallowReactive(new Map<string, Turn>());
 const feedbacks = shallowReactive(new Map<string, Feedback>());
-const activeId = ref<string | null>(workspace.activeTurnId);
+const activeId = ref<string | null>(workspace.conversationId === conversationId ? workspace.activeTurnId : null);
 const acceptedId = ref<string | null>(null);
 const page = ref(1);
 const followingLatest = ref(true);
@@ -284,14 +294,20 @@ function resend() {
 </script>
 
 <template>
-  <section class="panel chat-conversation" aria-labelledby="chat-current-heading">
-    <div class="panel-heading">
+  <section class="panel chat-conversation" :class="{ 'map-conversation': embedded }"
+    :aria-labelledby="embedded ? undefined : 'chat-current-heading'" :aria-label="embedded ? '知识点问答记录' : undefined">
+    <div v-if="!embedded" class="panel-heading conversation-bar">
       <h2 id="chat-current-heading" tabindex="-1">{{ conversation.data.value?.title ?? '会话详情' }}</h2>
-      <div v-if="conversation.data.value && !conversation.error.value" class="button-group">
-        <button class="button button--small" type="button" :disabled="writeLocked" @click="emit('manage', 'rename', conversation.data.value)">改名</button>
-        <button class="button button--small button--danger-text" type="button"
-          :disabled="writeLocked || !!activeId || !!conversation.data.value.active_turn_id || submitting"
-          @click="emit('manage', 'delete', conversation.data.value)">删除会话</button>
+      <div v-if="conversation.data.value && !conversation.error.value" class="conversation-actions">
+        <button class="quiet-icon" type="button" title="刷新记录" aria-label="刷新记录" :disabled="history.pending.value" @click="refresh"><UiIcon name="refresh" /></button>
+        <details ref="settings" class="conversation-menu" @focusout="leaveSettings" @keydown.esc.prevent="closeSettings(true)">
+          <summary title="会话设置" aria-label="会话设置"><UiIcon name="more" /></summary>
+          <div class="conversation-menu-items" @click="closeSettings()">
+            <button type="button" :disabled="writeLocked" @click="emit('manage', 'rename', conversation.data.value)">改名</button>
+            <button class="danger-link" type="button" :disabled="writeLocked || !!activeId || !!conversation.data.value.active_turn_id || submitting"
+              @click="emit('manage', 'delete', conversation.data.value)">删除会话</button>
+          </div>
+        </details>
       </div>
     </div>
     <p v-if="!conversation.data.value && conversation.pending.value" class="panel-message" role="status">正在读取会话…</p>
@@ -309,23 +325,21 @@ function resend() {
               </li>
             </ul>
           </details>
-          <button class="button button--small" type="button" :disabled="writeLocked" @click="emit('newScope', conversation.data.value)">换资料开新会话</button>
+          <button v-if="!embedded" class="text-action" type="button" :disabled="writeLocked" @click="emit('newScope', conversation.data.value)">换资料开新会话</button>
         </div>
         <p v-if="unavailable.length" class="request-error" role="status">固定范围有 {{ unavailable.length }} 份资料不可检索。需要重新选择范围才能继续提问，历史回答仍可查看。</p>
       </div>
 
-      <div class="chat-history" :aria-busy="history.pending.value">
-        <div class="chat-history-heading">
-          <h3>问答记录</h3>
-          <button class="button button--small" type="button" :disabled="history.pending.value" @click="refresh">刷新记录</button>
-        </div>
+      <div class="chat-history" aria-label="问答记录" :aria-busy="history.pending.value">
         <p v-if="history.pending.value && !history.data.value" class="document-status-note" role="status">正在读取问答记录…</p>
-        <RequestError v-else-if="history.error.value" :error="history.error.value" unavailable-message="问答历史接口尚未实现（HTTP 501）。" />
+        <RequestError v-else-if="history.error.value" :error="history.error.value" unavailable-message="问答历史接口尚未实现（HTTP 501）。">
+          <button v-if="embedded" class="text-action" type="button" @click="refresh">重新读取</button>
+        </RequestError>
         <p v-else-if="!visibleTurns.length && !history.pending.value" class="document-status-note">还没有问答记录，可在下方输入问题。</p>
         <div v-if="visibleTurns.length" ref="historyViewport" class="chat-history-body" tabindex="0" aria-label="问答消息">
           <ol class="chat-turns">
             <li v-for="turn in visibleTurns" :key="turn.id">
-              <AnswerBlock :turn="turn" :feedback="feedbacks.get(turn.id) ?? null" :can-retry="canAsk"
+              <AnswerBlock :turn="turn" :feedback="feedbacks.get(turn.id) ?? null" :can-retry="canAsk" :show-model="embedded"
                 @cite="(citation, openSource, trigger) => showCitation(turn.id, citation, openSource, trigger)"
                 @retry="retry(turn)" @feedback="rememberFeedback" />
             </li>
@@ -341,7 +355,7 @@ function resend() {
         </nav>
       </div>
 
-      <QuestionComposer v-model="question" :enabled="canAsk" :locked="submitting" :suggestions="!visibleTurns.length && !history.pending.value && !history.error.value"
+      <QuestionComposer v-model="question" :enabled="canAsk" :locked="submitting" :suggestions="!embedded && !visibleTurns.length && !history.pending.value && !history.error.value"
         :status="write?.phase === 'pending' ? '正在提交问答…' : activeId ? '正在处理当前问题…' : ''" @send="ask">
         <RequestError v-if="pollError" :error="pollError" unavailable-message="问答状态接口尚未实现（HTTP 501）。">
           <button class="button button--small" type="button" @click="pollAttempt++">恢复查询</button>
@@ -368,7 +382,7 @@ function resend() {
       </QuestionComposer>
     </template>
   </section>
-  <CitationCard v-if="selectedCitation" :key="readerRequest"
+  <CitationCard v-if="selectedCitation" :key="readerRequest" :from-map="embedded"
     :turn-id="selectedCitation.turnId" :conversation-id="conversationId" :citation="selectedCitation.citation" :open-source="selectedCitation.openSource"
     @close="closeCitation" />
 </template>

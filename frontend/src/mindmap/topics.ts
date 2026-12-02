@@ -1,3 +1,5 @@
+import type { NodeObj } from 'mind-elixir';
+import { plaintextToMindElixir } from 'mind-elixir/plaintextConverter';
 import type { MapSource, MapTopic, SlideOutline } from '../api/generated';
 
 export interface ReviewTopic {
@@ -25,7 +27,7 @@ function uniqueSource(list: MapSource[], ref: MapSource) {
 
 function caption(line: string) {
   const text = line.replace(/^[•●▪◦]\s*/, '').trim();
-  const definition = /^([^:：]{1,40})[:：]\s*(.+)$/u.exec(text);
+  const definition = /^([^:：{}\[\]<>"'`]{1,40})[:：](?![:：])\s*(\S.*)$/u.exec(text);
   if (definition && !/https?$/i.test(definition[1])) return { label: definition[1].trim(), note: definition[2].trim() };
   const points = Array.from(text);
   if (points.length <= 52) return { label: text, note: '' };
@@ -34,57 +36,128 @@ function caption(line: string) {
   return { label: short, note: text };
 }
 
-export function fromSlides(decks: SlideOutline[], title: string): MapTopic {
-  const root = topic(title);
-  const lookup = new WeakMap<MapTopic, Map<string, MapTopic>>();
-  let count = 1;
-  function append(parent: MapTopic, label: string, note: string, ref: MapSource) {
-    let index = lookup.get(parent);
-    if (!index) { index = new Map(); lookup.set(parent, index); }
-    const key = identity(label) || label;
-    let node = index.get(key);
-    if (!node) {
-      if (++count > 2500) throw new Error('超过 2500 个主题，请减少本次选择的课件。');
-      node = topic(label); index.set(key, node); parent.children.push(node);
+export { identity as topicIdentity };
+
+function* slidePages(deck: SlideOutline) {
+  for (const page of deck.pages) {
+    if (page.document_id !== deck.document_id) throw new Error('幻灯片与所选课件不一致。');
+    const lines = page.text.split(/\r?\n/).filter(line => line.trim());
+    if (lines.length) yield { lines, source: { document_id: deck.document_id, file_name: deck.file_name, page_no: page.page_no } };
+  }
+}
+
+export function suggestChildren(decks: SlideOutline[], node: ReviewTopic, isRoot: boolean, omitted: ReadonlySet<number>) {
+  const found = new Map<string, MapTopic>();
+  const subject = identity(node.title);
+  const concept = subject.replace(/协议$/u, '');
+  const existing = new Set(node.children.filter(child => !omitted.has(child.key)).map(child => identity(child.title)));
+  function propose(label: string, note: string, source: MapSource) {
+    const key = identity(label);
+    if (!key || key === subject || existing.has(key)) return;
+    const child = found.get(key);
+    if (!child) {
+      found.set(key, { title: label, notes: note, sources: [source], children: [] });
+      return;
     }
-    if (note && !node.notes.split('\n').includes(note)) {
-      if (node.notes.length + note.length > 16000) throw new Error('单个主题的资料太多，请分批整理课件。');
-      node.notes += (node.notes ? '\n' : '') + note;
-    }
-    uniqueSource(node.sources, ref);
-    return node;
+    if (note && !child.notes.split('\n').includes(note)) child.notes = [child.notes, note].filter(Boolean).join('\n');
+    uniqueSource(child.sources, source);
   }
   for (const deck of decks) {
-    let section = root;
-    const fileTitle = deck.file_name.replace(/\.pptx?$/i, '');
-    for (const page of deck.pages) {
-      if (page.document_id !== deck.document_id) throw new Error('幻灯片与所选课件不一致。');
-      const lines = page.text.split(/\r?\n/).filter(v => v.trim());
-      if (!lines.length) continue;
-      const ref = { document_id: deck.document_id, file_name: deck.file_name, page_no: page.page_no };
-      const heading = caption(lines[0].trim());
-      if (lines.length === 1 && page.page_no === 1 && identity(heading.label) === identity(fileTitle)) {
-        uniqueSource(root.sources, ref); continue;
-      }
-      // A title-only slide introduces a section. Keep its number even when the next slides share a title.
-      if (lines.length === 1 && heading.note === '' && Array.from(heading.label).length <= 40) {
-        section = append(root, heading.label, '', ref); continue;
-      }
-      const branch = identity(section.title) === identity(heading.label) ? section : append(section, heading.label, heading.note, ref);
-      uniqueSource(branch.sources, ref);
-      const parents: { indent: number; node: MapTopic }[] = [{ indent: -1, node: branch }];
-      for (const line of lines.slice(1)) {
-        const indent = line.length - line.trimStart().length;
-        while (parents.length > 1 && parents[parents.length - 1].indent >= indent) parents.pop();
-        const { label, note } = caption(line.trim());
-        if (!label) continue;
-        const node = append(parents[parents.length - 1].node, label, note, ref);
-        parents.push({ indent, node });
+    for (const { source, lines } of slidePages(deck)) {
+      const [heading, ...points] = lines;
+      const head = caption(heading.trim());
+      const name = identity(head.label);
+      if (name === subject) {
+        for (const line of points) {
+          const point = caption(line.trim());
+          propose(point.label, point.note, source);
+        }
+      } else if (isRoot || (concept.length >= 3 && name.includes(concept))) {
+        propose(head.label, head.note || points[0]?.trim() || '', source);
       }
     }
   }
-  if (!root.children.length && !root.sources.length) throw new Error('所选课件没有可整理的幻灯片文字。');
-  return root;
+  return Array.from(found.values());
+}
+
+export function fromSlides(decks: SlideOutline[], title: string): MapTopic {
+  // Mind Elixir owns the hierarchy. Reference IDs carry course metadata through its text converter.
+  const rows: string[] = [];
+  const annotations: { note: string; sources: MapSource[] }[] = [];
+  function writeLine(indent: number, label: string, note = '', source?: MapSource) {
+    const id = annotations.length;
+    annotations.push({ note, sources: source ? [source] : [] });
+    const literal = label.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/^([>}])/, '\\$1');
+    rows.push(' '.repeat(indent) + '- ' + literal + ' [^s' + id + ']');
+    return id;
+  }
+  const rootId = writeLine(0, title);
+  for (const deck of decks) {
+    const cover = identity(deck.file_name.replace(/\.pptx?$/i, ''));
+    let section: { name: string; title: string } | undefined;
+    for (const { source, lines } of slidePages(deck)) {
+      const heading = caption(lines[0].trim());
+      const name = identity(heading.label);
+      if (lines.length === 1 && source.page_no === 1 && name === cover) {
+        uniqueSource(annotations[rootId].sources, source);
+        continue;
+      }
+      if (lines.length === 1 && !heading.note && Array.from(heading.label).length <= 40) {
+        writeLine(2, heading.label, heading.note, source);
+        section = { name, title: heading.label };
+        continue;
+      }
+      const isSection = section !== undefined && section.name === name;
+      const headingIndent = section && !isSection ? 4 : 2;
+      writeLine(headingIndent, isSection && section ? section.title : heading.label, heading.note, source);
+      for (const line of lines.slice(1)) {
+        const point = caption(line.trim());
+        const indent = line.length - line.trimStart().length;
+        if (point.label) writeLine(headingIndent + 2 + indent, point.label, point.note, source);
+      }
+    }
+  }
+
+  const generated = plaintextToMindElixir(rows.join('\n')).nodeData;
+  let nodeCount = 0;
+  let sourceCount = 0;
+  function convert(nodes: NodeObj[], depth: number): MapTopic[] {
+    if (depth > 32) throw new Error('导图超过 32 层，请拆分课件中的嵌套大纲。');
+    const groups = new Map<string, NodeObj[]>();
+    for (const item of nodes) {
+      const key = identity(item.topic) || item.topic;
+      const group = groups.get(key);
+      if (group) group.push(item);
+      else groups.set(key, [item]);
+    }
+    return Array.from(groups.values(), group => {
+      if (++nodeCount > 2500) throw new Error('超过 2500 个主题，请减少本次选择的课件。');
+      const entry = topic(group[0].topic);
+      const notes = new Set<string>();
+      const children: NodeObj[] = [];
+      const seen = new Set<string>();
+      for (const item of group) {
+        const refId: string = item.metadata.refId;
+        const meta = annotations[Number(refId.slice(1))];
+        if (meta.note) notes.add(meta.note);
+        for (const source of meta.sources) {
+          const key = source.document_id + '/' + source.page_no;
+          if (seen.has(key)) continue;
+          if (++sourceCount > 12000) throw new Error('课件出处超过 12000 条，请分批生成导图。');
+          seen.add(key);
+          entry.sources.push(source);
+        }
+        if (item.children) children.push(...item.children);
+      }
+      entry.notes = Array.from(notes).join('\n');
+      if (Array.from(entry.notes).length > 16000) throw new Error('单个主题笔记过长，请分批整理课件。');
+      if (children.length) entry.children = convert(children, depth + 1);
+      return entry;
+    });
+  }
+  const [result] = convert([generated], 0);
+  if (!result.children.length && !result.sources.length) throw new Error('所选课件没有可整理的幻灯片文字。');
+  return result;
 }
 
 export function prepareReview(generated: MapTopic, baseline?: MapTopic) {
@@ -125,11 +198,24 @@ export function prepareReview(generated: MapTopic, baseline?: MapTopic) {
   return root;
 }
 
-export function snapshot(node: ReviewTopic, excluded: ReadonlySet<number>): MapTopic {
+export interface BranchSupplement { key: number; children: MapTopic[] }
+
+export function snapshot(node: ReviewTopic, excluded: ReadonlySet<number>, branch?: BranchSupplement): MapTopic {
   const keep = !excluded.has(node.key);
+  const children = node.children.filter(child => !child.fresh || !excluded.has(child.key))
+    .map(child => snapshot(child, excluded, branch));
+  if (keep && node.key === branch?.key) {
+    const names = new Set(children.map(child => identity(child.title)));
+    for (const child of branch.children) {
+      const name = identity(child.title);
+      if (!name || !child.sources.length || names.has(name)) continue;
+      names.add(name);
+      children.push(child);
+    }
+  }
   return {
     title: node.title, notes: [node.notes, ...(keep ? node.extraNotes : [])].filter(Boolean).join('\n'),
     sources: [...node.sources, ...(keep ? node.additions : [])],
-    children: node.children.filter(child => !child.fresh || !excluded.has(child.key)).map(child => snapshot(child, excluded)),
+    children,
   };
 }
