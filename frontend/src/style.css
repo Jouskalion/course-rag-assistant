@@ -158,7 +158,21 @@ a { color: var(--accent); }
 }
 .icon-rail a svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .icon-rail a:hover { background: var(--surface-muted); color: var(--ink); }
-.icon-rail a.router-link-exact-active { background: var(--accent-soft); color: var(--accent); }
+.icon-rail nav { position: relative; display: flex; flex-direction: column; gap: .5rem; }
+.icon-rail a.router-link-exact-active { color: var(--accent); }
+/* 高亮底框改为独立滑块，切换页面时平滑滑到对应图标。 */
+.rail-indicator {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: .625rem;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  transition: transform 320ms cubic-bezier(.22, 1, .36, 1);
+}
+@media (prefers-reduced-motion: reduce) { .rail-indicator { transition: none; } }
 .icon-rail a:focus-visible { outline-offset: -2px; }
 .rail-tip {
   position: absolute;
@@ -181,6 +195,19 @@ a { color: var(--accent); }
   pointer-events: none;
 }
 .icon-rail a:hover .rail-tip, .icon-rail a:focus-visible .rail-tip { opacity: 1; visibility: visible; }
+
+/* 页面切换黑屏过渡遮罩：导航时先淡入到全黑盖住画面，视图切换完成后淡出。 */
+.page-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease-out;
+}
+.page-veil--on { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .page-veil { display: none; } }
 
 .health-toast {
   position: fixed;

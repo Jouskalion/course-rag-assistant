@@ -18,15 +18,15 @@ const icons = {
 };
 const cards = computed<HomeCard[]>(() => [
   { key: 'courses', label: '课程管理', caption: `${courseTotal.value} 门课程`, icon: icons.folder,
-    from: '#19b8a6', to: '#2fd48a', route: '/courses' },
+    from: '#60a5fa', to: '#6366f1', route: '/courses' },
   { key: 'create', label: '新建课程', caption: '创建课程工作区', icon: icons.plus,
-    from: '#22c37a', to: '#7ad65a', route: '/courses' },
+    from: '#fbbf24', to: '#fb923c', route: '/courses' },
   { key: 'documents', label: '资料管理', caption: '上传与解析 PDF', icon: icons.document,
-    from: '#1f5fe0', to: '#2f8bff', route: '/documents' },
+    from: '#34d399', to: '#22d3ee', route: '/documents' },
   { key: 'chat', label: '课程问答', caption: '检索并生成回答', icon: icons.chat,
-    from: '#1a8ff0', to: '#35c3f5', route: '/chat' },
+    from: '#a78bfa', to: '#e879f9', route: '/chat' },
   { key: 'retrieval', label: '检索调试', caption: '对比三种策略', icon: icons.search,
-    from: '#6f36e8', to: '#a24df0', route: '/retrieval' },
+    from: '#fb7185', to: '#f472b6', route: '/retrieval' },
 ]);
 
 // 课程总数只用于首页计数条，取一页最小请求即可；列表变更时跟随 revision 刷新。
