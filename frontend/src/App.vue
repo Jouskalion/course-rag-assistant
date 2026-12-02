@@ -13,7 +13,7 @@ const sections = [
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell app-shell--tech">
     <aside class="sidebar">
       <RouterLink to="/" class="brand" aria-label="课程资料智能问答系统首页">
         <img :src="campusMark" class="brand-mark" alt="" width="120" height="120" />
