@@ -70,6 +70,7 @@ async function generate() {
   const ids=[...selected.value], headings=[...columns.value];
   const current=new AbortController(); task=current; busy.value=true; done.value=0; message.value='';
   data.value.headings=headings;
+  data.value.resultSourceIds=ids;
   data.value.rows=rows.value.map(label=>({label,studied:false,cells:headings.map(()=>({evidence:[],checked:false,error:'等待检索'}))}));
   editing.value=false;
   const entries=data.value.rows.flatMap(row=>row.cells.map((cell,i)=>({cell,row,heading:headings[i]})));
@@ -92,8 +93,14 @@ async function generate() {
 }
 async function retry(row:number,col:number) {
   if(busy.value)return;
-  const entry=data.value.rows[row],cell=entry.cells[col]; const current=new AbortController();task=current;busy.value=true;
-  try {cell.evidence=await lookup(props.courseId,selected.value,entry.label,data.value.headings[col],current.signal);cell.error='';cell.checked=false;}
+  const entry=data.value.rows[row],cell=entry.cells[col];
+  const ids=data.value.resultSourceIds;
+  if(!ids?.length || ids.some(id=>!eligible.value.some(doc=>doc.id===id))) {
+    cell.error='请点「编辑并重新检索」确认资料范围，再更新这份结果。';
+    return;
+  }
+  const current=new AbortController();task=current;busy.value=true;
+  try {cell.evidence=await lookup(props.courseId,ids,entry.label,data.value.headings[col],current.signal);cell.error='';cell.checked=false;}
   catch(e){if(!current.signal.aborted)cell.error=(e as Error).message;}
   finally{busy.value=false;}
 }
@@ -121,7 +128,7 @@ async function retry(row:number,col:number) {
     </div>
     <div v-else class="study-results">
       <div class="study-section-heading"><div><h2>{{ copy.title }}结果</h2>
-        <p>{{ data.rows.length }} 项中有 {{ covered }} 项找到了相关原文<span v-if="tool==='syllabus'">，已学 {{ reviewed }} 项</span>。</p></div>
+        <p><span v-if="data.resultSourceIds">本次检索 {{ data.resultSourceIds.length }} 份资料，</span>{{ data.rows.length }} 项中有 {{ covered }} 项找到了相关原文<span v-if="tool==='syllabus'">，已学 {{ reviewed }} 项</span>。</p></div>
         <button v-if="busy" class="button button--small" @click="task?.abort()">停止检索</button>
         <button v-else class="button button--small" @click="editing=true">编辑并重新检索</button></div>
       <progress v-if="busy" :max="total || 1" :value="done" aria-label="检索进度"></progress>

@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const require=createRequire(import.meta.url);
 
-export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, onPass=console.log, captureDir}={}) {
+export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, legacyDeck, onPass=console.log, captureDir}={}) {
   page.setDefaultTimeout(12000);
   const errors=[];
   page.on('pageerror', error=>errors.push(error.message));
@@ -43,6 +43,7 @@ export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, onPa
     'Merge join requires sorted inputs. Merge join cost = 2 * B. A precedence graph represents transaction conflicts.'
   ])},{name:'db-lab.pdf',mimeType:'application/pdf',buffer:pdf(['Hash join example uses one build input and a matching probe input.'])}];
   if(deck)files.push(deck);
+  if(legacyDeck)files.push(legacyDeck);
   if(raster)files.push(raster);
   await page.locator('input[type=file]').first().setInputFiles(files);
   await button('上传所选文件').click();
@@ -89,10 +90,8 @@ export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, onPa
   await first.locator('td').nth(2).getByText('未找到足够依据').waitFor();
   await save('连接算法对照');await shot('comparison');
   await button('编辑并重新检索').click();
-  await page.locator('.study-sources summary').click();await page.getByLabel('db-lab.pdf',{exact:true}).uncheck();
-  await page.getByLabel('db-lecture.pdf',{exact:true}).uncheck();
-  if(deck)await page.getByLabel(deck.name,{exact:true}).uncheck();
-  if(raster)await page.getByLabel(raster.name,{exact:true}).uncheck();
+  await page.locator('.study-sources summary').click();
+  for(const file of files)await page.getByLabel(file.name,{exact:true}).uncheck();
   await button('生成对照表').click();await waitText('请选择 1 至 100 份');
   await button('使用全部可用资料').click();
   pass('对照表逐格原文、缺失值、选择资料、取消全选后恢复');
@@ -192,6 +191,21 @@ export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, onPa
     await button('返回原文',dialog).click();
     pass('纯图片表格通过键盘框选和真实的本机 OCR 识别，保留可编辑文字');
   }
+  if(legacyDeck) {
+    await openFile(legacyDeck.name);
+    await button('下一张').click();await page.locator('.slide-sheet img[alt*="第 2 张"]').waitFor();
+    await button('下一张').click();
+    await page.waitForFunction(()=>{
+      const image=document.querySelector('.slide-sheet img');
+      return image?.complete && image.naturalWidth>0 && image.alt.includes('第 3 张');
+    });
+    await button('框选公式或表格').click();const dialog=page.locator('.region-dialog[open]');
+    await button('确认选区',dialog).click();await dialog.locator('.region-detail figcaption').waitFor();
+    await dialog.getByText('查看本页上下文',{exact:true}).click();
+    assert.match(await dialog.getByLabel('本页上下文').inputValue(),/CEDAR-417/);
+    await button('返回原文',dialog).click();
+    pass('旧版 PPT 和新版课件同时上传，越过空白幻灯片后原始页码与摘录内容仍然一致');
+  }
   if(deck) {
     await openFile(deck.name);await page.locator('.slide-sheet img').waitFor();
     await button('下一张').click();
@@ -203,19 +217,54 @@ export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, onPa
     assert.match(await dialog.getByLabel('本页上下文').inputValue(),/共享锁|排他锁/);
     await button('保存摘录',dialog).click();await waitText('已保存，可从学习工作台');await button('返回原文',dialog).click();
     pass('PowerPoint 原件导入、翻页、框选、核对指定幻灯片的上下文并保存');
+
+    await nav('思维导图');
+    await page.locator('.deck-options').getByRole('checkbox',{name:new RegExp(deck.name)}).check();
+    await button('生成思维导图').click();
+    await page.getByLabel('导图名称').fill('并发控制知识图');
+    await button('保存为新版本').click();
+    await page.getByRole('heading',{name:'并发控制知识图',exact:true}).waitFor();
+    await nav('学习工作台');await tab('大纲覆盖');
+    await button('编辑并重新检索').click();
+    await page.locator('#study-lines').fill('掌握共享锁\n并发控制知识图');
+    await button('检查资料覆盖').click();
+    const goal=page.locator('.study-table tbody tr').first();
+    await goal.getByRole('button',{name:/第 2 张/}).first().click();
+    await page.locator('dialog[open] .slide-sheet img[alt*="第 2 张"]').waitFor();
+    await page.keyboard.press('Escape');
+    await goal.getByRole('button',{name:'关联练习与导图'}).click();
+    await goal.getByRole('link',{name:'并发控制知识图 · 共享锁',exact:true}).click();
+    await page.getByRole('complementary',{name:'知识点详情'}).getByRole('heading',{name:'共享锁',exact:true}).waitFor();
+    await page.goBack();
+    const rootGoal=page.locator('.study-table tbody tr').nth(1);
+    await rootGoal.getByRole('button',{name:'关联练习与导图'}).click();
+    await rootGoal.getByRole('link',{name:'并发控制知识图 · 并发控制知识图',exact:true}).click();
+    await page.getByRole('complementary',{name:'知识点详情'}).getByRole('heading',{name:'并发控制知识图',exact:true}).waitFor();
+    pass('中文大纲命中课件原页、生成并保存导图、往返定位内部知识点和根主题');
   }
 
   await nav('学习工作台');await tab('知识对照表');
   await button('编辑并重新检索').click();
   await page.locator('#study-lines').fill('Hash join');await page.getByLabel('比较维度').fill('计算代价');
-  await page.route('**/api/v1/retrieval/search',route=>route.fulfill({status:503,body:'temporarily unavailable'}));
+  let originalScope;
+  await page.route('**/api/v1/retrieval/search',route=>{
+    originalScope=route.request().postDataJSON().document_ids;
+    return route.fulfill({status:503,body:'temporarily unavailable'});
+  });
   await button('生成对照表').click();await button('重试此项').waitFor();
-  await page.unroute('**/api/v1/retrieval/search');await button('重试此项').click();
+  await button('编辑并重新检索').click();await page.locator('.study-sources summary').click();
+  await page.getByLabel('db-lecture.pdf',{exact:true}).uncheck();await button('查看上次结果').click();
+  await page.reload();await button('重试此项').waitFor();
+  await page.unroute('**/api/v1/retrieval/search');
+  const retried=page.waitForRequest(r=>r.url().endsWith('/retrieval/search'));
+  await button('重试此项').click();
+  assert.deepEqual((await retried).postDataJSON().document_ids,originalScope);
   await page.locator('.study-evidence').first().waitFor();await button('编辑并重新检索').click();
+  await page.locator('.study-sources summary').click();await button('使用全部可用资料').click();
   await page.route('**/api/v1/retrieval/search',async route=>{await new Promise(resolve=>setTimeout(resolve,900));try{await route.fallback();}catch{}});
   await button('生成对照表').click();await button('停止检索').click();await waitText('已停止，完成的结果已保留');
   await page.unroute('**/api/v1/retrieval/search');await button('重试此项').click();await page.locator('.study-evidence').first().waitFor();
-  pass('服务失败后重试单格、主动停止检索、保留进度并继续');
+  pass('服务失败后按原资料范围重试单格、主动停止检索、保留进度并继续');
 
   await tab('作业定位');
   const second=await page.context().newPage();
@@ -245,13 +294,13 @@ export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, onPa
   return {course:saved.knowledge_base_id, sheet:saved.id};
 }
 
-export async function runStudyBrowser(origin, home, pdf, pass, deck, docx, raster) {
+export async function runStudyBrowser(origin, home, pdf, pass, deck, docx, raster, legacyDeck) {
   const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const exe=process.env.CHROME_BIN || (process.platform==='win32'?path.join(process.env.PROGRAMFILES,'Google/Chrome/Application/chrome.exe'):undefined);
   const browser=await chromium.launch({headless:true,executablePath:exe,args:['--disable-background-networking']});
   try {
     const context=await browser.newContext({viewport:{width:1440,height:900}});
     const page=await context.newPage();
-    return await exerciseStudy(page,origin,{pdf,deck,docx,raster,onPass:pass,captureDir:process.env.COURSEQA_UI_CAPTURE});
+    return await exerciseStudy(page,origin,{pdf,deck,docx,raster,legacyDeck,onPass:pass,captureDir:process.env.COURSEQA_UI_CAPTURE});
   }finally{await browser.close();}
 }

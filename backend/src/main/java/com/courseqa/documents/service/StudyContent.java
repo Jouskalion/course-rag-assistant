@@ -21,6 +21,8 @@ final class StudyContent {
                     requireString(root, "columns", 1000);
                     var sources = root.path("sourceIds");
                     if (!sources.isNull()) for (var id : array(sources,100)) ids.add(UUID.fromString(id.asString()));
+                    var resultSources = root.get("resultSourceIds");
+                    if (resultSources != null) for (var id : array(resultSources,100)) ids.add(UUID.fromString(id.asString()));
                     var headings = array(root.path("headings"),6);
                     for (var h : headings) if (!h.isString() || h.asString().length()>100) throw invalid();
                     for (var row : array(root.path("rows"),60)) {

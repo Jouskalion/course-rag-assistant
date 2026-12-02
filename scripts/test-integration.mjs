@@ -532,7 +532,8 @@ try {
     const result = await runStudyBrowser(base,home,pdf,pass,
       await input('并发控制.pptx','application/vnd.openxmlformats-officedocument.presentationml.presentation'),
       await input('syllabus.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
-      await input('table-image.pdf','application/pdf'));
+      await input('table-image.pdf','application/pdf'),
+      await input('事务基础.ppt','application/vnd.ms-powerpoint'));
     await stop(); await start();
     const persisted=await (await requestFetch(base+'/api/v1/knowledge-bases/'+result.course+'/study-sheets/'+result.sheet)).json();
     assert.equal(persisted.id,result.sheet);

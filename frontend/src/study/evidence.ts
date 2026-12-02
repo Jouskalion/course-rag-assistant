@@ -7,7 +7,7 @@ export interface StudyCell { evidence: Evidence[]; checked: boolean; error: stri
 export interface StudyRow { label: string; cells: StudyCell[]; studied: boolean }
 export interface Worksheet {
   version: 1; input: string; columns: string; sourceIds: string[] | null;
-  rows: StudyRow[]; headings: string[];
+  rows: StudyRow[]; headings: string[]; resultSourceIds?: string[];
 }
 export function emptyWorksheet(): Worksheet {
   return { version: 1, input: '', columns: '适用条件，计算代价，例题', sourceIds: null, rows: [], headings: [] };
@@ -16,7 +16,7 @@ export function emptyWorksheet(): Worksheet {
 const aliases: Record<string, string[]> = {
   '适用条件': ['条件', '适用', '前提', '要求', 'when', 'requires', 'condition'],
   '计算代价': ['代价', '复杂度', '开销', '成本', '传输', 'cost', 'complexity', 'i/o'],
-  '例题': ['示例', '例如', '例题', '举例', '例如', 'example', 'exercise'],
+  '例题': ['示例', '例如', '例题', '举例', 'example', 'exercise'],
   '定义': ['定义', '是指', '指的是', '称为', 'definition', 'defined'],
   '内存要求': ['内存', '缓冲', '缓冲区', 'memory', 'buffer'],
 };

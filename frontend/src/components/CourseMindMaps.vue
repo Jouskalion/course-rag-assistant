@@ -153,14 +153,17 @@ async function assemble() {
   });
 }
 
+function focusPath(focus: unknown): number[] | null {
+  if (focus === '') return [];
+  return typeof focus === 'string' && /^\d+(?:\.\d+)*$/.test(focus) ? focus.split('.').map(Number) : null;
+}
 async function openSaved(id: string) {
   await run('正在读取导图…', async signal => {
     const map = await readMap(courseId, id, signal);
     signal.throwIfAborted();
     if (map.knowledge_base_id !== courseId || map.id !== id) throw new Error('导图与当前课程不符。');
     root.value = prepareReview(map.root);
-    const focus = route.query.focus;
-    savedFocus.value = typeof focus === 'string' && /^\d+(?:\.\d+)*$/.test(focus) ? focus.split('.').map(Number) : null;
+    savedFocus.value = focusPath(route.query.focus);
     title.value = map.root.title;
     openedId.value = id;
     excluded.value = new Set();
@@ -215,6 +218,9 @@ function closeSource() {
   source.value = null;
 }
 
+watch([() => route.query.map, () => route.query.focus], ([id, focus], [previousId]) => {
+  if (id === previousId && stage.value === 'saved' && openedId.value === id) savedFocus.value = focusPath(focus);
+});
 watch(() => route.query.map, async id => {
   if (typeof id === 'string') {
     if (id === openedId.value && stage.value === 'saved') return;

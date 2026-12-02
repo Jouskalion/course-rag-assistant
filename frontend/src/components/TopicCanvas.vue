@@ -14,7 +14,11 @@ const props = defineProps<{ root: ReviewTopic; title: string; courseId: string; 
 const emit = defineEmits<{ source: [value: MapSource]; toggle: [id: number]; supplement: [branch: BranchSupplement, focus: number[]] }>();
 const host = ref<HTMLDivElement | null>(null);
 const frame = ref<HTMLElement | null>(null);
-const active = shallowRef(props.root.children[0] ?? props.root);
+function startingTopic(root: ReviewTopic) {
+  if (props.savedFocus === null) return root.children[0] ?? root;
+  return props.savedFocus.reduce((node, index) => node.children[index] ?? node, root);
+}
+const active = shallowRef(startingTopic(props.root));
 const entries = computed(() => indexTopics(props.root));
 const entry = computed(() => entries.value.get(active.value.key)!);
 const quiz = shallowRef<ReviewTopic | null>(null);
@@ -234,17 +238,18 @@ onMounted(async () => {
     if (props.root !== original) map.refresh(diagram(props.root));
     syncControls();
     fit();
+    if (props.savedFocus !== null) locate(startingTopic(props.root), true);
   } catch { if (engine === map) status.value = '导图暂时无法显示，请返回列表后重新打开。'; }
 });
-watch(() => props.root, value => {
-  draftRevision.value++;
-  quiz.value = null; mask.value = null; query.value = ''; displayLevel.value = 'auto';
-  let selected = props.savedFocus ? value : (value.children[0] ?? value);
-  for (const index of props.savedFocus ?? []) selected = selected.children[index] ?? selected;
+watch([() => props.root, () => props.savedFocus], ([value], [previousRoot]) => {
+  const selected = startingTopic(value);
   active.value = selected;
-  if (ready && engine) {
-    engine.refresh(diagram(value)); fit(); locate(selected, props.savedFocus !== null); syncControls();
+  if (value !== previousRoot) {
+    draftRevision.value++;
+    quiz.value = null; mask.value = null; query.value = ''; displayLevel.value = 'auto';
+    if (ready && engine) { engine.refresh(diagram(value)); fit(); }
   }
+  if (ready) locate(selected, props.savedFocus !== null);
 });
 watch(() => props.title, title => {
   if (ready && engine) void engine.reshapeNode(engine.findEle(String(props.root.key)), { topic: title.trim() || props.root.title }).then(syncControls);
