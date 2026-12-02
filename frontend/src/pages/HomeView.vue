@@ -8,7 +8,7 @@ import { useWorkspace } from '../stores/workspace';
 const workspace = useWorkspace();
 
 // 首页仅做展示与跳转，课程的新建/选择在课程管理页完成。
-type HomeCard = { key: string; label: string; caption: string; icon: string; from: string; to: string; route: string };
+type HomeCard = { key: string; label: string; caption: string; icon: string; route: string };
 const icons = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
@@ -17,16 +17,11 @@ const icons = {
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
 };
 const cards = computed<HomeCard[]>(() => [
-  { key: 'courses', label: '课程管理', caption: `${courseTotal.value} 门课程`, icon: icons.folder,
-    from: '#60a5fa', to: '#6366f1', route: '/courses' },
-  { key: 'create', label: '新建课程', caption: '创建课程工作区', icon: icons.plus,
-    from: '#fbbf24', to: '#fb923c', route: '/courses' },
-  { key: 'documents', label: '资料管理', caption: '上传与解析 PDF', icon: icons.document,
-    from: '#34d399', to: '#22d3ee', route: '/documents' },
-  { key: 'chat', label: '课程问答', caption: '检索并生成回答', icon: icons.chat,
-    from: '#a78bfa', to: '#e879f9', route: '/chat' },
-  { key: 'retrieval', label: '检索调试', caption: '对比三种策略', icon: icons.search,
-    from: '#fb7185', to: '#f472b6', route: '/retrieval' },
+  { key: 'courses', label: '课程管理', caption: `${courseTotal.value} 门课程`, icon: icons.folder, route: '/courses' },
+  { key: 'create', label: '新建课程', caption: '创建课程工作区', icon: icons.plus, route: '/courses' },
+  { key: 'documents', label: '资料管理', caption: '上传与解析 PDF', icon: icons.document, route: '/documents' },
+  { key: 'chat', label: '课程问答', caption: '检索并生成回答', icon: icons.chat, route: '/chat' },
+  { key: 'retrieval', label: '检索调试', caption: '对比三种策略', icon: icons.search, route: '/retrieval' },
 ]);
 
 // 课程总数只用于首页计数条，取一页最小请求即可；列表变更时跟随 revision 刷新。
@@ -104,7 +99,6 @@ onUnmounted(() => {
     <ul class="tech-cards" aria-label="快捷入口">
       <li v-for="(card, index) in cards" :key="card.key" :style="{ '--card-i': index }">
         <RouterLink class="tech-card" :to="card.route"
-          :style="{ '--card-from': card.from, '--card-to': card.to }"
           @mousemove="tiltCard" @mouseleave="resetTilt">
           <span class="tech-card-inner">
             <span class="tech-card-icon" aria-hidden="true">
