@@ -7,7 +7,7 @@ const workspace = useWorkspace();
 
 <template>
   <div class="page-heading">
-    <h1>资料管理</h1>
+    <h1>资料</h1>
   </div>
   <CourseDocuments v-if="workspace.knowledgeBaseId" :key="workspace.knowledgeBaseId"
     :course-id="workspace.knowledgeBaseId" />
@@ -15,7 +15,7 @@ const workspace = useWorkspace();
     <div class="empty-state">
       <h2>未选择课程</h2>
       <p>请先选择一门课程，再上传或查看该课程的 PDF。</p>
-      <RouterLink to="/" class="button">前往课程管理</RouterLink>
+      <RouterLink to="/" class="button">前往课程</RouterLink>
     </div>
   </section>
 </template>

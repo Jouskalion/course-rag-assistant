@@ -91,7 +91,7 @@ function submit() {
           <p v-if="documents.pending.value" class="document-status-note" role="status">正在读取课程资料…</p>
           <RequestError v-else-if="documents.error.value" :error="documents.error.value"
             unavailable-message="资料列表接口尚未实现（HTTP 501）。" />
-          <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请在资料管理中完成导入并启用。</p>
+          <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请在资料页完成导入并启用。</p>
           <template v-else>
             <div class="button-group">
               <button v-if="eligible.length <= maxDocuments" class="button button--small" type="button" @click="selectAll">选择全部可用资料</button>

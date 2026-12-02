@@ -11,17 +11,15 @@ const workspace = useWorkspace();
 type HomeCard = { key: string; label: string; caption: string; icon: string; route: string };
 const icons = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   document: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
 };
 const cards = computed<HomeCard[]>(() => [
-  { key: 'courses', label: '课程管理', caption: `${courseTotal.value} 门课程`, icon: icons.folder, route: '/courses' },
-  { key: 'create', label: '新建课程', caption: '创建课程工作区', icon: icons.plus, route: '/courses' },
-  { key: 'documents', label: '资料管理', caption: '上传与解析 PDF', icon: icons.document, route: '/documents' },
-  { key: 'chat', label: '课程问答', caption: '检索并生成回答', icon: icons.chat, route: '/chat' },
-  { key: 'retrieval', label: '检索调试', caption: '对比三种策略', icon: icons.search, route: '/retrieval' },
+  { key: 'courses', label: '课程', caption: `${courseTotal.value} 门课程`, icon: icons.folder, route: '/courses' },
+  { key: 'documents', label: '资料', caption: '上传与解析 PDF', icon: icons.document, route: '/documents' },
+  { key: 'chat', label: '问答', caption: '检索并生成回答', icon: icons.chat, route: '/chat' },
+  { key: 'retrieval', label: '检索', caption: '对比三种检索策略', icon: icons.search, route: '/retrieval' },
 ]);
 
 // 课程总数只用于首页计数条，取一页最小请求即可；列表变更时跟随 revision 刷新。

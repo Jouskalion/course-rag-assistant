@@ -252,7 +252,7 @@ async function submit() {
 
 <template>
   <div class="page-heading">
-    <h1>课程管理</h1>
+    <h1>课程</h1>
     <p>选择一门课程，进入该课程的资料与问答工作区。</p>
     <button class="button button--primary" type="button"
       :disabled="!!listError || !list || saving || !!workspace.unconfirmedCourseName"

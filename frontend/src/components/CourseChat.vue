@@ -236,7 +236,7 @@ onMounted(() => {
             <RequestError v-else-if="documents.error.value" :error="documents.error.value">
               <button class="button button--small" type="button" @click="readDocuments">重新读取资料</button>
             </RequestError>
-            <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请先在资料管理中完成导入并启用。</p>
+            <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请先在资料页完成导入并启用。</p>
             <fieldset v-else-if="scope === 'selected'" class="chat-fieldset chat-document-picks" :disabled="writeLocked">
               <legend>可用资料（已选 {{ selectedDocuments.length }} 份，最多 {{ maxSelectedDocuments }} 份）</legend>
               <label v-for="doc in eligible" :key="doc.id" class="chat-choice">
