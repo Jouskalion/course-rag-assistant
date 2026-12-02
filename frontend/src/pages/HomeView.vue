@@ -57,17 +57,19 @@ const clockText = computed(() => {
 const clockChars = computed(() => clockText.value.split(''));
 let clockTimer: ReturnType<typeof setInterval> | undefined;
 
-// WELCOME! 动画：入场自动播放一次；鼠标碰到标题时通过换 key 重放。
+// WELCOME! 动画：入场播放一次，此后每 5 秒通过换 key 自动重放。
 const heroKey = ref(0);
 const welcomeChars = 'WELCOME!'.split('');
-const replayHeroWave = () => { heroKey.value++; };
+let heroTimer: ReturnType<typeof setInterval> | undefined;
 
 onMounted(() => {
   void loadTotal();
   clockTimer = setInterval(() => { now.value = new Date(); }, 1000);
+  heroTimer = setInterval(() => { heroKey.value++; }, 5000);
 });
 onUnmounted(() => {
   if (clockTimer) clearInterval(clockTimer);
+  if (heroTimer) clearInterval(heroTimer);
   totalRequest?.abort();
 });
 </script>
@@ -81,8 +83,7 @@ onUnmounted(() => {
     </div>
 
     <div class="tech-hero-copy">
-      <h1 id="course-hero-title" :key="heroKey" class="hero-wave"
-        aria-label="WELCOME!" @mouseenter="replayHeroWave">
+      <h1 id="course-hero-title" :key="heroKey" class="hero-wave" aria-label="WELCOME!">
         <span v-for="(char, index) in welcomeChars" :key="index" class="hero-char"
           :style="{ '--char-i': index }" aria-hidden="true">{{ char }}</span>
       </h1>
