@@ -356,7 +356,9 @@ a { color: var(--accent); }
 .tech-card {
   position: relative;
   display: block;
-  width: 100%;
+  /* 不指定 width：块级默认 auto 宽度才能让悬停时的左右负 margin
+     对称生效（width:100% 会触发 CSS 过约束规则，右 margin 被改写，
+     导致只向左扩展且整体左移）。 */
   min-width: 0;
   padding: 0;
   border: 3px solid #0a0a0c;
