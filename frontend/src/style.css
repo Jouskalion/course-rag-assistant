@@ -72,8 +72,6 @@ a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 .app-shell {
-  display: grid;
-  grid-template-columns: clamp(16rem, 19vw, 17.5rem) minmax(0, 1fr);
   min-height: 100vh;
   background: linear-gradient(180deg, var(--canvas-top), var(--surface));
 }
@@ -113,63 +111,51 @@ a { color: var(--accent); }
     radial-gradient(ellipse at 70% 0%, rgb(70 80 220 / 35%), transparent 40rem),
     linear-gradient(180deg, var(--canvas-top), var(--canvas) 60%);
 }
-.app-shell--tech .sidebar {
-  border-inline-end-color: var(--line);
-  background: linear-gradient(180deg, rgb(30 34 110 / 60%), transparent);
+.app-shell--tech .top-bar {
+  border-block-end-color: var(--line);
+  background: linear-gradient(180deg, rgb(30 34 110 / 55%), transparent);
 }
+/* 面板去掉边框玻璃框，保留分区标题的分隔线维持结构。 */
+.app-shell--tech .panel { border: 0; background: transparent; box-shadow: none; }
+.app-shell--tech .panel-heading { border-block-end-color: rgb(120 150 255 / 16%); }
 .app-shell--tech .brand-name { color: #ffffff; }
 .app-shell--tech .button--primary { color: #ffffff; }
 .app-shell--tech .button--primary:hover:not(:disabled) { --interaction-fill: #7aa8ff; --interaction-border: #7aa8ff; }
 .app-shell--tech .button--danger { color: #ffffff; }
 .app-shell--tech .button--danger:hover:not(:disabled) { --interaction-fill: #ff5f72; --interaction-border: #ff5f72; }
 .app-shell--tech .course-dialog input, .app-shell--tech .course-dialog textarea { background: var(--surface-muted); }
-.sidebar {
-  min-width: 0;
+.top-bar {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-xl);
-  padding: 2rem 1.375rem 1.375rem;
-  background:
-    radial-gradient(ellipse at 8% 0%, var(--ice-haze), transparent 19rem),
-    linear-gradient(180deg, var(--surface-soft), var(--canvas-top));
-  border-inline-end: 1px solid var(--line);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+  padding: .75rem clamp(1.25rem, 4vw, 3.75rem);
+  border-block-end: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface-soft), transparent);
 }
 .brand {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
   align-items: center;
-  justify-items: center;
-  column-gap: var(--space-sm);
-  row-gap: var(--space-sm);
+  gap: var(--space-sm);
   color: var(--ink);
   text-decoration: none;
 }
-.brand::after {
-  content: "";
-  grid-column: 1 / -1;
-  justify-self: stretch;
-  height: 1px;
-  background: linear-gradient(90deg, var(--line), var(--ice), var(--line));
-}
 .brand-mark {
   display: block;
-  width: 7.5rem;
-  height: 7.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
 }
 .brand-name {
-  display: flex;
-  flex-direction: column;
   font-family: var(--font-display);
   font-size: var(--text-brand);
   font-weight: 600;
   letter-spacing: .055em;
   line-height: 1.3;
-  text-align: center;
+  white-space: nowrap;
   -webkit-text-stroke-width: 0;
 }
-.brand-name span { white-space: nowrap; }
 
-.site-nav { display: grid; gap: var(--space-xs); }
+.site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-inline-start: auto; }
 .site-nav a {
   --interaction-fill: transparent;
   --interaction-border: transparent;
@@ -205,55 +191,46 @@ a { color: var(--accent); }
 .site-nav a.router-link-exact-active:hover { --interaction-border: var(--ice); }
 .site-nav a.router-link-exact-active::before { background: currentColor; }
 
-.health-panel {
-  display: grid;
-  gap: var(--space-sm);
-  margin-block-start: auto;
-  padding: var(--space-md);
+.health-toast {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  max-width: min(26rem, calc(100vw - 2rem));
+  padding: .625rem .875rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface-muted);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
   color: var(--muted);
   font-size: var(--text-status);
   overflow-wrap: anywhere;
 }
-.health-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  margin-block-end: .25rem;
-  color: var(--ink);
-  font-weight: 700;
-}
-.health-indicator {
-  display: inline-grid;
-  place-items: center;
+.health-toast-dot {
   flex: none;
-  inline-size: 1.375rem;
-  block-size: 1.375rem;
+  width: .625rem;
+  height: .625rem;
   border-radius: 50%;
-  background: var(--warning-soft);
-  color: var(--warning);
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success);
 }
-.health-indicator::before { content: "!"; line-height: 1; font-weight: 700; }
-.health-indicator[data-state="pending"] { background: var(--surface-soft); color: var(--muted); }
-.health-indicator[data-state="pending"]::before {
-  content: "";
-  inline-size: .4375rem;
-  block-size: .4375rem;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
+.health-toast[data-kind="error"] { border-color: var(--danger-line); color: var(--danger-dark); }
+.health-toast[data-kind="error"] .health-toast-dot { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+.health-toast-close {
+  flex: none;
+  padding: 0 .25rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
 }
-.health-indicator[data-state="ready"] { background: var(--success-soft); color: var(--success); }
-.health-indicator[data-state="ready"]::before {
-  content: "";
-  inline-size: .35rem;
-  block-size: .55rem;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: translateY(-1px) rotate(45deg);
-}
-.health-panel .button { justify-self: start; }
+.health-toast-enter-active, .health-toast-leave-active { transition: opacity 200ms ease-out, transform 200ms ease-out; }
+.health-toast-enter-from, .health-toast-leave-to { opacity: 0; transform: translateY(-.5rem); }
 
 .main-area {
   width: min(100%, 96rem);
@@ -308,13 +285,12 @@ a { color: var(--accent); }
   padding: clamp(1.75rem, 4vw, 3.5rem) clamp(1.25rem, 3vw, 3rem) 0;
   margin-block-end: var(--space-lg);
   overflow: hidden;
-  border: 1px solid rgb(120 150 255 / 22%);
+  border: 0;
   border-radius: 1.25rem;
   color: #eef1ff;
   background:
     radial-gradient(ellipse at 50% -10%, rgb(92 110 255 / 55%), transparent 60%),
     linear-gradient(180deg, #1b2068 0%, #151a52 55%, #0f1338 100%);
-  box-shadow: 0 20px 50px rgb(5 8 30 / 35%);
 }
 .tech-hero::before {
   content: "";
@@ -659,22 +635,12 @@ a { color: var(--accent); }
 .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-xs); margin-block-start: var(--space-lg); }
 
 @media (max-width: 64rem) {
-  .app-shell { grid-template-columns: 14rem minmax(0, 1fr); }
-  .sidebar { padding-inline: var(--space-md); }
-  .brand-mark { width: 6.25rem; height: 6.25rem; }
   .course-grid { grid-template-columns: 1fr; }
   .course-list { max-height: min(42vh, 24rem); }
 }
 
 @media (max-width: 47.5rem) {
-  .app-shell { display: block; }
-  .sidebar { gap: var(--space-md); padding: var(--space-md); border-inline-end: 0; border-block-end: 1px solid var(--line); }
-  .brand { grid-template-columns: auto 1fr; justify-items: start; }
-  .brand-mark { width: 4.75rem; height: 4.75rem; }
-  .brand-name { text-align: start; }
-  .site-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
-  .site-nav a { justify-content: center; gap: .375rem; min-height: 2.75rem; padding: .4375rem .25rem; font-size: 1rem; }
-  .health-panel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .site-nav { margin-inline-start: 0; }
   .main-area { padding: var(--space-md) var(--space-md) var(--space-xl); }
   .page-heading { margin-block-start: var(--space-lg); }
   .tech-hero { padding-inline: var(--space-md); }
@@ -682,8 +648,7 @@ a { color: var(--accent); }
 }
 
 @media (max-width: 24rem) {
-  .site-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .health-panel { grid-template-columns: 1fr; }
+  .site-nav a { min-height: 2.5rem; font-size: var(--text-status); }
 }
 
 .documents-stack, .documents-layout { display: grid; gap: var(--space-lg); }

@@ -6,25 +6,39 @@ import { request } from '../api/http';
 const health = ref<Health | null>(null);
 const pending = ref(true);
 const errorMessage = ref('');
-const label = computed(() => {
-  if (pending.value) return '正在检查后端';
-  return health.value ? '后端已连接' : '后端状态无法确认';
+const visible = ref(false);
+const kind = computed(() => (errorMessage.value || !health.value ? 'error' : 'ok'));
+const message = computed(() => {
+  if (errorMessage.value) return errorMessage.value;
+  if (!health.value) return '后端状态无法读取。';
+  return `后端已连接：${health.value.database_ready ? '数据库就绪' : '数据库未就绪'}，${health.value.model_configured ? '模型配置已填写' : '模型配置未填写'}`;
 });
-let healthRequest: AbortController | undefined;
+let requestAbort: AbortController | undefined;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+function show(duration: number) {
+  visible.value = true;
+  if (hideTimer) clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { visible.value = false; }, duration);
+}
 
 async function refresh() {
-  healthRequest?.abort();
+  requestAbort?.abort();
   const controller = new AbortController();
-  healthRequest = controller;
+  requestAbort = controller;
   pending.value = true;
   errorMessage.value = '';
   try {
     const result = await request<Health>('/health', { signal: controller.signal });
-    if (!controller.signal.aborted) health.value = result;
+    if (!controller.signal.aborted) {
+      health.value = result;
+      show(5000);
+    }
   } catch (error) {
     if (!controller.signal.aborted) {
       health.value = null;
       errorMessage.value = error instanceof Error ? error.message : '无法读取后端状态。';
+      show(12000);
     }
   } finally {
     if (!controller.signal.aborted) pending.value = false;
@@ -32,24 +46,18 @@ async function refresh() {
 }
 
 onMounted(() => void refresh());
-onUnmounted(() => healthRequest?.abort());
+onUnmounted(() => {
+  requestAbort?.abort();
+  if (hideTimer) clearTimeout(hideTimer);
+});
 </script>
 
 <template>
-  <section class="health-panel" aria-label="后端状态">
-    <div aria-live="polite">
-      <p class="health-label">
-        <span class="health-indicator"
-          :data-state="pending ? 'pending' : health?.database_ready ? 'ready' : 'attention'"
-          aria-hidden="true"></span>
-        {{ label }}
-      </p>
-      <template v-if="health && !pending">
-        <p>{{ health.database_ready ? '数据库已就绪' : '数据库尚未就绪' }}</p>
-        <p>{{ health.model_configured ? '问答和向量模型配置已填写' : '请检查问答和向量模型配置' }}</p>
-      </template>
-      <p v-if="errorMessage">{{ errorMessage }}</p>
+  <Transition name="health-toast">
+    <div v-if="visible" class="health-toast" :data-kind="kind" role="status">
+      <span class="health-toast-dot" aria-hidden="true"></span>
+      <span class="health-toast-text">{{ message }}</span>
+      <button class="health-toast-close" type="button" aria-label="关闭状态提示" @click="visible = false">×</button>
     </div>
-    <button class="button button--small" type="button" :disabled="pending" @click="refresh">刷新状态</button>
-  </section>
+  </Transition>
 </template>

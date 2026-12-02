@@ -14,30 +14,26 @@ const sections = [
 
 <template>
   <div class="app-shell app-shell--tech">
-    <aside class="sidebar">
+    <header class="top-bar">
       <RouterLink to="/" class="brand" aria-label="课程资料智能问答系统首页">
-        <img :src="campusMark" class="brand-mark" alt="" width="120" height="120" />
-        <span class="brand-name">
-          <span>课程资料</span>
-          <span>智能问答系统</span>
-        </span>
+        <img :src="campusMark" class="brand-mark" alt="" width="44" height="44" />
+        <span class="brand-name">课程资料智能问答系统</span>
       </RouterLink>
-
       <nav class="site-nav" aria-label="主导航">
         <RouterLink v-for="section in sections" :key="section.path" :to="section.path">
           {{ section.label }}
         </RouterLink>
       </nav>
-
-      <HealthPanel />
-    </aside>
+    </header>
 
     <main class="main-area" id="main-content">
       <div v-if="$route.path !== '/'" class="workspace-context">
         <span>当前课程</span>
-        <strong>{{ workspace.course?.name ?? '未选择' }}</strong>
+        <strong>{{ workspace?.course?.name ?? '未选择' }}</strong>
       </div>
       <RouterView />
     </main>
+
+    <HealthPanel />
   </div>
 </template>

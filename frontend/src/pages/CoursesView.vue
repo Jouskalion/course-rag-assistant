@@ -315,7 +315,6 @@ async function submit() {
 
     <div class="tech-hero-copy">
       <h1 id="course-hero-title">WELCOME! <span>欢迎来到课程资料智能问答系统</span></h1>
-      <p>上传课程 PDF，系统自动解析、切分并向量化；资料就绪后即可在课程范围内检索与提问。</p>
     </div>
 
     <ul class="tech-cards" aria-label="快捷入口">
