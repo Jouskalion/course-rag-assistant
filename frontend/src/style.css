@@ -149,8 +149,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .app-shell--tech .button--card:hover:not(:disabled)::before { border-color: #0a0a0c; background: #0a0a0c; }
 .app-shell--tech .button--card:disabled { color: var(--muted); }
 .app-shell--tech .button--card:disabled::before { border-color: var(--line); background: var(--surface-soft); }
-.app-shell--tech .course-dialog input, .app-shell--tech .course-dialog textarea { background: var(--surface-muted); }
-
 /* 左侧纯图标导航栏，悬停或键盘聚焦时显示文字提示。 */
 .icon-rail {
   position: fixed;
@@ -856,35 +854,73 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .request-error small { display: block; margin-block-start: .375rem; font-size: var(--text-meta); }
 .request-error .button { margin-block-start: var(--space-sm); }
 
+/* 课程新建/编辑/删除对话框：深色浮层、聚焦光圈、入场动画。 */
 .course-dialog {
-  width: min(calc(100% - 2rem), 34rem);
+  width: min(calc(100% - 2rem), 30rem);
   max-height: calc(100% - 2rem);
-  padding: var(--panel-padding);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: 1.625rem 1.75rem 1.5rem;
+  border: 1px solid #45464b;
+  border-radius: 1.25rem;
+  background: #202126;
   color: inherit;
   overflow-wrap: anywhere;
-  box-shadow: var(--shadow-dialog);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 6%);
 }
-.course-dialog::backdrop { background: var(--backdrop); }
-.course-dialog h2 { margin-block-end: var(--space-md); font-size: var(--text-section); }
-.course-dialog label { display: block; margin-block-end: var(--space-xs); font-weight: 600; }
+.course-dialog[open] { animation: dialog-in 280ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(16px) scale(.97); }
+}
+.course-dialog::backdrop { background: rgb(8 9 12 / 62%); backdrop-filter: blur(3px); }
+.course-dialog h2 { margin-block-end: .625rem; font-size: 1.25rem; font-weight: 650; letter-spacing: .02em; }
+.course-dialog p { margin: 0 0 .5rem; line-height: 1.65; }
+.course-dialog label {
+  display: flex;
+  align-items: baseline;
+  gap: .4rem;
+  margin-block: 1rem .4375rem;
+  color: var(--muted);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.course-dialog label .muted { font-weight: 400; }
 .course-dialog input, .course-dialog textarea {
   width: 100%;
-  min-height: 2.875rem;
-  padding: .5625rem .75rem;
-  color: inherit;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
+  min-height: 2.75rem;
+  padding: .5625rem .875rem;
+  color: #e9eaee;
+  border: 1px solid #45464b;
+  border-radius: .75rem;
+  background: #17181c;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
 }
-.course-dialog textarea { display: block; resize: vertical; }
+.course-dialog input:focus, .course-dialog textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.course-dialog textarea { display: block; min-height: 6.5rem; resize: vertical; }
 .course-dialog [aria-invalid="true"] { border-color: var(--danger); }
-.field-hint { margin: .25rem 0 var(--space-sm); color: var(--muted); font-size: var(--text-meta); }
+/* 字符计数 / 错误提示：右对齐小字，等宽数字不跳动。 */
+.field-hint {
+  margin: .375rem 0 0;
+  color: var(--muted);
+  font-size: .75rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
 .field-error { color: var(--danger); }
 .course-dialog .request-error { margin-block-start: var(--space-sm); }
-.dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-xs); margin-block-start: var(--space-lg); }
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .625rem;
+  margin-block-start: 1.375rem;
+  padding-block-start: 1.125rem;
+  border-block-start: 1px solid #35363c;
+}
+.dialog-actions .button { min-width: 6.25rem; }
 
 @media (max-width: 64rem) {
   .course-grid { grid-template-columns: 1fr; }
@@ -1164,13 +1200,14 @@ textarea.chat-input { resize: vertical; }
   /* 底部图标栏不显示滑出的文字提示 */
   .rail-tip { display: none; }
 
-  /* 左侧图标栏 → 底部悬浮图标栏：宽度只包住图标本身，水平居中。 */
+  /* 底部悬浮图标栏：左右锚定 + margin auto 居中，不依赖 transform，杜绝偏移。 */
   .icon-rail {
     inset-block: auto 0;
-    left: 50%;
-    transform: translateX(-50%);
+    inset-inline: 0;
+    transform: none;
     flex-direction: row;
     width: max-content;
+    margin-inline: auto;
     padding: .375rem .5rem;
     border-inline-end: 0;
     border-block-start: 1px solid var(--line);
@@ -1193,7 +1230,8 @@ textarea.chat-input { resize: vertical; }
   /* 课程菱形缩小；地图高度按手机可视高度（svh）扣掉底部导航即可，
      消除页面下侧大块空白。 */
   .level-map { min-height: calc(100svh - 7rem); }
-  .level-track { gap: clamp(.6rem, 3vw, .9rem); padding: .75rem; }
+  /* 每页 3 门 + 新建共 4 颗；间距放宽避免菱形相撞。 */
+  .level-track { gap: clamp(1.4rem, 4.5vw, 1.8rem); padding: .75rem; }
   .level-map--open .level-track { transform: translateY(-2.25rem); }
   .level-diamond { inline-size: 4.1rem; block-size: 4.1rem; }
   .level-name { inline-size: 2.9rem; font-size: .75rem; }
@@ -1203,9 +1241,4 @@ textarea.chat-input { resize: vertical; }
   .node-action--detail { top: -.6rem; right: -.6rem; transform: translate(.9rem, -.9rem) scale(.5); }
   .node-action--edit { bottom: -.6rem; right: -.6rem; transform: translate(.9rem, .9rem) scale(.5); }
   .node-action--delete { bottom: -.6rem; left: -.6rem; transform: translate(-.9rem, .9rem) scale(.5); }
-
-  /* 触屏设备没有悬停：四个操作图标常显（缩小版）。 */
-  @media (hover: none) {
-    .node-action { opacity: 1; transform: translate(0, 0); pointer-events: auto; }
-  }
 }

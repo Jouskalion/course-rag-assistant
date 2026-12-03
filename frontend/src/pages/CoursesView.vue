@@ -14,7 +14,7 @@ const isMobile = ref(mobileQuery.matches);
 const onMobileChange = (event: MediaQueryListEvent) => { isMobile.value = event.matches; };
 mobileQuery.addEventListener('change', onMobileChange);
 onUnmounted(() => mobileQuery.removeEventListener('change', onMobileChange));
-const pageSize = computed(() => (isMobile.value ? 4 : 7));
+const pageSize = computed(() => (isMobile.value ? 3 : 7));
 const workspace = useWorkspace();
 
 // 书架交互已改为：点菱形直接选择当前课程；详情仅通过「详情」图标展开。
