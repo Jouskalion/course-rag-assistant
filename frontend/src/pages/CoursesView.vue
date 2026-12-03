@@ -182,7 +182,7 @@ function openDetail(event: MouseEvent, item: KnowledgeBase) {
 
 function selectCurrent(item: KnowledgeBase) {
   workspace.selectCourse(item);
-  showNotice(`已选择课程「${item.name}」。`);
+  showNotice(`已选择课程 ${item.name}。`);
 }
 
 // 吊坠式排布：上下交替（一上一下不连续），幅度按课程 id 哈希随机，
@@ -374,7 +374,9 @@ async function submit() {
   </transition>
 
   <transition name="toast">
-    <div v-if="notice" class="action-toast" role="status">{{ notice }}</div>
+    <div v-if="notice" class="action-toast" role="status">
+      <span class="action-toast-check" aria-hidden="true">✓</span>{{ notice }}
+    </div>
   </transition>
 
   <dialog ref="dialog" class="course-dialog" aria-labelledby="dialog-title" @cancel="preventCloseWhileSaving">

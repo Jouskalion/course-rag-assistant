@@ -866,12 +866,15 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .side-panel-enter-from, .side-panel-leave-to { opacity: 0; transform: translateX(1.5rem); }
 .side-panel-enter-to, .side-panel-leave-from { opacity: 1; transform: translateX(0); }
 .detail-close:hover { color: var(--ink); border-color: var(--control-line); }
-/* 右上角操作结果弹窗（课程已创建等），5 秒自动消失。 */
+/* 右上角操作结果弹窗（课程已创建等），5 秒自动消失；左侧绿色发光打勾同后端已连接的成功标识。 */
 .action-toast {
   position: fixed;
   top: 1rem;
   right: 1rem;
   z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
   max-width: min(24rem, calc(100vw - 2rem));
   padding: .625rem .875rem;
   border: 1px solid var(--accent-line);
@@ -881,6 +884,12 @@ html:has(.app-shell--tech) { background: #1f2023; }
   color: #e6e8ee;
   font-size: var(--text-status);
   overflow-wrap: anywhere;
+}
+.action-toast-check {
+  flex: none;
+  color: var(--success);
+  font-weight: 700;
+  text-shadow: 0 0 6px var(--success);
 }
 .toast-enter-active, .toast-leave-active { transition: opacity 220ms ease-out, transform 220ms ease-out; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(-.5rem); }
