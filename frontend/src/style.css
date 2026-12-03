@@ -943,7 +943,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   height: calc(var(--ds) * .7071);
   transform: translate(-50%, -50%) rotate(45deg);
   border: 1px solid #45464b;
-  border-radius: .75rem;
+  border-radius: .375rem;
   background: #202126;
   box-shadow: 0 24px 64px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 6%);
 }
@@ -971,26 +971,29 @@ html:has(.app-shell--tech) { background: #1f2023; }
   width: calc(var(--ds) * .58);
   height: var(--ds);
 }
-/* 弹窗右上角关闭按钮，替代原「取消」按钮。 */
+/* 弹窗内上角尖处的 × 关闭小菱形：与底部 ✔ 上下对称，同样留缝隙；
+   悬停向内加一圈浅色边框。 */
 .course-dialog .dialog-close {
   position: absolute;
-  top: .875rem;
-  right: .875rem;
-  inline-size: 2rem;
-  block-size: 2rem;
+  top: 1.25rem;
+  left: 50%;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid #45464b;
-  border-radius: .5rem;
-  background: transparent;
+  border: 1.5px solid #45464b;
+  border-radius: .375rem;
+  background: #17181c;
   color: var(--muted);
-  font-size: 1.25rem;
+  font-size: 1.05rem;
   line-height: 1;
   cursor: pointer;
-  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+  transform: translateX(-50%) rotate(45deg);
+  transition: box-shadow 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out, opacity 180ms ease-out;
 }
-.course-dialog .dialog-close:hover:not(:disabled) { background: #f2f2f4; color: #0b0b0e; border-color: #f2f2f4; }
+.course-dialog .dialog-close span { display: block; transform: rotate(-45deg); }
+.course-dialog .dialog-close:hover:not(:disabled) { color: #e9eaee; border-color: #6a6c73; box-shadow: inset 0 0 0 2px #6a6c73; }
 .course-dialog .dialog-close:disabled { opacity: .4; cursor: not-allowed; }
 .course-dialog h2 { margin-block-end: .375rem; font-size: 1.1875rem; font-weight: 450; letter-spacing: .02em; text-align: center; }
 .course-dialog p { margin: 0 0 .5rem; font-weight: 350; line-height: 1.65; text-align: center; }
@@ -1040,22 +1043,23 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .course-dialog [aria-invalid="true"] { border-color: var(--danger); }
 .field-error { color: var(--danger); }
 .course-dialog .request-error { margin-block-start: var(--space-sm); }
-/* 菱形内部底角尖处的 ✔ 提交小菱形：白底黑边，悬停反色；
-   旋转 45° 后其外接框底边中点恰好是大菱形的下角尖。 */
+/* 菱形内部底角尖处的 ✔ 提交小菱形：白底黑边；上移留出与大菱形下角尖的缝隙；
+   悬停不反色，向内加一圈黑边框形成立体感。 */
 .dialog-diamond-submit {
   position: absolute;
-  bottom: 0;
+  bottom: 1.25rem;
   left: 50%;
   inline-size: 3.25rem;
   block-size: 3.25rem;
   padding: 0;
   border: 2px solid #0a0a0c;
-  border-radius: .5rem;
+  border-radius: .375rem;
   background: #ffffff;
   color: #0a0a0c;
   cursor: pointer;
   transform: translateX(-50%) rotate(45deg);
-  transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out, opacity 180ms ease-out;
+  transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out,
+    box-shadow 180ms ease-out, opacity 180ms ease-out;
 }
 .dialog-diamond-submit span {
   display: block;
@@ -1064,7 +1068,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   font-weight: 500;
   line-height: 1;
 }
-.dialog-diamond-submit:hover:not(:disabled) { background: #0a0a0c; border-color: #0a0a0c; color: #ffffff; }
+.dialog-diamond-submit:hover:not(:disabled) { box-shadow: inset 0 0 0 3px #0a0a0c; }
 .dialog-diamond-submit:disabled { opacity: .4; cursor: not-allowed; }
 /* 通用弹窗动作区（资料/问答等对话框仍在使用）。 */
 .dialog-actions {

@@ -371,7 +371,7 @@ async function submit() {
   <dialog ref="dialog" class="course-dialog" aria-labelledby="dialog-title" @cancel="preventCloseWhileSaving">
     <form v-if="action" @submit.prevent="submit" novalidate>
       <button type="button" class="dialog-close" aria-label="关闭" :disabled="saving"
-        @click="dialog?.close()">×</button>
+        @click="dialog?.close()"><span aria-hidden="true">×</span></button>
       <div class="dialog-fields">
         <h2 id="dialog-title">{{ dialogTitle }}</h2>
       <template v-if="action.kind === 'delete'">
