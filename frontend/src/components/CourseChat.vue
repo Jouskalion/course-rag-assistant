@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { listAllDocuments } from '../api/documents';
-import type { Conversation, ConversationCreate, ConversationList, Document } from '../api/generated';
+import type { Conversation, ConversationCreate, ConversationList, Document, KnowledgeBase } from '../api/generated';
+import { listKnowledgeBases } from '../api/knowledgeBases';
 import { assertConversation, listConversations } from '../api/qa';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import { useQaWrites } from '../stores/qaWrites';
@@ -40,6 +41,51 @@ const canCreate = computed(() => !!documents.data.value && !documents.pending.va
   && (scope.value === 'all' ? eligible.value.length > 0
     : selectedDocuments.value.length > 0 && selectedDocuments.value.length <= maxSelectedDocuments));
 let submittedWithSelection: string | null | undefined;
+
+// 侧栏顶部的课程切换：读取全部课程，点切换图标弹出课程菜单，选中即切换当前课程。
+const courses = ref<KnowledgeBase[]>([]);
+const coursesPending = ref(false);
+const coursesError = ref(false);
+const courseMenuOpen = ref(false);
+const courseBar = ref<HTMLElement | null>(null);
+
+async function readCourses() {
+  coursesPending.value = true;
+  coursesError.value = false;
+  try {
+    const collected: KnowledgeBase[] = [];
+    for (let number = 1; ; number++) {
+      const result = await listKnowledgeBases(number, 100);
+      collected.push(...result.items);
+      const last = Math.max(1, Math.ceil(result.total / 100));
+      if (number >= last) break;
+    }
+    courses.value = collected;
+  } catch {
+    coursesError.value = true;
+  } finally {
+    coursesPending.value = false;
+  }
+}
+
+function toggleCourseMenu() {
+  courseMenuOpen.value = !courseMenuOpen.value;
+  if (courseMenuOpen.value && !courses.value.length && !coursesPending.value && !coursesError.value) void readCourses();
+}
+
+function pickCourse(course: KnowledgeBase) {
+  courseMenuOpen.value = false;
+  if (course.id !== workspace.knowledgeBaseId) workspace.selectCourse(course);
+}
+
+function closeCourseMenu(event: MouseEvent) {
+  if (courseMenuOpen.value && courseBar.value && !courseBar.value.contains(event.target as Node)) courseMenuOpen.value = false;
+}
+
+onMounted(() => document.addEventListener('click', closeCourseMenu));
+onBeforeUnmount(() => document.removeEventListener('click', closeCourseMenu));
+// 课程列表有变更（新建/删除课程）时刷新切换菜单的数据。
+watch(() => workspace.courseListRevision, () => { void readCourses(); });
 
 async function readConversations(nextPage = page.value) {
   const keepData = nextPage === page.value;
@@ -175,12 +221,26 @@ onMounted(() => {
     <RequestError v-if="conversationWrite?.phase === 'rejected' && !editing" :error="conversationWrite.error" />
     <div class="chat-layout">
       <section class="panel chat-side" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
-        <!-- 顶部：整行圆角胶囊“开启新对话”按钮（截图风格）。 -->
+        <!-- 顶部：当前课程名 + 右侧切换课程图标按钮（弹出课程菜单）。 -->
         <h2 id="chat-conversations-heading" class="visually-hidden">会话</h2>
-        <button class="chat-new" type="button" :disabled="writeLocked" @click="startNew()">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
-          开启新对话
-        </button>
+        <div ref="courseBar" class="chat-course-bar">
+          <span class="chat-course-name" :title="workspace.course?.name">{{ workspace.course?.name }}</span>
+          <button class="chat-course-switch" type="button" aria-label="切换课程" title="切换课程"
+            :aria-expanded="courseMenuOpen" @click.stop="toggleCourseMenu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16l-4-4 4-4M17 8l4 4-4 4M3 12h18" /></svg>
+          </button>
+          <div v-if="courseMenuOpen" class="chat-course-menu" role="menu" aria-label="选择课程">
+            <p v-if="coursesPending" class="chat-course-note" role="status">正在加载课程…</p>
+            <p v-else-if="coursesError" class="chat-course-note">课程列表读取失败。
+              <button class="button button--small" type="button" @click="readCourses">重试</button>
+            </p>
+            <button v-else-if="!courses.length" class="chat-course-note" type="button" @click="readCourses">暂无课程，点击重试</button>
+            <button v-else v-for="item in courses" :key="item.id" class="chat-course-option" type="button" role="menuitem"
+              :aria-pressed="item.id === workspace.knowledgeBaseId" :title="item.name" @click="pickCourse(item)">
+              {{ item.name }}
+            </button>
+          </div>
+        </div>
         <p v-if="conversations.pending.value && !conversations.data.value" class="panel-message" role="status">正在加载会话…</p>
         <RequestError v-else-if="conversations.error.value" :error="conversations.error.value" unavailable-message="会话接口尚未实现（HTTP 501）。">
           <button class="button button--small" type="button" @click="readConversations()">重新加载</button>
@@ -203,6 +263,11 @@ onMounted(() => {
             <button class="button button--small" type="button" :disabled="page >= pageCount || conversations.pending.value" @click="readConversations(page + 1)">下一页</button>
           </nav>
         </template>
+        <!-- 底部：整行圆角胶囊“开启新对话”按钮。 -->
+        <button class="chat-new" type="button" :disabled="writeLocked" @click="startNew()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
+          开启新对话
+        </button>
       </section>
 
       <ConversationChat v-if="workspace.conversationId" :key="workspace.conversationId" :course-id="courseId"

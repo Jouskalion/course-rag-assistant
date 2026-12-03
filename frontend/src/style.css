@@ -1530,11 +1530,104 @@ html:has(.app-shell--tech) { background: #1f2023; }
 
 .chat-workspace, .chat-layout { display: grid; gap: var(--space-lg); }
 .chat-layout { grid-template-columns: 13rem minmax(0, 1fr); align-items: start; }
+/* 对话页贴边：去掉 main-area 的左内边距，侧栏面板左缘正好齐平图标栏右缘（3.5rem），
+   会话条目才能占满从图标栏边开始的整行。仅桌面端（图标栏在左侧）生效。 */
+@media (min-width: 640px) {
+  .main-area:has(.chat-layout) { padding-inline-start: 0; }
+}
 /* 对话页侧栏（截图风格）：顶部整行圆角胶囊“开启新对话”，下方纯文本会话列表。
    侧栏左右内边距去掉，让按钮和会话条目占满整行；内部元素自带边距。 */
 .chat-side { display: flex; flex-direction: column; gap: var(--space-sm); padding-inline: 0; }
 .chat-side .panel-message, .chat-side .pagination, .chat-side .request-error { padding-inline: .625rem; }
 .chat-new { margin-inline: .5rem; width: calc(100% - 1rem); }
+/* 顶部课程栏：课程名 + 右侧切换课程图标按钮，点图标弹出课程菜单。 */
+.chat-course-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  padding-inline: .5rem;
+}
+.chat-course-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: var(--text-body);
+  font-weight: 500;
+}
+.chat-course-switch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.chat-course-switch svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chat-course-switch:hover { color: var(--accent-dark); background: var(--surface-soft); }
+.chat-course-menu {
+  position: absolute;
+  top: calc(100% + .25rem);
+  inset-inline-start: .5rem;
+  z-index: 40;
+  display: grid;
+  gap: .125rem;
+  min-width: 10rem;
+  max-width: calc(100% - 1rem);
+  max-height: 16rem;
+  padding: .25rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+.chat-course-option {
+  display: block;
+  width: 100%;
+  padding: .375rem .5rem;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-body);
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chat-course-option:hover { background: var(--surface-muted); }
+.chat-course-option[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); }
+.chat-course-note {
+  display: block;
+  margin: 0;
+  padding: .375rem .5rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-status);
+  text-align: start;
+}
+.chat-course-note .button { margin-block-start: .25rem; }
 .visually-hidden {
   position: absolute;
   width: 1px;
