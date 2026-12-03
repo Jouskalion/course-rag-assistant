@@ -95,8 +95,8 @@ async function clearBatch() {
 
 <template>
   <!-- 隐藏的文件输入框常驻（侧边栏“上传课程资料”按钮通过 openFilePicker 触发）；
-       有待处理批次时才显示上传批次面板。 -->
-  <input ref="fileInput" type="file" accept=".pdf,application/pdf" multiple hidden @change="chooseFiles" />
+       注意不能用 display:none/hidden——Chrome 会因此拒绝弹出文件选择框，须用视觉隐藏。 -->
+  <input ref="fileInput" type="file" accept=".pdf,application/pdf" multiple class="visually-hidden-input" @change="chooseFiles" />
   <section v-if="batch.length" class="panel" aria-labelledby="upload-heading">
     <div class="panel-heading">
       <h2 id="upload-heading">上传资料</h2>

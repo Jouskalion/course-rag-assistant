@@ -342,7 +342,7 @@ function formatFileSize(bytes: number) {
 
 <template>
   <div class="documents-stack">
-    <UploadQueue :course-id="courseId" :import-statuses="uploadStatuses" :deleted-documents="deletedDocuments"
+    <UploadQueue ref="uploadPanel" :course-id="courseId" :import-statuses="uploadStatuses" :deleted-documents="deletedDocuments"
       @inspect="selectDocument" />
     <p v-if="deleteNotice" class="notice" role="status">{{ deleteNotice }}</p>
     <RequestError v-if="discovery.error.value" :error="discovery.error.value"

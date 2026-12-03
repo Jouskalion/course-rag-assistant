@@ -68,6 +68,17 @@
 }
 
 * { box-sizing: border-box; }
+/* 文件输入框的视觉隐藏：不脱离可交互判定，display:none 会让 Chrome 拒绝弹出选择框。 */
+.visually-hidden-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 /* 极简滚动条：细条、透明轨道，全站统一（Firefox 走 scrollbar-width/color）。 */
 * { scrollbar-width: thin; scrollbar-color: #3f4147 transparent; }
 ::-webkit-scrollbar { inline-size: 8px; block-size: 8px; }
@@ -1117,8 +1128,8 @@ html:has(.app-shell--tech) { background: #1f2023; }
 /* 左列为二级菜单栏（定宽），右列资料详情占满剩余空间。 */
 .documents-layout { grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr); align-items: start; }
 
-/* 资料页左侧二级菜单栏：底色与右侧区分，整栏贴住视口底部；顶部课程名+刷新图标，
-   中间资料条目独立滚动，上传按钮固定在最底部。 */
+/* 资料页左侧二级菜单栏：与一级菜单（图标栏）一致，完全平铺不加框；
+   整栏贴住视口底部，资料条目独立滚动，上传按钮固定在最底部。 */
 .doc-sidebar {
   position: sticky;
   top: 2.125rem;
@@ -1127,10 +1138,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
   gap: var(--space-sm);
   height: calc(100vh - 2.125rem); /* 从内容顶边一直贴到视口最底 */
   min-width: 0;
-  padding: var(--panel-padding);
-  padding-block-end: 0; /* 上传按钮要贴住底边，去掉底部内边距 */
-  border-radius: var(--radius);
-  background: var(--surface-muted);
 }
 .doc-sidebar-head {
   display: flex;
