@@ -27,7 +27,7 @@ const page = ref(1);
 const list = ref<KnowledgeBaseList | null>(null);
 const listPending = ref(true);
 const listError = ref<Error | null>(null);
-const lastPage = computed(() => Math.max(1, Math.ceil((list.value?.total ?? 0) / pageSize)));
+const lastPage = computed(() => Math.max(1, Math.ceil((list.value?.total ?? 0) / pageSize.value)));
 
 const detailPending = ref(false);
 const detailError = ref<Error | null>(null);
@@ -57,9 +57,9 @@ async function loadCourses(targetPage = page.value): Promise<boolean> {
   listPending.value = true;
   listError.value = null;
   try {
-    const result = await listKnowledgeBases(targetPage, pageSize, controller.signal);
+    const result = await listKnowledgeBases(targetPage, pageSize.value, controller.signal);
     if (controller.signal.aborted || revision !== workspace.courseListRevision) return false;
-    const finalPage = Math.max(1, Math.ceil(result.total / pageSize));
+    const finalPage = Math.max(1, Math.ceil(result.total / pageSize.value));
     if (targetPage > finalPage) {
       return await loadCourses(finalPage);
     }
