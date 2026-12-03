@@ -94,7 +94,7 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     const input = await command('DOM.querySelector', { nodeId: dom.root.nodeId, selector: 'input[type=file]' });
     await command('DOM.setFileInputFiles', { nodeId: input.nodeId, files: [file] });
     await clickText('上传所选文件');
-    await wait(() => evaluate('[...document.querySelectorAll(".doc-menu-item")].some(el=>el.textContent.includes("browser-lab.pdf"))'), 'uploaded document in the sidebar menu');
+    await wait(() => evaluate('[...document.querySelectorAll(".doc-tile")].some(el=>el.textContent.includes("browser-lab.pdf"))'), 'uploaded document in the sidebar menu');
     await clickText('课程问答');
     await clickText('新建会话');
     await click('dialog[open] button[type=submit]');

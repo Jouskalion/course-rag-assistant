@@ -6,12 +6,8 @@ const workspace = useWorkspace();
 </script>
 
 <template>
-  <template v-if="workspace.knowledgeBaseId">
-    <div class="page-heading">
-      <h1>课程：{{ workspace.course?.name }}</h1>
-    </div>
-    <CourseDocuments :key="workspace.knowledgeBaseId" :course-id="workspace.knowledgeBaseId" />
-  </template>
+  <CourseDocuments v-if="workspace.knowledgeBaseId" :key="workspace.knowledgeBaseId"
+    :course-id="workspace.knowledgeBaseId" :course-name="workspace.course?.name ?? ''" />
   <section v-else class="panel">
     <div class="empty-state">
       <p>您需要先进入课程。</p>

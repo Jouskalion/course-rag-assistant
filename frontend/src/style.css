@@ -1115,32 +1115,26 @@ html:has(.app-shell--tech) { background: #1f2023; }
 
 .documents-stack, .documents-layout { display: grid; gap: var(--space-lg); }
 /* 左列为二级菜单栏（定宽），右列资料详情占满剩余空间。 */
-.documents-layout { grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); align-items: start; }
+.documents-layout { grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr); align-items: start; }
 
-/* 资料页左侧二级菜单栏：顶部标题+刷新图标，中间资料名列表，底部上传按钮。 */
+/* 资料页左侧二级菜单栏：无边框，占满纵向；顶部课程名+刷新图标，
+   中间资料网格独立滚动，底部上传按钮固定。 */
 .doc-sidebar {
   position: sticky;
-  top: 1rem;
+  top: 2.125rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  max-height: calc(100vh - 2rem);
+  height: calc(100vh - 5.625rem); /* 视口高减 main-area 上下留白（2.125rem + 3.5rem） */
   min-width: 0;
-  padding: var(--panel-padding);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-panel);
 }
 .doc-sidebar-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-xs);
-  padding-block-end: var(--space-xs);
-  border-block-end: 1px solid var(--line);
 }
-.doc-sidebar-head h2 { font-size: var(--text-section); font-weight: 600; }
+.doc-course-title { font-size: var(--text-section); font-weight: 600; overflow-wrap: anywhere; }
 .doc-icon-button {
   display: inline-flex;
   align-items: center;
@@ -1166,29 +1160,48 @@ html:has(.app-shell--tech) { background: #1f2023; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.doc-sidebar-body {
+.doc-grid-wrap {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  overflow: auto;
+  overflow-y: auto;
 }
-.doc-menu { display: grid; gap: .125rem; margin: 0; padding: 0; list-style: none; }
-.doc-menu-item {
+/* 资料网格：资源管理器风格，两列；图标在上，文件名在下（超长省略号）。 */
+.doc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.doc-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .375rem;
   width: 100%;
-  padding: .5rem .625rem;
+  padding: .625rem .375rem .5rem;
   border: 0;
   border-radius: var(--radius-control);
   background: none;
   color: var(--ink);
-  text-align: start;
   font: inherit;
-  overflow-wrap: anywhere;
   cursor: pointer;
 }
-.doc-menu-item:hover:not(:disabled) { background: var(--surface-muted); }
-.doc-menu-item[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
+.doc-tile:hover:not(:disabled) { background: var(--surface-muted); }
+.doc-tile[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
+.doc-tile-icon { width: 3.25rem; height: 3.25rem; }
+.doc-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-meta);
+}
 .doc-sidebar-empty { color: var(--muted); font-size: var(--text-status); }
 .doc-upload-button {
   display: flex;

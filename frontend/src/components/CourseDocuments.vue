@@ -15,7 +15,7 @@ import PdfViewer from './PdfViewer.vue';
 import RequestError from './RequestError.vue';
 import UploadQueue from './UploadQueue.vue';
 
-const props = defineProps<{ courseId: string }>();
+const props = defineProps<{ courseId: string; courseName: string }>();
 const courseId = props.courseId;
 const pageSize = 20;
 const chunkPageSize = 20;
@@ -359,16 +359,17 @@ function formatFileSize(bytes: number) {
     </RequestError>
 
     <div class="documents-layout">
-      <!-- 左侧二级菜单栏：资料名列表；顶部刷新图标，底部上传按钮。 -->
-      <aside class="doc-sidebar" aria-labelledby="doc-sidebar-heading" :aria-busy="list.pending.value">
+      <!-- 左侧二级菜单栏：顶部课程名+刷新图标；资料以“图标在上、文件名在下”的
+           双列网格展示（资源管理器风格），整列占满纵向并独立滚动；底部上传按钮固定。 -->
+      <aside class="doc-sidebar" :aria-busy="list.pending.value">
         <div class="doc-sidebar-head">
-          <h2 id="doc-sidebar-heading">课程资料</h2>
+          <h2 class="doc-course-title">已进入课程： {{ props.courseName }}</h2>
           <button class="doc-icon-button" type="button" title="刷新列表" aria-label="刷新列表"
             :disabled="list.pending.value" @click="refreshVisibleDocuments">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
           </button>
         </div>
-        <div class="doc-sidebar-body">
+        <div class="doc-grid-wrap">
           <p v-if="list.pending.value && !list.data.value" class="panel-message" role="status">正在加载资料…</p>
           <RequestError v-else-if="list.error.value" :error="list.error.value"
             unavailable-message="资料列表接口尚未实现（HTTP 501）。">
@@ -376,11 +377,19 @@ function formatFileSize(bytes: number) {
           </RequestError>
           <template v-else-if="list.data.value">
             <p v-if="!listItems.length" class="doc-sidebar-empty">暂无资料，可点击下方按钮上传 PDF。</p>
-            <ul v-else class="doc-menu">
+            <ul v-else class="doc-grid">
               <li v-for="item in listItems" :key="item.id">
-                <button class="doc-menu-item" type="button" :aria-pressed="selectedId === item.id"
+                <button class="doc-tile" type="button" :aria-pressed="selectedId === item.id"
                   :title="item.file_name" @click="selectDocument(item.id)">
-                  {{ item.file_name }}
+                  <svg class="doc-tile-icon" viewBox="0 0 48 48" aria-hidden="true">
+                    <path d="M11 5a2 2 0 0 1 2-2h15l9 9v29a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2z"
+                      fill="#f5f6f8" stroke="#b9bdc7" stroke-width="1" />
+                    <path d="M28 3l9 9h-9z" fill="#c9ccd4" />
+                    <rect x="13" y="25" width="20" height="11" rx="2.5" fill="#e05252" />
+                    <text x="23" y="33.2" text-anchor="middle" font-size="8" font-weight="700" fill="#fff"
+                      font-family="Arial, sans-serif">PDF</text>
+                  </svg>
+                  <span class="doc-tile-name">{{ item.file_name }}</span>
                 </button>
               </li>
             </ul>
