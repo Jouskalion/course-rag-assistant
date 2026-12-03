@@ -578,15 +578,26 @@ a { color: var(--accent); }
 .level-map {
   display: flex;
   align-items: center;
-  min-height: calc(100vh - 16rem);
+  min-height: calc(100vh - 14rem);
+  /* 菱形区独立横向滚动，页面本身不再出现横向滚动条；
+     负外边距把滚动容器顶边拉到视口顶端，吊坠线才不会被裁短。 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin-block-start: -2.125rem;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4c52 transparent;
 }
 .level-track {
   display: flex;
   align-items: center;
   gap: clamp(3rem, 6vw, 5.5rem);
-  margin: 0 auto;
+  inline-size: max-content;
+  margin-inline: auto;
   padding: 1rem 1.5rem;
+  transition: transform 420ms cubic-bezier(.22, 1, .36, 1);
 }
+/* 展开课程详情时，整排菱形平滑上移腾出下方空间。 */
+.level-map--open .level-track { transform: translateY(-3.5rem); }
 .level-node {
   position: relative;
   flex: none;
@@ -603,6 +614,34 @@ a { color: var(--accent); }
   transform: translateX(-50%);
   background: linear-gradient(180deg, rgb(120 122 128 / 0%), #5a5b60 14rem, #5a5b60);
 }
+/* 悬停菱形时从四角滑出的圆形图标按钮：详情 / 选择 / 编辑 / 删除。 */
+.node-action {
+  position: absolute;
+  z-index: 3;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid #5b5d63;
+  border-radius: 50%;
+  background: #101114;
+  color: #e6e8ee;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease-out, transform 240ms cubic-bezier(.22, 1, .36, 1),
+    background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+}
+.node-action svg { inline-size: 1.05rem; block-size: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.level-node:hover .node-action,
+.level-node:focus-within .node-action { opacity: 1; transform: translate(0, 0); pointer-events: auto; }
+.node-action:hover { background: #f2f2f4; color: #0b0b0e; border-color: #f2f2f4; }
+/* 各按钮停靠在菱形四角外侧，滑入方向由各自初始偏移决定。 */
+.node-action--detail { top: -.9rem; right: -.9rem; transform: translate(1.2rem, -1.2rem) scale(.5); }
+.node-action--select { top: -.9rem; left: -.9rem; transform: translate(-1.2rem, -1.2rem) scale(.5); }
+.node-action--edit { bottom: -.9rem; right: -.9rem; transform: translate(1.2rem, 1.2rem) scale(.5); }
+.node-action--delete { bottom: -.9rem; left: -.9rem; transform: translate(-1.2rem, 1.2rem) scale(.5); }
+.node-action--delete:hover { background: #ff5f72; color: #ffffff; border-color: #ff5f72; }
 .level-diamond {
   position: relative;
   z-index: 1;

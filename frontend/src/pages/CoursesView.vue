@@ -136,9 +136,14 @@ onUnmounted(() => {
   recentRequest?.abort();
 });
 
-function clickBook(item: KnowledgeBase) {
+function toggleDetail(item: KnowledgeBase) {
   notice.value = '';
-  previewId.value = item.id;
+  previewId.value = previewId.value === item.id ? null : item.id;
+}
+
+function selectCurrent(item: KnowledgeBase) {
+  workspace.selectCourse(item);
+  showNotice(`已选择课程「${item.name}」。`);
 }
 
 // 吊坠式排布：按课程 id 哈希出固定的竖直偏移，让菱形在中线附近"随机"起伏，
@@ -259,13 +264,30 @@ async function submit() {
     <button type="button" class="button button--small" @click="loadCourses()">重试</button>
   </RequestError>
   <template v-else-if="list">
-    <div class="level-map">
+    <div class="level-map" :class="{ 'level-map--open': !!previewId }">
       <div class="level-track">
         <div v-for="item in list.items" :key="item.id" class="level-node" :style="{ '--lift': liftFor(item.id) }">
           <button type="button" class="level-diamond"
             :aria-pressed="item.id === previewId" :title="item.name"
-            @click="clickBook(item)">
+            @click="toggleDetail(item)">
             <span class="level-name">{{ item.name }}</span>
+          </button>
+          <!-- 悬停时从菱形四角滑出的圆形图标按钮 -->
+          <button type="button" class="node-action node-action--detail" title="详情" aria-label="详情"
+            @click="toggleDetail(item)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>
+          </button>
+          <button type="button" class="node-action node-action--select" title="选择" aria-label="选择"
+            @click="selectCurrent(item)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+          </button>
+          <button type="button" class="node-action node-action--edit" title="编辑" aria-label="编辑"
+            @click="openDialog({ kind: 'edit', target: item })">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.5-1L19 8.5 15.5 5 5 15.5z"/></svg>
+          </button>
+          <button type="button" class="node-action node-action--delete" title="删除" aria-label="删除"
+            @click="openDialog({ kind: 'delete', target: item })">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>
           </button>
         </div>
         <div class="level-node">
@@ -288,13 +310,6 @@ async function submit() {
 
   <section v-if="previewId" class="panel course-detail-panel" aria-label="课程信息">
     <button type="button" class="detail-close" aria-label="关闭课程信息" @click="previewId = null">×</button>
-    <div v-if="previewCourse" class="button-group">
-      <button type="button" class="button button--small" :disabled="saving || detailPending || !!detailError"
-        @click="openDialog({ kind: 'edit', target: previewCourse })">编辑</button>
-      <button type="button" class="button button--small button--danger-text"
-        :disabled="saving || detailPending || !!detailError || previewCourse.document_count > 0"
-        @click="openDialog({ kind: 'delete', target: previewCourse })">删除</button>
-    </div>
     <template v-if="previewCourse">
       <p v-if="detailPending" class="panel-message" role="status">…</p>
       <RequestError v-else-if="detailError" :error="detailError">
