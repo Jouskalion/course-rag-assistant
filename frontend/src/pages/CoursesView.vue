@@ -379,24 +379,20 @@ async function submit() {
         <p class="muted">只有没有资料、会话和活动任务的课程可以删除。</p>
       </template>
       <template v-else>
-        <label for="course-name">课程名称</label>
-        <div class="field-wrap">
-          <input id="course-name" v-model="name" type="text" required autofocus :disabled="saving"
-            :aria-invalid="submitted && nameInvalid" aria-describedby="course-name-hint" />
-          <span class="field-count" aria-hidden="true">{{ nameLength }} / 80</span>
+        <div class="field-row">
+          <label for="course-name">名称</label>
+          <div class="field-wrap">
+            <input id="course-name" v-model="name" type="text" required autofocus :disabled="saving"
+              :aria-invalid="submitted && nameInvalid" />
+            <span class="field-count" aria-hidden="true">{{ nameLength }} / 80</span>
+          </div>
         </div>
-        <p v-if="submitted && nameInvalid" id="course-name-hint" class="field-error-msg">
-          去掉首尾空白后，名称须为 1 至 80 个字符。
-        </p>
         <label for="course-description">课程说明 <span class="muted">（可选）</span></label>
         <div class="field-wrap">
           <textarea id="course-description" v-model="description" rows="3" :disabled="saving"
-            :aria-invalid="submitted && descriptionInvalid" aria-describedby="course-description-hint" />
+            :aria-invalid="submitted && descriptionInvalid" />
           <span class="field-count field-count--area" aria-hidden="true">{{ descriptionLength }} / 500</span>
         </div>
-        <p v-if="submitted && descriptionInvalid" id="course-description-hint" class="field-error-msg">
-          说明不能超过 500 个字符。
-        </p>
       </template>
       <RequestError v-if="actionError" :error="actionError" />
       <button type="submit" class="dialog-diamond-submit" :disabled="saving"

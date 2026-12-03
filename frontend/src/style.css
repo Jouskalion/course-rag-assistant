@@ -922,7 +922,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
    ::before 是一块旋转 45° 的正方形深色面（内切于顶部 --ds 区域），
    表单内容保持水平，宽度收在菱形内切矩形内；✔ 小菱形提交按钮挂在菱形正下方。 */
 .course-dialog {
-  --ds: min(48rem, calc(100vh - 6rem), calc(100vw - 2rem)); /* 菱形外接正方形边长 */
+  --ds: min(54rem, calc(100vh - 6rem), calc(100vw - 2rem)); /* 菱形外接正方形边长 */
   position: relative;
   width: var(--ds);
   height: var(--ds);
@@ -970,34 +970,34 @@ html:has(.app-shell--tech) { background: #1f2023; }
   justify-content: center;
   width: calc(var(--ds) * .58);
   height: var(--ds);
+  padding-block-end: 5rem; /* 内容整体上移，给标题上方留白、远离底部 ✔ */
 }
-/* 弹窗内上角尖处的 × 关闭小菱形：与底部 ✔ 上下对称，同样留缝隙；
-   悬停向内加一圈浅色边框。z-index 必须高于 .dialog-fields（同为定位元素，
+/* 弹窗内上角尖处的 × 关闭：无边框纯字符，醒目大号；
+   悬停提亮。z-index 必须高于 .dialog-fields（同为定位元素，
    否则按 DOM 顺序会被它整层盖住、点不到）。 */
 .course-dialog .dialog-close {
   position: absolute;
-  top: 1.25rem;
+  top: .75rem;
   left: 50%;
   z-index: 2;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
   display: grid;
   place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
   padding: 0;
-  border: 1.5px solid #45464b;
-  border-radius: .375rem;
-  background: #17181c;
-  color: var(--muted);
-  font-size: 1.05rem;
+  border: 0;
+  background: transparent;
+  color: #e9eaee;
+  font-size: 1.875rem;
+  font-weight: 300;
   line-height: 1;
   cursor: pointer;
-  transform: translateX(-50%) rotate(45deg);
-  transition: box-shadow 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out, opacity 180ms ease-out;
+  transform: translateX(-50%);
+  transition: color 180ms ease-out, opacity 180ms ease-out;
 }
-.course-dialog .dialog-close span { display: block; transform: rotate(-45deg); }
-.course-dialog .dialog-close:hover:not(:disabled) { color: #e9eaee; border-color: #6a6c73; box-shadow: inset 0 0 0 2px #6a6c73; }
+.course-dialog .dialog-close:hover:not(:disabled) { color: #ffffff; text-shadow: 0 0 12px rgb(255 255 255 / 45%); }
 .course-dialog .dialog-close:disabled { opacity: .4; cursor: not-allowed; }
-.course-dialog h2 { margin-block-end: .375rem; font-size: 1.1875rem; font-weight: 450; letter-spacing: .02em; text-align: center; }
+.course-dialog h2 { margin-block-end: .875rem; font-size: 1.4375rem; font-weight: 450; letter-spacing: .02em; text-align: center; }
 .course-dialog p { margin: 0 0 .5rem; font-weight: 350; line-height: 1.65; text-align: center; }
 .course-dialog label {
   display: flex;
@@ -1022,7 +1022,11 @@ html:has(.app-shell--tech) { background: #1f2023; }
   transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
 }
 /* 字符计数：叠放在输入框内部右侧（textarea 为右下角）。 */
-.field-wrap { position: relative; }
+.field-wrap { position: relative; min-width: 0; }
+/* 名称行：标签与输入框同一行水平排列，输入框占满剩余宽度。 */
+.field-row { display: flex; align-items: center; gap: .875rem; }
+.field-row > label { flex: none; margin-block: 0; }
+.field-row .field-wrap { flex: 1; }
 .field-count {
   position: absolute;
   top: 50%;
@@ -1035,7 +1039,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
   white-space: nowrap;
 }
 .field-count--area { top: auto; bottom: .625rem; transform: none; }
-.field-error-msg { margin: .375rem 0 0; color: var(--danger); font-size: .75rem; }
 .course-dialog input:focus, .course-dialog textarea:focus {
   outline: none;
   border-color: var(--accent);
