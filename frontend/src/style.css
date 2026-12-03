@@ -653,7 +653,21 @@ html:has(.app-shell--tech) { background: #1f2023; }
   transform: translateX(-50%);
   background: linear-gradient(180deg, rgb(120 122 128 / 0%), #5a5b60 14rem, #5a5b60);
 }
-/* 悬停菱形时从四角滑出的圆形图标按钮：详情 / 选择 / 编辑 / 删除。 */
+/* 风铃摇晃层：菱形绕悬挂点（自身顶部）左右摆动后回原位，挂线保持不动。 */
+.level-chime {
+  display: block;
+  transform-origin: 50% 0;
+}
+.level-chime--swing { animation: chime-swing 1.15s cubic-bezier(.36, .07, .19, .97) both; }
+@keyframes chime-swing {
+  0% { transform: rotate(0deg); }
+  18% { transform: rotate(8deg); }
+  42% { transform: rotate(-6.5deg); }
+  64% { transform: rotate(4.5deg); }
+  82% { transform: rotate(-2.5deg); }
+  100% { transform: rotate(0deg); }
+}
+/* 悬停菱形时在右侧旋转出场的圆形图标按钮：详情 / 编辑 / 删除。 */
 .node-action {
   position: absolute;
   z-index: 3;
@@ -668,18 +682,34 @@ html:has(.app-shell--tech) { background: #1f2023; }
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms ease-out, transform 240ms cubic-bezier(.22, 1, .36, 1),
+  /* 隐藏态带负角度旋转，出场时旋回正位，退场再旋回去。 */
+  transform: rotate(-135deg) scale(.4);
+  transition: opacity 220ms ease-out, transform 340ms cubic-bezier(.34, 1.35, .64, 1),
     background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
 }
 .node-action svg { inline-size: 1.05rem; block-size: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .level-node:hover .node-action,
-.level-node:focus-within .node-action { opacity: 1; transform: translate(0, 0); pointer-events: auto; }
+.level-node:focus-within .node-action { opacity: 1; transform: rotate(0deg) scale(1); pointer-events: auto; }
+/* 出场时依次旋转现身，退场则同时旋回消失。 */
+.level-node:hover .node-action--edit,
+.level-node:focus-within .node-action--edit { transition-delay: 55ms; }
+.level-node:hover .node-action--delete,
+.level-node:focus-within .node-action--delete { transition-delay: 110ms; }
 .node-action:hover { background: #f2f2f4; color: #0b0b0e; border-color: #f2f2f4; }
-/* 各按钮停靠在菱形四角外侧，滑入方向由各自初始偏移决定。 */
-.node-action--detail { top: -.9rem; right: -.9rem; transform: translate(1.2rem, -1.2rem) scale(.5); }
-.node-action--edit { bottom: -.9rem; right: -.9rem; transform: translate(1.2rem, 1.2rem) scale(.5); }
-.node-action--delete { bottom: -.9rem; left: -.9rem; transform: translate(-1.2rem, 1.2rem) scale(.5); }
+/* 三个图标沿菱形右缘排成弧线，从上到下：详情 / 编辑 / 删除。 */
+.node-action--detail { top: .75rem; right: -2.4rem; }
+.node-action--edit { top: 50%; margin-block-start: -1.125rem; right: -2.9rem; }
+.node-action--delete { bottom: .75rem; right: -2.4rem; }
 .node-action--delete:hover { background: #ff5f72; color: #ffffff; border-color: #ff5f72; }
+/* 隐形桥接区：图标在菱形外侧，把悬停判定延伸过去，鼠标移向图标时不会中途消失。 */
+.level-node::after {
+  content: "";
+  position: absolute;
+  top: -.5rem;
+  bottom: -.5rem;
+  right: -3rem;
+  width: 3rem;
+}
 .level-diamond {
   position: relative;
   z-index: 1;
@@ -745,11 +775,16 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .level-diamond--add:disabled { opacity: .45; cursor: not-allowed; }
 /* 轮播式分页：左右三角形翻页按钮 + 一页一个圆点。 */
 .level-pager {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 1.25rem;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-lg);
-  margin-block-start: var(--space-md);
+  width: max-content;
+  margin-inline: auto;
 }
 .pager-arrow {
   display: grid;
@@ -1238,7 +1273,9 @@ textarea.chat-input { resize: vertical; }
   .level-plus { font-size: 1.25rem; }
   .node-action { inline-size: 1.9rem; block-size: 1.9rem; }
   .node-action svg { inline-size: .9rem; block-size: .9rem; }
-  .node-action--detail { top: -.6rem; right: -.6rem; transform: translate(.9rem, -.9rem) scale(.5); }
-  .node-action--edit { bottom: -.6rem; right: -.6rem; transform: translate(.9rem, .9rem) scale(.5); }
-  .node-action--delete { bottom: -.6rem; left: -.6rem; transform: translate(-.9rem, .9rem) scale(.5); }
+  .node-action--detail { top: .5rem; right: -1.8rem; }
+  .node-action--edit { top: 50%; margin-block-start: -.95rem; right: -2.2rem; }
+  .node-action--delete { bottom: .5rem; right: -1.8rem; }
+  /* 分页器固定底部时避开悬浮图标栏。 */
+  .level-pager { bottom: 5.25rem; }
 }

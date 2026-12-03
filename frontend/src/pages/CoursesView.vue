@@ -14,7 +14,7 @@ const isMobile = ref(mobileQuery.matches);
 const onMobileChange = (event: MediaQueryListEvent) => { isMobile.value = event.matches; };
 mobileQuery.addEventListener('change', onMobileChange);
 onUnmounted(() => mobileQuery.removeEventListener('change', onMobileChange));
-const pageSize = computed(() => (isMobile.value ? 3 : 7));
+const pageSize = computed(() => (isMobile.value ? 3 : 6));
 const workspace = useWorkspace();
 
 // 书架交互已改为：点菱形直接选择当前课程；详情仅通过「详情」图标展开。
@@ -106,7 +106,10 @@ watch(previewId, id => {
 
 watch(() => workspace.courseListRevision, () => void loadCourses());
 watch(isMobile, () => void loadCourses());
-onMounted(() => void loadCourses());
+onMounted(() => {
+  void loadCourses();
+  swingChime();
+});
 onUnmounted(() => {
   disposed = true;
   listRequest?.abort();
@@ -127,8 +130,24 @@ async function animateToPage(target: number, dir: 1 | -1) {
     slideAnim.value = 'none';
     return;
   }
-  // 内容已在动画隐藏窗口中完成替换，等滑入动画结束后移除动画类。
-  setTimeout(() => { slideAnim.value = 'none'; }, 280);
+  // 内容已在动画隐藏窗口中完成替换，等滑入动画结束后移除动画类并触发风铃摇晃。
+  setTimeout(() => {
+    slideAnim.value = 'none';
+    swingChime();
+  }, 280);
+}
+
+// 风铃摇晃：进入课程页 / 翻页后，菱形像被线吊着的风铃一样左右摆动回原位。
+// 通过先移除再下一帧加回动画类来保证可重复触发。
+const chimeOn = ref(false);
+let chimeTimer: number | undefined;
+function swingChime() {
+  chimeOn.value = false;
+  window.clearTimeout(chimeTimer);
+  window.requestAnimationFrame(() => {
+    chimeOn.value = true;
+    chimeTimer = window.setTimeout(() => { chimeOn.value = false; }, 1900);
+  });
 }
 
 function toggleDetail(item: KnowledgeBase) {
@@ -141,14 +160,15 @@ function selectCurrent(item: KnowledgeBase) {
   showNotice(`已选择课程「${item.name}」。`);
 }
 
-// 吊坠式排布：按课程 id 哈希出固定的竖直偏移，让菱形在中线附近"随机"起伏，
-// 且每次渲染顺序一致不跳动。桌面 ±4rem，手机 ±2rem。
-function liftFor(id: string): string {
+// 吊坠式排布：上下交替（一上一下不连续），幅度按课程 id 哈希随机，
+// 每次渲染顺序一致不跳动。桌面 3~6rem，手机约 ±3.3rem 内。
+function liftFor(id: string, index: number): string {
   const factor = isMobile.value ? 0.55 : 1;
   let hash = 0;
   for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  const step = hash % 15;
-  return `${((step - 7) * factor).toFixed(2)}rem`;
+  const magnitude = (3 + (hash % 4)) * factor;
+  const sign = index % 2 === 0 ? -1 : 1;
+  return `${(sign * magnitude).toFixed(2)}rem`;
 }
 
 type DialogAction = { kind: 'create' } | { kind: 'edit' | 'delete'; target: KnowledgeBase };
@@ -263,14 +283,18 @@ async function submit() {
     <div class="level-map" :class="{ 'level-map--open': !!previewId }">
       <div class="level-track"
         :class="{ 'level-track--anim-next': slideAnim === 'next', 'level-track--anim-prev': slideAnim === 'prev' }">
-        <div v-for="item in list.items" :key="item.id" class="level-node" :style="{ '--lift': liftFor(item.id) }">
-          <button type="button" class="level-diamond"
-            :class="{ 'level-diamond--selected': item.id === workspace.knowledgeBaseId }"
-            :title="item.name"
-            @click="selectCurrent(item)">
-            <span class="level-name">{{ item.name }}</span>
-          </button>
-          <!-- 悬停时从菱形四角滑出的圆形图标按钮 -->
+        <div v-for="(item, index) in list.items" :key="item.id" class="level-node"
+          :style="{ '--lift': liftFor(item.id, index) }">
+          <span class="level-chime" :class="{ 'level-chime--swing': chimeOn }"
+            :style="{ animationDelay: `${index * 70}ms` }">
+            <button type="button" class="level-diamond"
+              :class="{ 'level-diamond--selected': item.id === workspace.knowledgeBaseId }"
+              :title="item.name"
+              @click="selectCurrent(item)">
+              <span class="level-name">{{ item.name }}</span>
+            </button>
+          </span>
+          <!-- 悬停/聚焦时在菱形右侧旋转出场的圆形图标按钮 -->
           <button type="button" class="node-action node-action--detail" title="详情" aria-label="详情"
             @click="toggleDetail(item)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>
@@ -285,11 +309,13 @@ async function submit() {
           </button>
         </div>
         <div class="level-node">
-          <button type="button" class="level-diamond level-diamond--add" aria-label="新建课程" title="新建课程"
-            :disabled="saving"
-            @click="openDialog({ kind: 'create' })">
-            <span class="level-plus" aria-hidden="true">＋</span>
-          </button>
+          <span class="level-chime" :class="{ 'level-chime--swing': chimeOn }">
+            <button type="button" class="level-diamond level-diamond--add" aria-label="新建课程" title="新建课程"
+              :disabled="saving"
+              @click="openDialog({ kind: 'create' })">
+              <span class="level-plus" aria-hidden="true">＋</span>
+            </button>
+          </span>
         </div>
       </div>
     </div>
