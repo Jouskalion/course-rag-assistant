@@ -1117,16 +1117,20 @@ html:has(.app-shell--tech) { background: #1f2023; }
 /* 左列为二级菜单栏（定宽），右列资料详情占满剩余空间。 */
 .documents-layout { grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr); align-items: start; }
 
-/* 资料页左侧二级菜单栏：无边框，占满纵向；顶部课程名+刷新图标，
-   中间资料网格独立滚动，底部上传按钮固定。 */
+/* 资料页左侧二级菜单栏：底色与右侧区分，整栏贴住视口底部；顶部课程名+刷新图标，
+   中间资料条目独立滚动，上传按钮固定在最底部。 */
 .doc-sidebar {
   position: sticky;
   top: 2.125rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  height: calc(100vh - 5.625rem); /* 视口高减 main-area 上下留白（2.125rem + 3.5rem） */
+  height: calc(100vh - 2.125rem); /* 从内容顶边一直贴到视口最底 */
   min-width: 0;
+  padding: var(--panel-padding);
+  padding-block-end: 0; /* 上传按钮要贴住底边，去掉底部内边距 */
+  border-radius: var(--radius);
+  background: var(--surface-muted);
 }
 .doc-sidebar-head {
   display: flex;
@@ -1168,7 +1172,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   gap: var(--space-sm);
   overflow-y: auto;
 }
-/* 资料网格：资源管理器风格，两列；图标在上，文件名在下（超长省略号）。 */
+/* 资料条目：小圆角长方形，文件名内嵌（超长省略号），两列。 */
 .doc-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1180,27 +1184,24 @@ html:has(.app-shell--tech) { background: #1f2023; }
 }
 .doc-tile {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: .375rem;
   width: 100%;
-  padding: .625rem .375rem .5rem;
+  min-height: 2.75rem;
+  padding: .5rem .625rem;
   border: 0;
-  border-radius: var(--radius-control);
-  background: none;
+  border-radius: .25rem;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
+  text-align: start;
   cursor: pointer;
 }
-.doc-tile:hover:not(:disabled) { background: var(--surface-muted); }
+.doc-tile:hover:not(:disabled) { background: var(--surface-soft); }
 .doc-tile[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
-.doc-tile-icon { width: 3.25rem; height: 3.25rem; }
 .doc-tile-name {
-  max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: var(--text-meta);
 }
 .doc-sidebar-empty { color: var(--muted); font-size: var(--text-status); }
 .doc-upload-button {
