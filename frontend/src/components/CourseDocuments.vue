@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, reactive, ref, shallowReactive, watch } from 'vue';
-import { assertDocumentIdentity, getDocument, getDocumentPage, listDocumentChunks, listDocuments } from '../api/documents';
+import { assertDocumentIdentity, getDocument, listDocumentChunks, listDocuments } from '../api/documents';
 import { listKnowledgeBases } from '../api/knowledgeBases';
-import type { ChunkList, Document, DocumentPage, ImportAccepted, ImportJob, KnowledgeBase } from '../api/generated';
+import type { ChunkList, Document, ImportAccepted, ImportJob, KnowledgeBase } from '../api/generated';
 import { useDocumentCleanup } from '../composables/useDocumentCleanup';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import {
@@ -27,7 +27,6 @@ const actions = useDocumentActions();
 const observed = shallowReactive(new Map<string, Document>());
 const list = useDocumentRead<Document[]>();
 const detail = useDocumentRead<Document>();
-const pageText = useDocumentRead<DocumentPage>();
 const chunks = useDocumentRead<ChunkList>();
 
 const listPage = ref(1);
@@ -89,7 +88,6 @@ async function loadTree() {
   }
 }
 const document = computed(() => detail.data.value && (observed.get(detail.data.value.id) ?? detail.data.value));
-const extractedPages = computed(() => document.value?.page_count ?? 0);
 const readable = computed(() => !!document.value && !isCleaning(document.value));
 const courseActions = computed(() => [...actions.results.values()].filter(item => item.before.knowledge_base_id === courseId));
 const selectedAction = computed(() => selectedId.value ? actions.results.get(selectedId.value) : undefined);
@@ -163,20 +161,6 @@ function readDetail() {
   }, true);
 }
 
-function readPageText() {
-  const id = selectedId.value;
-  const page = pageNumber.value;
-  if (!id || !readable.value || page > extractedPages.value) {
-    pageText.reset();
-    return;
-  }
-  void pageText.load(async signal => {
-    const result = await getDocumentPage(id, page, signal);
-    if (result?.document_id !== id || result.page_no !== page) throw new Error('提取文字与当前页不一致。');
-    return result;
-  });
-}
-
 function readChunks(page = chunkPage.value) {
   const id = selectedId.value;
   const current = id ? observed.get(id) : undefined;
@@ -220,7 +204,6 @@ async function stepChunk(delta: number) {
 }
 
 function clearReading() {
-  pageText.reset();
   chunks.reset();
   pageNumber.value = 1;
   chunkPage.value = 1;
@@ -259,7 +242,6 @@ const progress = useImportProgress(targets, documentId => {
   void readList();
   if (selectedId.value === documentId) {
     readDetail();
-    readPageText();
     readChunks();
   }
 });
@@ -307,7 +289,6 @@ watch(courseActions, (results, previous) => {
       if (doc.id === selectedId.value) {
         readDetail();
         if (!isCleaning(doc) && result.action === 'retry') {
-          readPageText();
           readChunks();
         }
       }
@@ -415,7 +396,7 @@ watch(() => uploads.batches, batches => {
   }
 }, { deep: true });
 
-watch([selectedId, pageNumber, extractedPages], readPageText);
+watch(selectedId, () => { pageNumber.value = 1; });
 watch(() => acceptances.value.map(item => item.document.id), (ids, previous) => {
   if (ids.some(id => !previous.includes(id))) {
     void readList();
@@ -652,30 +633,6 @@ function formatFileSize(bytes: number) {
             </li>
           </ul>
 
-          <section v-if="readable" class="document-section" aria-labelledby="page-text-heading">
-            <h4 id="page-text-heading">提取文字</h4>
-            <p v-if="!extractedPages" class="document-status-note">当前资料暂无已提取页面。</p>
-            <template v-else>
-              <nav class="pdf-controls" aria-label="提取文字翻页">
-                <button class="button button--small" type="button" :disabled="pageNumber <= 1"
-                  @click="pageNumber--">上一页</button>
-                <span>第 {{ pageNumber }} / {{ extractedPages }} 页</span>
-                <button class="button button--small" type="button" :disabled="pageNumber >= extractedPages"
-                  @click="pageNumber++">下一页</button>
-              </nav>
-              <p v-if="pageText.pending.value" class="document-status-note" role="status">正在读取本页文字…</p>
-              <RequestError v-else-if="pageText.error.value" :error="pageText.error.value"
-                unavailable-message="逐页文字接口尚未实现（HTTP 501）。">
-                <button class="button button--small" type="button" @click="readPageText">重试</button>
-              </RequestError>
-              <template v-else-if="pageText.data.value">
-                <p class="document-status-note">{{ pageText.data.value.char_count }} 个字符</p>
-                <pre v-if="pageText.data.value.text" class="document-text">{{ pageText.data.value.text }}</pre>
-                <p v-else class="document-status-note">本页没有可提取文字。</p>
-              </template>
-            </template>
-          </section>
-
           <section v-if="readable" class="document-section" aria-labelledby="document-chunks-heading">
             <h4 id="document-chunks-heading">文本片段</h4>
             <p v-if="chunks.pending.value" class="document-status-note" role="status">正在读取片段…</p>
@@ -689,7 +646,7 @@ function formatFileSize(bytes: number) {
               <template v-else>
                 <div class="chunk-viewer">
                   <pre class="document-text">{{ currentChunk?.text }}</pre>
-                  <span v-if="currentChunk" class="chunk-viewer-ordinal">片段 {{ currentChunk.ordinal + 1 }}</span>
+                  <span v-if="currentChunk" class="chunk-viewer-ordinal">片段 {{ currentChunk.ordinal + 1 }} · 第 {{ currentChunk.page_no }} 页</span>
                 </div>
                 <div v-if="chunks.data.value.items.length > 1 || totalChunkPages > 1" class="chunk-viewer-nav">
                   <button class="button button--small" type="button" aria-label="上一个片段"
