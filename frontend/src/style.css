@@ -1166,8 +1166,8 @@ html:has(.app-shell--tech) { background: #1f2023; }
   position: fixed;
   top: 0;
   bottom: 0;
-  inset-inline-start: 26.625rem; /* 侧栏右缘 26rem 与详情面板之间列间隙的中点 */
-  width: .25rem;
+  inset-inline-start: 26.5rem; /* 侧栏右缘 26rem 与详情面板之间列间隙的中点 */
+  width: 1px;
   background: #ffffff;
 }
 /* 课程树：外层课程（文件夹）可展开收起，内层为该课程的 PDF 资料。 */
@@ -1412,8 +1412,9 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .chunk-badge {
   flex: none;
   width: 2.5rem;
-  color: var(--muted);
+  color: var(--ink);
   font-size: var(--text-meta);
+  font-weight: 600;
   line-height: 1.5;
   text-align: end;
   font-variant-numeric: tabular-nums;
