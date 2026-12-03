@@ -379,7 +379,7 @@ async function submit() {
     </div>
   </transition>
 
-  <dialog ref="dialog" class="course-dialog" aria-labelledby="dialog-title" @cancel="preventCloseWhileSaving">
+  <dialog ref="dialog" class="course-dialog course-dialog--diamond" aria-labelledby="dialog-title" @cancel="preventCloseWhileSaving">
     <form v-if="action" @submit.prevent="submit" novalidate>
       <button type="button" class="dialog-close" aria-label="关闭" :disabled="saving"
         @click="dialog?.close()"><span aria-hidden="true">×</span></button>

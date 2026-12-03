@@ -940,10 +940,60 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .request-error small { display: block; margin-block-start: .375rem; font-size: var(--text-meta); }
 .request-error .button { margin-block-start: var(--space-sm); }
 
-/* 课程新建/编辑/删除对话框：整体呈菱形面板——
-   ::before 是一块旋转 45° 的正方形深色面（内切于顶部 --ds 区域），
-   表单内容保持水平，宽度收在菱形内切矩形内；✔ 小菱形提交按钮挂在菱形正下方。 */
+/* 通用对话框（资料删除确认、问答会话表单、引用/原文查看等）：深色浮层卡片。 */
 .course-dialog {
+  width: min(calc(100% - 2rem), 30rem);
+  max-height: calc(100% - 2rem);
+  padding: 1.625rem 1.75rem 1.5rem;
+  border: 1px solid #45464b;
+  border-radius: 1.25rem;
+  background: #202126;
+  color: inherit;
+  overflow-wrap: anywhere;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+.course-dialog[open] { animation: dialog-in 280ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(16px) scale(.97); }
+}
+.course-dialog::backdrop { background: rgb(8 9 12 / 62%); backdrop-filter: blur(3px); }
+.course-dialog h2 { margin-block-end: .625rem; font-size: 1.1875rem; font-weight: 450; letter-spacing: .02em; text-align: center; }
+.course-dialog p { margin: 0 0 .5rem; font-weight: 350; line-height: 1.65; }
+.course-dialog label {
+  display: flex;
+  align-items: baseline;
+  gap: .4rem;
+  margin-block: .875rem .375rem;
+  color: var(--muted);
+  font-size: .8125rem;
+  font-weight: 400;
+  letter-spacing: .04em;
+}
+.course-dialog label .muted { font-weight: 400; }
+.course-dialog input, .course-dialog textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5625rem .875rem;
+  color: #e9eaee;
+  border: 1px solid #45464b;
+  border-radius: .75rem;
+  background: #17181c;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.course-dialog input:focus, .course-dialog textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.course-dialog textarea { display: block; min-height: 6.5rem; resize: vertical; }
+.course-dialog [aria-invalid="true"] { border-color: var(--danger); }
+.field-error { color: var(--danger); }
+.course-dialog .request-error { margin-block-start: var(--space-sm); }
+
+/* 课程新建/编辑专用变体：整体呈菱形面板——
+   ::before 是一块旋转 45° 的正方形深色面（内切于 --ds 区域），
+   表单内容保持水平，宽度收在菱形内切矩形内；✔ 小菱形提交按钮挂在菱形正下方。 */
+.course-dialog--diamond {
   --ds: min(54rem, calc(100vh - 6rem), calc(100vw - 2rem)); /* 菱形外接正方形边长 */
   position: relative;
   width: var(--ds);
@@ -951,12 +1001,10 @@ html:has(.app-shell--tech) { background: #1f2023; }
   padding: 0;
   border: 0;
   background: transparent;
-  color: inherit;
   overflow: visible;
-  overflow-wrap: anywhere;
 }
 /* 菱形面：边长 = --ds/√2，旋转后外接框恰好填满整个 --ds 区域。 */
-.course-dialog::before {
+.course-dialog--diamond::before {
   content: "";
   position: absolute;
   top: 50%;
@@ -969,12 +1017,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   background: #202126;
   box-shadow: 0 24px 64px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 6%);
 }
-.course-dialog[open] { animation: dialog-in 280ms cubic-bezier(.22, 1, .36, 1); }
-@keyframes dialog-in {
-  from { opacity: 0; transform: translateY(16px) scale(.97); }
-}
-.course-dialog::backdrop { background: rgb(8 9 12 / 62%); backdrop-filter: blur(3px); }
-.course-dialog form {
+.course-dialog--diamond form {
   position: relative;
   z-index: 1;
   display: flex;
@@ -985,7 +1028,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
 }
 /* 表单内容区：占满菱形外接正方形，内容水平居中，宽度保证四角落在菱形内；
    ✔ 提交小菱形绝对定位在底部中点，其下角尖与大菱形下角尖重合。 */
-.course-dialog .dialog-fields {
+.course-dialog--diamond .dialog-fields {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -997,7 +1040,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
 /* 弹窗内上角尖处的 × 关闭：无边框纯字符，醒目大号；
    悬停提亮。z-index 必须高于 .dialog-fields（同为定位元素，
    否则按 DOM 顺序会被它整层盖住、点不到）。 */
-.course-dialog .dialog-close {
+.course-dialog--diamond .dialog-close {
   position: absolute;
   top: .75rem;
   left: 50%;
@@ -1017,32 +1060,12 @@ html:has(.app-shell--tech) { background: #1f2023; }
   transform: translateX(-50%);
   transition: color 180ms ease-out, opacity 180ms ease-out;
 }
-.course-dialog .dialog-close:hover:not(:disabled) { color: #ffffff; text-shadow: 0 0 12px rgb(255 255 255 / 45%); }
-.course-dialog .dialog-close:disabled { opacity: .4; cursor: not-allowed; }
-.course-dialog h2 { margin-block-end: .875rem; font-size: 1.4375rem; font-weight: 450; letter-spacing: .02em; text-align: center; }
-.course-dialog p { margin: 0 0 .5rem; font-weight: 350; line-height: 1.65; text-align: center; }
-.course-dialog label {
-  display: flex;
-  align-items: baseline;
-  gap: .4rem;
-  margin-block: .875rem .375rem;
-  color: var(--muted);
-  font-size: .8125rem;
-  font-weight: 400;
-  letter-spacing: .04em;
-}
-.course-dialog label .muted { font-weight: 400; }
-.course-dialog input, .course-dialog textarea {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: .5625rem .875rem;
-  padding-inline-end: 4.5rem;
-  color: #e9eaee;
-  border: 1px solid #45464b;
-  border-radius: .75rem;
-  background: #17181c;
-  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
-}
+.course-dialog--diamond .dialog-close:hover:not(:disabled) { color: #ffffff; text-shadow: 0 0 12px rgb(255 255 255 / 45%); }
+.course-dialog--diamond .dialog-close:disabled { opacity: .4; cursor: not-allowed; }
+.course-dialog--diamond h2 { margin-block-end: .875rem; font-size: 1.4375rem; font-weight: 450; letter-spacing: .02em; }
+.course-dialog--diamond p { font-weight: 350; line-height: 1.65; text-align: center; }
+.course-dialog--diamond input, .course-dialog--diamond textarea { padding-inline-end: 4.5rem; }
+.course-dialog--diamond textarea { min-height: 5rem; }
 /* 字符计数：叠放在输入框内部右侧（textarea 为右下角）。 */
 .field-wrap { position: relative; min-width: 0; }
 /* 名称行：标签与输入框同一行水平排列，输入框占满剩余宽度。 */
@@ -1061,15 +1084,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
   white-space: nowrap;
 }
 .field-count--area { top: auto; bottom: .625rem; transform: none; }
-.course-dialog input:focus, .course-dialog textarea:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-.course-dialog textarea { display: block; min-height: 5rem; resize: vertical; }
-.course-dialog [aria-invalid="true"] { border-color: var(--danger); }
-.field-error { color: var(--danger); }
-.course-dialog .request-error { margin-block-start: var(--space-sm); }
 /* 菱形内部底角尖处的 ✔ 提交小菱形：白底黑边；上移留出与大菱形下角尖的缝隙；
    悬停不反色，向内加一圈黑边框形成立体感。 */
 .dialog-diamond-submit {
@@ -1147,16 +1161,17 @@ html:has(.app-shell--tech) { background: #1f2023; }
   gap: var(--space-sm);
   padding-block-end: .75rem;
 }
-/* 右缘花边：落在与详情面板之间的列间隙里的一列装饰圆点。 */
+/* 右缘波浪花边：落在与详情面板之间的列间隙里的一条竖向波浪彩带。
+   SVG 单周期波浪片纵向平铺；颜色对应暗色主题的 --accent-line（半透明蓝）。 */
 .doc-sidebar-inner::after {
   content: "";
   position: absolute;
   top: 0;
   bottom: .75rem;
   inset-inline-end: -1.25rem;
-  width: .5rem;
-  background-image: radial-gradient(circle at 50% 50%, var(--accent-line) 2.6px, transparent 3.1px);
-  background-size: .5rem .875rem;
+  width: .75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='40'%3E%3Cpath d='M6 0C-2 6.7 -2 13.3 6 20C14 26.7 14 33.3 6 40' fill='none' stroke='%2382aaff' stroke-opacity='.45' stroke-width='2'/%3E%3C/svg%3E");
+  background-size: .75rem 2.5rem;
   background-repeat: repeat-y;
 }
 .doc-sidebar-head {
@@ -1171,35 +1186,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
   font-weight: 600;
   overflow-wrap: anywhere;
   text-align: center;
-}
-.doc-icon-button {
-  position: absolute;
-  inset-inline-end: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-.doc-icon-button:hover:not(:disabled) { color: var(--ink); background: var(--surface-muted); }
-.doc-icon-button:disabled { opacity: .4; cursor: not-allowed; }
-.doc-icon-button svg {
-  width: 1.125rem;
-  height: 1.125rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .doc-grid-wrap {
   flex: 1;

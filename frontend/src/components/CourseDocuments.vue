@@ -35,7 +35,6 @@ const selectedId = ref<string | null>(null);
 const showingPdf = ref(false);
 const deleteDialog = ref<HTMLDialogElement | null>(null);
 const deleteTarget = ref<Document | null>(null);
-const deleteNotice = ref('');
 const totalListPages = computed(() => Math.max(1, Math.ceil((list.data.value?.total ?? 0) / pageSize)));
 const totalChunkPages = computed(() => Math.max(1, Math.ceil((chunks.data.value?.total ?? 0) / chunkPageSize)));
 const listItems = computed(() => (list.data.value?.items ?? [])
@@ -80,7 +79,7 @@ function rememberDocument(doc: Document, checkImportTransition = true) {
   }
   if (doc.status === 'deleted') {
     if (selectedId.value === doc.id) selectDocument(null);
-    deleteNotice.value = `已删除「${doc.file_name}」，清理完成。`;
+    showToast(`已删除「${doc.file_name}」，清理完成。`, true);
   }
   return doc;
 }
@@ -114,11 +113,6 @@ function readDetail() {
     if (latest.status === 'deleted') void readList();
     return latest;
   }, true);
-}
-
-function refreshVisibleDocuments() {
-  void readList();
-  readDetail();
 }
 
 function readPageText() {
@@ -303,21 +297,22 @@ const uploadPanel = ref<InstanceType<typeof UploadQueue> | null>(null);
 // 上传批次不再有面板：监听批次完成（全部离开 selected/queued/uploading），
 // 用右上角弹窗提示结果并自动清批，避免残留批次阻塞下一次上传。
 const uploadBatch = computed(() => uploads.batches[courseId] ?? []);
-const uploadNotice = ref<{ text: string; ok: boolean } | null>(null);
-let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-function notifyUpload(text: string, ok: boolean) {
-  uploadNotice.value = { text, ok };
-  clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { uploadNotice.value = null; }, 5000);
+// 右上角结果弹窗：上传完成/失败、删除完成等统一走这里（与课程页 action-toast 同款）。
+const pageToast = ref<{ text: string; ok: boolean } | null>(null);
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+function showToast(text: string, ok: boolean) {
+  pageToast.value = { text, ok };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { pageToast.value = null; }, 5000);
 }
-onScopeDispose(() => clearTimeout(noticeTimer));
+onScopeDispose(() => clearTimeout(toastTimer));
 watch(uploadBatch, entries => {
   if (!entries.length || entries.some(entry => ['selected', 'queued', 'uploading'].includes(entry.state))) return;
   const failed = entries.filter(entry => entry.error);
   if (failed.length) {
-    notifyUpload(`上传失败：${failed.map(entry => entry.name).join('、')}。${failed[0]?.error?.message ?? ''}`, false);
+    showToast(`上传失败：${failed.map(entry => entry.name).join('、')}。${failed[0]?.error?.message ?? ''}`, false);
   } else {
-    notifyUpload(`已上传 ${entries.length} 份资料，正在导入。`, true);
+    showToast(`已上传 ${entries.length} 份资料，正在导入。`, true);
   }
   uploads.clearBatch(courseId, true);
 }, { deep: true });
@@ -358,13 +353,12 @@ function formatFileSize(bytes: number) {
 <template>
   <div class="documents-stack">
     <!-- 上传入口：只保留隐藏的文件输入框；选完文件自动上传，结果以右上角弹窗提示。 -->
-    <UploadQueue ref="uploadPanel" :course-id="courseId" @notify="notifyUpload" />
+    <UploadQueue ref="uploadPanel" :course-id="courseId" @notify="showToast" />
     <transition name="toast">
-      <div v-if="uploadNotice" class="action-toast" :data-variant="uploadNotice.ok ? 'success' : 'error'" role="status">
-        <span v-if="uploadNotice.ok" class="action-toast-check" aria-hidden="true">✓</span>{{ uploadNotice.text }}
+      <div v-if="pageToast" class="action-toast" :data-variant="pageToast.ok ? 'success' : 'error'" role="status">
+        <span v-if="pageToast.ok" class="action-toast-check" aria-hidden="true">✓</span>{{ pageToast.text }}
       </div>
     </transition>
-    <p v-if="deleteNotice" class="notice" role="status">{{ deleteNotice }}</p>
     <RequestError v-if="discovery.error.value" :error="discovery.error.value"
       unavailable-message="资料列表接口尚未实现（HTTP 501），无法恢复其余分页的导入任务。">
       <button type="button" class="button button--small" @click="discoverImports">重新检查其余分页的任务</button>
@@ -386,10 +380,6 @@ function formatFileSize(bytes: number) {
         <div class="doc-sidebar-inner">
         <div class="doc-sidebar-head">
           <h2 class="doc-course-title">{{ props.courseName }}</h2>
-          <button class="doc-icon-button" type="button" title="刷新列表" aria-label="刷新列表"
-            :disabled="list.pending.value" @click="refreshVisibleDocuments">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
-          </button>
         </div>
         <div class="doc-grid-wrap">
           <p v-if="list.pending.value && !list.data.value" class="panel-message" role="status">正在加载资料…</p>
