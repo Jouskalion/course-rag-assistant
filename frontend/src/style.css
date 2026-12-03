@@ -922,10 +922,10 @@ html:has(.app-shell--tech) { background: #1f2023; }
    ::before 是一块旋转 45° 的正方形深色面（内切于顶部 --ds 区域），
    表单内容保持水平，宽度收在菱形内切矩形内；✔ 小菱形提交按钮挂在菱形正下方。 */
 .course-dialog {
-  --ds: min(40rem, calc(100vh - 9rem), calc(100vw - 2rem)); /* 菱形外接正方形边长 */
+  --ds: min(48rem, calc(100vh - 6rem), calc(100vw - 2rem)); /* 菱形外接正方形边长 */
   position: relative;
   width: var(--ds);
-  height: calc(var(--ds) + 5.25rem);
+  height: var(--ds);
   padding: 0;
   border: 0;
   background: transparent;
@@ -933,17 +933,17 @@ html:has(.app-shell--tech) { background: #1f2023; }
   overflow: visible;
   overflow-wrap: anywhere;
 }
-/* 菱形面：边长 = --ds/√2，旋转后外接框恰好填满顶部 --ds 区域。 */
+/* 菱形面：边长 = --ds/√2，旋转后外接框恰好填满整个 --ds 区域。 */
 .course-dialog::before {
   content: "";
   position: absolute;
-  top: calc(var(--ds) / 2);
+  top: 50%;
   left: 50%;
   width: calc(var(--ds) * .7071);
   height: calc(var(--ds) * .7071);
   transform: translate(-50%, -50%) rotate(45deg);
   border: 1px solid #45464b;
-  border-radius: 2.25rem;
+  border-radius: .75rem;
   background: #202126;
   box-shadow: 0 24px 64px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 6%);
 }
@@ -961,8 +961,10 @@ html:has(.app-shell--tech) { background: #1f2023; }
   width: 100%;
   height: 100%;
 }
-/* 表单内容区：占满菱形外接正方形，内容水平居中，宽度保证四角落在菱形内。 */
+/* 表单内容区：占满菱形外接正方形，内容水平居中，宽度保证四角落在菱形内；
+   ✔ 提交小菱形绝对定位在底部中点，其下角尖与大菱形下角尖重合。 */
 .course-dialog .dialog-fields {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1007,12 +1009,28 @@ html:has(.app-shell--tech) { background: #1f2023; }
   width: 100%;
   min-height: 2.75rem;
   padding: .5625rem .875rem;
+  padding-inline-end: 4.5rem;
   color: #e9eaee;
   border: 1px solid #45464b;
   border-radius: .75rem;
   background: #17181c;
   transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
 }
+/* 字符计数：叠放在输入框内部右侧（textarea 为右下角）。 */
+.field-wrap { position: relative; }
+.field-count {
+  position: absolute;
+  top: 50%;
+  right: .875rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.field-count--area { top: auto; bottom: .625rem; transform: none; }
+.field-error-msg { margin: .375rem 0 0; color: var(--danger); font-size: .75rem; }
 .course-dialog input:focus, .course-dialog textarea:focus {
   outline: none;
   border-color: var(--accent);
@@ -1020,29 +1038,23 @@ html:has(.app-shell--tech) { background: #1f2023; }
 }
 .course-dialog textarea { display: block; min-height: 5rem; resize: vertical; }
 .course-dialog [aria-invalid="true"] { border-color: var(--danger); }
-/* 字符计数 / 错误提示：右对齐小字，等宽数字不跳动。 */
-.field-hint {
-  margin: .375rem 0 0;
-  color: var(--muted);
-  font-size: .75rem;
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
 .field-error { color: var(--danger); }
 .course-dialog .request-error { margin-block-start: var(--space-sm); }
-/* 菱形正下方的 ✔ 提交小菱形：白底黑边，悬停反色。 */
+/* 菱形内部底角尖处的 ✔ 提交小菱形：白底黑边，悬停反色；
+   旋转 45° 后其外接框底边中点恰好是大菱形的下角尖。 */
 .dialog-diamond-submit {
-  flex: none;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
   inline-size: 3.25rem;
   block-size: 3.25rem;
-  margin-block-start: .25rem;
   padding: 0;
   border: 2px solid #0a0a0c;
   border-radius: .5rem;
   background: #ffffff;
   color: #0a0a0c;
   cursor: pointer;
-  transform: rotate(45deg);
+  transform: translateX(-50%) rotate(45deg);
   transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out, opacity 180ms ease-out;
 }
 .dialog-diamond-submit span {
