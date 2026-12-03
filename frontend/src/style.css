@@ -972,11 +972,13 @@ html:has(.app-shell--tech) { background: #1f2023; }
   height: var(--ds);
 }
 /* 弹窗内上角尖处的 × 关闭小菱形：与底部 ✔ 上下对称，同样留缝隙；
-   悬停向内加一圈浅色边框。 */
+   悬停向内加一圈浅色边框。z-index 必须高于 .dialog-fields（同为定位元素，
+   否则按 DOM 顺序会被它整层盖住、点不到）。 */
 .course-dialog .dialog-close {
   position: absolute;
   top: 1.25rem;
   left: 50%;
+  z-index: 2;
   inline-size: 2.75rem;
   block-size: 2.75rem;
   display: grid;
