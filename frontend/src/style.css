@@ -1429,6 +1429,8 @@ html:has(.app-shell--tech) { background: #1f2023; }
   border-radius: var(--radius-control);
   background: var(--surface-muted);
   white-space: pre-wrap;
+  /* 英文与首页 WELCOME! 同款字体；中文不在该字体覆盖范围，自然回退到界面字体。 */
+  font-family: "ZQKFreefont", var(--font-ui);
 }
 /* 查看原件大弹窗：复用 course-dialog 底色/圆角/入场动画，尺寸放大为近整屏。 */
 .pdf-dialog {
