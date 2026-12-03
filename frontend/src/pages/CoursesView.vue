@@ -386,7 +386,7 @@ async function submit() {
       <div class="dialog-fields">
         <h2 id="dialog-title">{{ dialogTitle }}</h2>
       <template v-if="action.kind === 'delete'">
-        <p>确定删除「{{ action.target.name }}」？</p>
+        <p>确定删除 {{ action.target.name }} ？</p>
         <p class="muted">只有没有资料、会话和活动任务的课程可以删除。</p>
       </template>
       <template v-else>

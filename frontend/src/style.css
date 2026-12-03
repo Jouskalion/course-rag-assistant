@@ -1170,89 +1170,176 @@ html:has(.app-shell--tech) { background: #1f2023; }
   width: .25rem;
   background: #ffffff;
 }
-.doc-sidebar-head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-block-end: 1.25rem; /* 课程名与下方文件区拉开距离 */
-}
-.doc-course-title {
-  font-size: var(--text-section);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-  text-align: center;
-}
-.doc-grid-wrap {
+/* 课程树：外层课程（文件夹）可展开收起，内层为该课程的 PDF 资料。 */
+.doc-tree-wrap {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
   overflow-y: auto;
+  padding-block-start: 0;
 }
-/* 资料条目：小圆角长方形，文件名最多两行（超出省略号），左右间距拉开。 */
-.doc-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .75rem 1.25rem;
-  align-content: start;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.doc-tile {
+.doc-tree, .doc-tree-files { margin: 0; padding: 0; list-style: none; }
+.doc-tree-files { padding-inline-start: 0; }
+/* 课程行：条目占满侧边栏整行（无左右内边距），右端是 ＋ 上传图标。 */
+.doc-tree-folder-row {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 3.5rem;
-  padding: .5rem .625rem;
+}
+.doc-tree-folder {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  flex: 1;
+  min-width: 0;
+  padding: .375rem 0;
   border: 0;
-  border-radius: .375rem;
-  background: var(--surface);
+  border-radius: var(--radius-control);
+  background: none;
   color: var(--ink);
   font: inherit;
+  font-size: var(--text-body);
   text-align: start;
   cursor: pointer;
 }
-.doc-tile:hover:not(:disabled) { background: var(--surface-soft); }
-.doc-tile[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 500; }
-.doc-tile-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  line-height: 1.4;
-  font-size: var(--text-meta);
-}
-.doc-sidebar-empty { color: var(--muted); font-size: var(--text-status); }
-.doc-sidebar-empty { color: var(--muted); font-size: var(--text-status); }
-.doc-upload-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
-  margin-block-start: auto;
-  padding: .625rem .75rem;
-  border: 1px dashed var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 500;
+.doc-tree-folder-row:hover { background: var(--surface-muted); }
+.doc-tree-folder-add {
+  flex: none;
+  margin-inline-end: .375rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
   cursor: pointer;
 }
-.doc-upload-button:hover { border-color: var(--accent); color: var(--accent-dark); }
-.doc-upload-button svg {
+.doc-tree-folder-add svg {
   width: 1.125rem;
   height: 1.125rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
+}
+.doc-tree-folder-add:hover { color: var(--accent-dark); background: var(--surface-soft); }
+.doc-tree-chevron {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 150ms ease-out;
+}
+.doc-tree-folder[aria-expanded="true"] .doc-tree-chevron { transform: rotate(90deg); }
+.doc-tree-folder-icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
   stroke-linejoin: round;
 }
+.doc-tree-course {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+/* 文件项：文件图标+名称，占满整行（无左右内边距），悬停时右侧出现 ⋯ 操作按钮。 */
+.doc-tree-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: var(--radius-control);
+}
+.doc-tree-item:hover, .doc-tree-item--selected { background: var(--surface-muted); }
+.doc-tree-item--selected { outline: 1px solid var(--accent-line); }
+.doc-tree-file {
+  display: flex;
+  align-items: center;
+  gap: .4375rem;
+  flex: 1;
+  min-width: 0;
+  padding: .3125rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-meta);
+  text-align: start;
+  cursor: pointer;
+}
+.doc-tree-file-icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.doc-tree-file-icon[data-disabled] { stroke: var(--accent-line); }
+.doc-tree-file-slash path { stroke: var(--danger); stroke-width: 1.75; }
+.doc-tree-file-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.doc-tree-more {
+  flex: none;
+  margin-inline-end: .25rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+.doc-tree-item:hover .doc-tree-more, .doc-tree-more:focus-visible { opacity: 1; }
+.doc-tree-more:hover { color: var(--ink); background: var(--surface-soft); }
+/* ⋯ 操作菜单：fixed 挂在触发按钮右侧（Teleport 到 body）。 */
+.doc-tree-menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 7.5rem;
+  padding: .375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+  display: grid;
+}
+.doc-tree-menu > button {
+  padding: .4375rem .625rem;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-meta);
+  text-align: start;
+  cursor: pointer;
+}
+.doc-tree-menu > button:hover { background: var(--surface-muted); }
+.doc-tree-menu-danger { color: var(--danger) !important; }
+.doc-tree-menu-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent) !important; }
 .document-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1342,7 +1429,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
   stroke-linejoin: round;
 }
 /* 查看原文切换：位于详情区最底部。 */
-.document-pdf-toggle { margin-block-start: var(--space-md); }
 .document-detail-panel .empty-state { padding-block: var(--space-xl, 3rem); color: var(--ink); }
 /* 文本片段单框展示：直接显示片段文字，右下角标注片段号；下方箭头切换片段。 */
 .chunk-viewer {

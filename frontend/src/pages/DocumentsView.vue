@@ -6,12 +6,7 @@ const workspace = useWorkspace();
 </script>
 
 <template>
-  <CourseDocuments v-if="workspace.knowledgeBaseId" :key="workspace.knowledgeBaseId"
-    :course-id="workspace.knowledgeBaseId" :course-name="workspace.course?.name ?? ''" />
-  <section v-else class="panel">
-    <div class="empty-state">
-      <p>您需要先进入课程。</p>
-      <RouterLink to="/courses" class="button">选择课程</RouterLink>
-    </div>
-  </section>
+  <!-- 左侧课程树展示全部课程，资料页不再要求先进入课程；courseId 仅决定当前上传目标与默认展开项。 -->
+  <CourseDocuments :key="workspace.knowledgeBaseId ?? 'none'"
+    :course-id="workspace.knowledgeBaseId ?? ''" :course-name="workspace.course?.name ?? ''" />
 </template>

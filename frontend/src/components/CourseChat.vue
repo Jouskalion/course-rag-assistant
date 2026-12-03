@@ -249,7 +249,7 @@ onMounted(() => {
             <p class="document-status-note">创建后资料范围固定，修改范围需要新建会话。</p>
           </template>
         </template>
-        <p v-else>确认删除「{{ editing.conversation.title }}」及其问答历史与反馈？</p>
+        <p v-else>确认删除 {{ editing.conversation.title }} 及其问答历史与反馈？</p>
         <RequestError v-if="conversationWrite?.phase === 'rejected'" :error="conversationWrite.error" />
         <p v-if="conversationWrite?.phase === 'pending'" class="document-status-note" role="status">正在提交…</p>
         <div class="dialog-actions">

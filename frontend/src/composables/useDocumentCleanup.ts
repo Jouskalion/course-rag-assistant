@@ -1,9 +1,8 @@
 import { computed, onScopeDispose, shallowReactive, watch, type ComputedRef } from 'vue';
-import { assertDocumentIdentity, getDocument } from '../api/documents';
+import { getDocument } from '../api/documents';
 import type { Document } from '../api/generated';
 
 export function useDocumentCleanup(
-  courseId: string,
   targets: ComputedRef<ReadonlyMap<string, number | undefined>>,
   onRead: (doc: Document) => void,
   onDeadline: (id: string, deadline: number) => void,
@@ -35,7 +34,6 @@ export function useDocumentCleanup(
           const signal = AbortSignal.any([scope.signal, AbortSignal.timeout(timeout)]);
           const doc = await getDocument(id, signal);
           signal.throwIfAborted();
-          assertDocumentIdentity(doc, courseId, id);
           if (isCurrent()) onRead(doc);
         } catch (failure) {
           if (isCurrent() && deadline === undefined) {

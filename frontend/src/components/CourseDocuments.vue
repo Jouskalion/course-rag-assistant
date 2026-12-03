@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref, shallowReactive, watch } from 'vue';
+import { computed, onMounted, onScopeDispose, reactive, ref, shallowReactive, watch } from 'vue';
 import { assertDocumentIdentity, getDocument, getDocumentPage, listDocumentChunks, listDocuments } from '../api/documents';
-import type { ChunkList, Document, DocumentList, DocumentPage, ImportAccepted, ImportJob } from '../api/generated';
+import { listKnowledgeBases } from '../api/knowledgeBases';
+import type { ChunkList, Document, DocumentPage, ImportAccepted, ImportJob, KnowledgeBase } from '../api/generated';
 import { useDocumentCleanup } from '../composables/useDocumentCleanup';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import {
@@ -11,22 +12,23 @@ import {
   canRetryImport, cleanupFailed, instantKey, isCleaning, useDocumentActions, type DocumentAction,
 } from '../stores/documentActions';
 import { useDocumentUploads } from '../stores/documentUploads';
+import { useWorkspace } from '../stores/workspace';
 import PdfViewer from './PdfViewer.vue';
 import RequestError from './RequestError.vue';
 import UploadQueue from './UploadQueue.vue';
 
 const props = defineProps<{ courseId: string; courseName: string }>();
 const courseId = props.courseId;
-const pageSize = 20;
+const workspace = useWorkspace();
+const treePageSize = 100;
 const chunkPageSize = 20;
 const uploads = useDocumentUploads();
 const actions = useDocumentActions();
 const observed = shallowReactive(new Map<string, Document>());
-const list = useDocumentRead<DocumentList>();
+const list = useDocumentRead<Document[]>();
 const detail = useDocumentRead<Document>();
 const pageText = useDocumentRead<DocumentPage>();
 const chunks = useDocumentRead<ChunkList>();
-const discovery = useDocumentRead<DocumentList>();
 
 const listPage = ref(1);
 const chunkPage = ref(1);
@@ -35,10 +37,57 @@ const selectedId = ref<string | null>(null);
 const showingPdf = ref(false);
 const deleteDialog = ref<HTMLDialogElement | null>(null);
 const deleteTarget = ref<Document | null>(null);
-const totalListPages = computed(() => Math.max(1, Math.ceil((list.data.value?.total ?? 0) / pageSize)));
 const totalChunkPages = computed(() => Math.max(1, Math.ceil((chunks.data.value?.total ?? 0) / chunkPageSize)));
-const listItems = computed(() => (list.data.value?.items ?? [])
-  .map(item => observed.get(item.id) ?? item).filter(item => item.status !== 'deleted'));
+
+// 课程树：外层为全部课程（文件夹），内层为各课程的 PDF 资料。
+const allCourses = ref<KnowledgeBase[]>([]);
+const treeRaw = shallowReactive(new Map<string, Document[]>());
+const expanded = reactive(new Set<string>());
+const treePending = ref(false);
+const treeError = ref<Error | null>(null);
+const courseTree = computed(() => allCourses.value.map(course => ({
+  course,
+  docs: (treeRaw.get(course.id) ?? [])
+    .map(doc => observed.get(doc.id) ?? doc)
+    .filter(doc => doc.status !== 'deleted'),
+})));
+function toggleExpand(id: string) {
+  if (expanded.has(id)) expanded.delete(id);
+  else expanded.add(id);
+}
+async function loadCourseDocs(cid: string) {
+  const docs: Document[] = [];
+  const signal = new AbortController().signal;
+  for (let page = 1; page <= 10; page++) {
+    const result = await listDocuments(cid, page, treePageSize, signal);
+    docs.push(...result.items);
+    if (docs.length >= result.total) break;
+  }
+  if (cid === courseId) docs.forEach(doc => rememberDocument(doc));
+  treeRaw.set(cid, docs);
+}
+async function loadTree() {
+  treePending.value = true;
+  treeError.value = null;
+  try {
+    const courses: KnowledgeBase[] = [];
+    for (let page = 1; page <= 5; page++) {
+      const result = await listKnowledgeBases(page, treePageSize);
+      courses.push(...result.items);
+      if (courses.length >= result.total) break;
+    }
+    allCourses.value = courses;
+    if (!expanded.size) {
+      const initial = courseId || courses[0]?.id;
+      if (initial) expanded.add(initial);
+    }
+    await Promise.all(courses.map(course => loadCourseDocs(course.id)));
+  } catch (failure) {
+    treeError.value = failure instanceof Error ? failure : new Error('无法加载课程列表。');
+  } finally {
+    treePending.value = false;
+  }
+}
 const document = computed(() => detail.data.value && (observed.get(detail.data.value.id) ?? detail.data.value));
 const extractedPages = computed(() => document.value?.page_count ?? 0);
 const readable = computed(() => !!document.value && !isCleaning(document.value));
@@ -79,26 +128,25 @@ function rememberDocument(doc: Document, checkImportTransition = true) {
   }
   if (doc.status === 'deleted') {
     if (selectedId.value === doc.id) selectDocument(null);
-    showToast(`已删除「${doc.file_name}」，清理完成。`, true);
+    showToast(`已删除 ${doc.file_name} ，清理完成。`, true);
   }
   return doc;
 }
 
-async function readList(page = listPage.value) {
-  const keepData = page === listPage.value;
-  listPage.value = page;
+async function readList() {
+  if (!courseId) return;
   const loaded = await list.load(async signal => {
-    const result = await listDocuments(courseId, page, pageSize, signal);
-    result.items.forEach(assertCourse);
-    if (!signal.aborted) result.items.forEach(doc => rememberDocument(doc));
-    return result;
-  }, keepData);
-  if (!disposed && loaded) {
-    if (page > totalListPages.value) void readList(totalListPages.value);
-    if (totalListPages.value > 1 && !discovery.data.value && !discovery.pending.value && !discovery.error.value) {
-      discoverImports();
+    const docs: Document[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const result = await listDocuments(courseId, page, treePageSize, signal);
+      result.items.forEach(assertCourse);
+      docs.push(...result.items);
+      if (docs.length >= result.total || signal.aborted) break;
     }
-  }
+    if (!signal.aborted) docs.forEach(doc => rememberDocument(doc));
+    return docs;
+  }, true);
+  if (!disposed && Array.isArray(loaded)) treeRaw.set(courseId, loaded);
   return loaded;
 }
 
@@ -232,7 +280,7 @@ const cleanupTargets = computed(() => {
   return targets;
 });
 
-const cleanup = useDocumentCleanup(courseId, cleanupTargets, doc => {
+const cleanup = useDocumentCleanup(cleanupTargets, doc => {
   const previous = observed.get(doc.id);
   const latest = rememberDocument(doc);
   if (latest.updated_at !== previous?.updated_at && (latest.status === 'deleted' || cleanupFailed(latest))) void readList();
@@ -283,16 +331,25 @@ function runAction(action: DocumentAction) {
 }
 
 function confirmDelete() {
-  const doc = document.value;
-  if (!doc || disabledActions.value || isCleaning(doc)) return;
+  const doc = deleteTarget.value ?? document.value;
+  if (!doc || isCleaning(doc)) return;
+  if (doc.id === selectedId.value && disabledActions.value) return;
   deleteTarget.value = doc;
   deleteDialog.value?.showModal();
 }
 
-function submitDelete() {
-  if (!document.value || deleteTarget.value?.id !== document.value.id || disabledActions.value) return;
+async function submitDelete() {
+  const doc = deleteTarget.value;
+  if (!doc || isCleaning(doc)) return;
+  // 先清空 target 再关闭对话框：对话框的 @close 也会置空 deleteTarget，顺序反了会读到 null。
+  deleteTarget.value = null;
   deleteDialog.value?.close();
-  runAction('delete');
+  await actions.run(doc, 'delete');
+  const result = actions.results.get(doc.id);
+  if (result && (result.phase === 'accepted' || result.phase === 'checked' || result.phase === 'trackingCleanup')) {
+    rememberDocument(result.document);
+  }
+  void loadCourseDocs(doc.knowledge_base_id);
 }
 
 function documentLabel(doc: Document) {
@@ -325,12 +382,23 @@ const selectedJob = computed(() => {
   if (!doc) return;
   return jobFor(doc, acceptances.value.find(item => item.document.id === doc.id));
 });
-// 左侧二级菜单栏底部的“上传课程资料”按钮：经由 UploadQueue 暴露的 openFilePicker 打开文件选择框。
-const uploadPanel = ref<InstanceType<typeof UploadQueue> | null>(null);
+// 每门课程一个隐藏文件输入框（UploadQueue）：课程行右侧的 ＋ 图标直接打开选择框，
+// 上传目标就是该课程，与“当前进入的课程”无关。
+const uploadPanels = new Map<string, InstanceType<typeof UploadQueue>>();
+function setUploadPanel(courseId: string, panel: unknown) {
+  const maybe = panel as { openFilePicker?: () => void } | null | undefined;
+  if (maybe && typeof maybe.openFilePicker === 'function') {
+    uploadPanels.set(courseId, maybe as InstanceType<typeof UploadQueue>);
+  } else {
+    uploadPanels.delete(courseId);
+  }
+}
+function openCourseUpload(courseId: string) {
+  uploadPanels.get(courseId)?.openFilePicker();
+}
 
-// 上传批次不再有面板：监听批次完成（全部离开 selected/queued/uploading），
-// 用右上角弹窗提示结果并自动清批，避免残留批次阻塞下一次上传。
-const uploadBatch = computed(() => uploads.batches[courseId] ?? []);
+// 上传批次不再有面板：监听所有课程的批次完成（全部离开 selected/queued/uploading），
+// 用右上角弹窗提示结果并自动清批，避免残留批次阻塞下一次上传；同时刷新对应课程的树。
 // 右上角结果弹窗：上传完成/失败、删除完成等统一走这里（与课程页 action-toast 同款）。
 const pageToast = ref<{ text: string; ok: boolean } | null>(null);
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -340,41 +408,103 @@ function showToast(text: string, ok: boolean) {
   toastTimer = setTimeout(() => { pageToast.value = null; }, 5000);
 }
 onScopeDispose(() => clearTimeout(toastTimer));
-watch(uploadBatch, entries => {
-  if (!entries.length || entries.some(entry => ['selected', 'queued', 'uploading'].includes(entry.state))) return;
-  const failed = entries.filter(entry => entry.error);
-  if (failed.length) {
-    showToast(`上传失败：${failed.map(entry => entry.name).join('、')}。${failed[0]?.error?.message ?? ''}`, false);
-  } else {
-    showToast(`已上传 ${entries.length} 份资料，正在导入。`, true);
+watch(() => uploads.batches, batches => {
+  for (const [cid, entries] of Object.entries(batches)) {
+    const batch = entries ?? [];
+    if (!batch.length || batch.some(entry => ['selected', 'queued', 'uploading'].includes(entry.state))) continue;
+    const failed = batch.filter(entry => entry.error);
+    if (failed.length) {
+      showToast(`上传失败：${failed.map(entry => entry.name).join('、')}。${failed[0]?.error?.message ?? ''}`, false);
+    } else {
+      showToast(`已上传 ${batch.length} 份资料，正在导入。`, true);
+    }
+    uploads.clearBatch(cid, true);
+    void loadCourseDocs(cid);
   }
-  uploads.clearBatch(courseId, true);
 }, { deep: true });
 
 watch([selectedId, pageNumber, extractedPages], readPageText);
 watch(() => acceptances.value.map(item => item.document.id), (ids, previous) => {
   if (ids.some(id => !previous.includes(id))) {
-    void readList(1);
+    void readList();
     if (selectedId.value && ids.includes(selectedId.value)) readDetail();
   }
 });
 
-function discoverImports() {
-  // Discover active tasks on other pages without changing the visible server-side pagination.
-  void discovery.load(async signal => {
-    const result = await listDocuments(courseId, 1, 100, signal);
-    result.items.forEach(assertCourse);
-    if (!signal.aborted) {
-      for (const doc of result.items) {
-        if (isImporting(doc) || doc.status === 'deleting') rememberDocument(doc);
-      }
-    }
-    return result;
-  });
+// —— 课程树的文件操作 ——
+
+// 点击树中的文件：属于当前课程直接选中；否则切换到所属课程，重挂后自动选中。
+function openTreeDocument(doc: Document, showPdf = false) {
+  if (doc.status === 'deleted') return;
+  if (doc.knowledge_base_id !== courseId) {
+    const target = allCourses.value.find(course => course.id === doc.knowledge_base_id);
+    if (!target) return;
+    workspace.pendingDocumentId = doc.id;
+    workspace.pendingShowPdf = showPdf;
+    workspace.selectCourse(target);
+    return;
+  }
+  selectDocument(doc.id);
+  if (showPdf) showingPdf.value = true;
+}
+
+// ⋯ 操作菜单：fixed 定位挂在按钮右侧（Teleport 到 body，避免被滚动容器裁剪）。
+const treeMenu = ref<{ doc: Document; x: number; y: number } | null>(null);
+function toggleTreeMenu(doc: Document, event: MouseEvent) {
+  if (treeMenu.value?.doc.id === doc.id) {
+    treeMenu.value = null;
+    return;
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  treeMenu.value = { doc, x: rect.right + 8, y: rect.top };
+}
+function closeTreeMenu() { treeMenu.value = null; }
+function onGlobalPointerDown(event: PointerEvent) {
+  const target = event.target as HTMLElement;
+  if (treeMenu.value && !target.closest('.doc-tree-menu') && !target.closest('.doc-tree-more')) {
+    treeMenu.value = null;
+  }
+}
+onMounted(() => window.document.addEventListener('pointerdown', onGlobalPointerDown, true));
+onScopeDispose(() => window.document.removeEventListener('pointerdown', onGlobalPointerDown));
+
+function menuViewOriginal() {
+  const doc = treeMenu.value?.doc;
+  closeTreeMenu();
+  if (doc) openTreeDocument(doc, true);
+}
+
+async function menuToggleEnabled() {
+  const doc = treeMenu.value?.doc;
+  closeTreeMenu();
+  if (!doc || doc.status !== 'ready' || isCleaning(doc)) return;
+  await actions.run(doc, doc.enabled ? 'disable' : 'enable');
+  const result = actions.results.get(doc.id);
+  if (result && (result.phase === 'accepted' || result.phase === 'checked')) {
+    rememberDocument(result.document);
+    showToast(result.document.enabled ? '已启用。' : '已停用。', true);
+  }
+}
+
+function menuDelete() {
+  const doc = treeMenu.value?.doc;
+  closeTreeMenu();
+  if (!doc || isCleaning(doc)) return;
+  deleteTarget.value = doc;
+  deleteDialog.value?.showModal();
 }
 
 onMounted(() => {
-  if (!list.pending.value) void readList();
+  void loadTree();
+  if (courseId) void readList();
+  // 跨课程点击文件后切换了课程，组件重挂：自动选中暂存的资料。
+  const pendingId = workspace.pendingDocumentId;
+  if (pendingId) {
+    workspace.pendingDocumentId = null;
+    showingPdf.value = workspace.pendingShowPdf;
+    workspace.pendingShowPdf = false;
+    selectDocument(pendingId);
+  }
 });
 
 function formatFileSize(bytes: number) {
@@ -386,17 +516,11 @@ function formatFileSize(bytes: number) {
 
 <template>
   <div class="documents-stack">
-    <!-- 上传入口：只保留隐藏的文件输入框；选完文件自动上传，结果以右上角弹窗提示。 -->
-    <UploadQueue ref="uploadPanel" :course-id="courseId" @notify="showToast" />
     <transition name="toast">
       <div v-if="pageToast" class="action-toast" :data-variant="pageToast.ok ? 'success' : 'error'" role="status">
         <span v-if="pageToast.ok" class="action-toast-check" aria-hidden="true">✓</span>{{ pageToast.text }}
       </div>
     </transition>
-    <RequestError v-if="discovery.error.value" :error="discovery.error.value"
-      unavailable-message="资料列表接口尚未实现（HTTP 501），无法恢复其余分页的导入任务。">
-      <button type="button" class="button button--small" @click="discoverImports">重新检查其余分页的任务</button>
-    </RequestError>
     <RequestError v-if="progress.error.value" :error="progress.error.value"
       unavailable-message="导入进度接口尚未实现（HTTP 501）。已受理的资料仍可从列表查看。">
       <button type="button" class="button button--small" @click="progress.retry">重新查询进度</button>
@@ -407,51 +531,70 @@ function formatFileSize(bytes: number) {
     </RequestError>
 
     <div class="documents-layout">
-      <!-- 左侧二级菜单栏（资料列表）：外层 aside 只在网格里占位，内容包在内层
-           fixed 容器中钉在视口上，不随页面垂直滚动条移动；顶部课程名置中+刷新图标，
-           右缘花边分隔，底部上传按钮固定（留一点底边距）。 -->
-      <aside class="doc-sidebar" :aria-busy="list.pending.value">
+      <!-- 左侧二级菜单栏（课程树）：外层是全部课程（文件夹+名称，可展开收起），
+           内层是各课程的 PDF 资料；悬停文件项显示 ⋯，展开 查看原件/启用禁用/删除 菜单。
+           内容包在内层 fixed 容器中钉在视口上，不随页面垂直滚动条移动。 -->
+      <aside class="doc-sidebar">
         <div class="doc-sidebar-inner">
-        <div class="doc-sidebar-head">
-          <h2 class="doc-course-title">{{ props.courseName }}</h2>
-        </div>
-        <div class="doc-grid-wrap">
-          <p v-if="list.pending.value && !list.data.value" class="panel-message" role="status">正在加载资料…</p>
-          <RequestError v-else-if="list.error.value" :error="list.error.value"
-            unavailable-message="资料列表接口尚未实现（HTTP 501）。">
-            <button type="button" class="button button--small" @click="readList()">重试</button>
-          </RequestError>
-          <template v-else-if="list.data.value">
-            <p v-if="!listItems.length" class="doc-sidebar-empty">暂无资料，可点击下方按钮上传 PDF。</p>
-            <ul v-else class="doc-grid">
-              <li v-for="item in listItems" :key="item.id">
-                <button class="doc-tile" type="button" :aria-pressed="selectedId === item.id"
-                  :title="item.file_name" @click="selectDocument(item.id)">
-                  <span class="doc-tile-name">{{ item.file_name }}</span>
+        <div class="doc-tree-wrap">
+          <p v-if="treePending && !allCourses.length" class="panel-message" role="status">正在加载…</p>
+          <p v-else-if="treeError" class="panel-message">{{ treeError.message }}</p>
+          <ul v-else class="doc-tree">
+            <li v-for="group in courseTree" :key="group.course.id">
+              <div class="doc-tree-folder-row">
+                <button class="doc-tree-folder" type="button" :aria-expanded="expanded.has(group.course.id)"
+                  @click="toggleExpand(group.course.id)">
+                  <svg class="doc-tree-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  <svg class="doc-tree-folder-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  </svg>
+                  <span class="doc-tree-course" :title="group.course.name">{{ group.course.name }}</span>
                 </button>
-              </li>
-            </ul>
-            <nav v-if="totalListPages > 1" class="pagination" aria-label="资料列表分页">
-              <button class="button button--small" type="button" :disabled="list.pending.value || listPage <= 1"
-                @click="readList(listPage - 1)">上一页</button>
-              <span>第 {{ listPage }} / {{ totalListPages }} 页</span>
-              <button class="button button--small" type="button" :disabled="list.pending.value || listPage >= totalListPages"
-                @click="readList(listPage + 1)">下一页</button>
-            </nav>
-          </template>
+                <!-- ＋ 图标：为该课程上传资料 -->
+                <button class="doc-tree-folder-add" type="button" aria-label="上传课程资料" title="上传课程资料"
+                  @click.stop="openCourseUpload(group.course.id)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <UploadQueue :ref="el => setUploadPanel(group.course.id, el)" :course-id="group.course.id"
+                  @notify="showToast" />
+              </div>
+              <ul v-if="expanded.has(group.course.id)" class="doc-tree-files">
+                <li v-for="doc in group.docs" :key="doc.id">
+                  <div class="doc-tree-item" :class="{ 'doc-tree-item--selected': selectedId === doc.id }">
+                    <button class="doc-tree-file" type="button" :title="doc.file_name"
+                      @click="openTreeDocument(doc)">
+                      <svg class="doc-tree-file-icon" viewBox="0 0 24 24" aria-hidden="true"
+                        :data-disabled="doc.enabled === false ? 'true' : undefined">
+                        <path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+                        <path d="M14 3v5h5" />
+                        <!-- 停用状态：图标上加几条横杠 -->
+                        <g v-if="doc.enabled === false" class="doc-tree-file-slash">
+                          <path d="M9 12.5h6M9 15.5h6M9 18.5h3.5" />
+                        </g>
+                      </svg>
+                      <span class="doc-tree-file-name">{{ doc.file_name }}</span>
+                    </button>
+                    <button class="doc-tree-more" type="button" aria-label="更多操作"
+                      @click.stop="toggleTreeMenu(doc, $event)">⋯</button>
+                  </div>
+                </li>
+              </ul>
+            </li>
+          </ul>
         </div>
-        <button class="doc-upload-button" type="button" @click="uploadPanel?.openFilePicker()">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5M4 20h16" /></svg>
-          上传课程资料
-        </button>
         </div>
       </aside>
 
-      <section class="panel document-detail-panel" aria-labelledby="document-details-heading">
-        <!-- 未选择资料时连“详情”标题也不显示，只留一句提示。 -->
-        <div v-if="selectedId" class="panel-heading">
-          <h2 id="document-details-heading">详情</h2>
+      <!-- ⋯ 操作菜单：固定定位挂在触发按钮右侧。 -->
+      <Teleport to="body">
+        <div v-if="treeMenu" class="doc-tree-menu" :style="{ left: `${treeMenu.x}px`, top: `${treeMenu.y}px` }">
+          <button type="button" @click="menuViewOriginal">查看原件</button>
+          <button type="button" @click="menuToggleEnabled">{{ treeMenu.doc.enabled ? '禁用' : '启用' }}</button>
+          <button type="button" class="doc-tree-menu-danger" @click="menuDelete">删除</button>
         </div>
+      </Teleport>
+
+      <section class="panel document-detail-panel" aria-label="资料详情">
         <p v-if="!selectedId" class="empty-state">从左侧选择一个文件以查看详情。</p>
         <p v-else-if="detail.pending.value && !document" class="panel-message" role="status">正在加载资料详情…</p>
         <RequestError v-else-if="detail.error.value" :error="detail.error.value"
@@ -579,11 +722,7 @@ function formatFileSize(bytes: number) {
             </template>
           </section>
 
-          <!-- 查看原文：移到详情区最底部，展开后 PDF 原文渲染在按钮下方。 -->
-          <div v-if="readable" class="document-pdf-toggle">
-            <button class="button button--small" type="button" :aria-expanded="showingPdf"
-              @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
-          </div>
+          <!-- 查看原件入口在左侧树的 ⋯ 菜单里；勾选后 PDF 原文渲染在详情区最底部。 -->
           <PdfViewer v-if="readable && showingPdf" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
         </div>
       </section>
@@ -591,7 +730,7 @@ function formatFileSize(bytes: number) {
     <dialog ref="deleteDialog" class="course-dialog" aria-labelledby="delete-document-title"
       aria-describedby="delete-document-description" @close="deleteTarget = null">
       <h2 id="delete-document-title">删除资料</h2>
-      <p id="delete-document-description">确认删除「{{ deleteTarget?.file_name }}」？原 PDF、提取文字和片段会被清理。</p>
+      <p id="delete-document-description">确认删除 {{ deleteTarget?.file_name }} ？原 PDF、提取文字和片段会被清理。</p>
       <div class="dialog-actions">
         <button class="button" type="button" autofocus @click="deleteDialog?.close()">取消</button>
         <button class="button button--danger" type="button" :disabled="disabledActions" @click="submitDelete">确认删除</button>

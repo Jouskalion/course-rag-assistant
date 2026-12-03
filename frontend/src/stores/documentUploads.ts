@@ -41,10 +41,10 @@ export const useDocumentUploads = defineStore('documentUploads', () => {
 
     const identities = new Set<string>();
     for (const file of files) {
-      if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return `「${file.name}」不是 PDF 文件。`;
-      if (file.size === 0 || file.size > maxFileBytes) return `「${file.name}」须大于 0 且不超过 20 MiB。`;
+      if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return `${file.name} 不是 PDF 文件。`;
+      if (file.size === 0 || file.size > maxFileBytes) return `${file.name} 须大于 0 且不超过 20 MiB。`;
       const identity = JSON.stringify([file.name, file.size, file.lastModified]);
-      if (identities.has(identity)) return `「${file.name}」在本批中重复选择。`;
+      if (identities.has(identity)) return `${file.name} 在本批中重复选择。`;
       identities.add(identity);
     }
     if (files.length) {
