@@ -29,6 +29,13 @@ const recent = ref<Conversation | null>(null);
 const recentPending = ref(false);
 const recentError = ref<Error | null>(null);
 const notice = ref('');
+let noticeTimer: number | undefined;
+// 右上角弹窗提示：5 秒后自动消失。
+function showNotice(message: string) {
+  notice.value = message;
+  window.clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => { notice.value = ''; }, 5000);
+}
 
 let listRequest: AbortController | undefined;
 let detailRequest: AbortController | undefined;
@@ -78,7 +85,7 @@ async function loadDetail(id: string) {
       previewId.value = null;
       previewCourse.value = null;
       if (workspace.knowledgeBaseId === id) workspace.selectCourse(null);
-      notice.value = '该课程已不存在，已清除当前选择。';
+      showNotice('该课程已不存在，已清除当前选择。');
       void loadCourses();
     } else {
       detailError.value = asError(error);
@@ -134,13 +141,13 @@ function clickBook(item: KnowledgeBase) {
   previewId.value = item.id;
 }
 
-// 关卡式排布：按课程 id 哈希出固定的竖直偏移，让菱形高度在中线附近"随机"起伏，
-// 且每次渲染顺序一致不跳动。范围 ±1.2rem。
+// 吊坠式排布：按课程 id 哈希出固定的竖直偏移，让菱形在中线附近"随机"起伏，
+// 且每次渲染顺序一致不跳动。范围 ±1.6rem。
 function liftFor(id: string): string {
   let hash = 0;
   for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   const step = hash % 9;
-  return `${((step - 4) * 0.3).toFixed(2)}rem`;
+  return `${((step - 4) * 0.4).toFixed(2)}rem`;
 }
 
 type DialogAction = { kind: 'create' } | { kind: 'edit' | 'delete'; target: KnowledgeBase };
@@ -202,7 +209,7 @@ async function submit() {
       await deleteKnowledgeBase(current.target.id);
       if (workspace.knowledgeBaseId === current.target.id) workspace.selectCourse(null);
       if (previewId.value === current.target.id) previewId.value = null;
-      notice.value = '课程已删除。';
+      showNotice('课程已删除。');
     } else {
       if (current.kind === 'edit') {
         const updated = await updateKnowledgeBase(current.target.id, {
@@ -210,7 +217,7 @@ async function submit() {
         });
         if (previewId.value === updated.id) previewCourse.value = updated;
         if (workspace.knowledgeBaseId === updated.id) workspace.selectCourse(updated);
-        notice.value = '课程已更新。';
+        showNotice('课程已更新。');
       } else {
         const created = await createKnowledgeBase(
           description.value ? { name: updatedName, description: description.value } : { name: updatedName },
@@ -220,7 +227,7 @@ async function submit() {
           workspace.selectCourse(created);
           previewId.value = created.id;
         }
-        notice.value = '课程已创建。';
+        showNotice('课程已创建。');
       }
     }
 
@@ -244,7 +251,6 @@ async function submit() {
 
 <template>
   <p v-if="saving" class="notice" role="status">正在提交课程变更…</p>
-  <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 
   <template v-if="listPending">
     <p class="panel-message" role="status">正在加载…</p>
@@ -255,17 +261,20 @@ async function submit() {
   <template v-else-if="list">
     <div class="level-map">
       <div class="level-track">
-        <button v-for="item in list.items" :key="item.id" type="button" class="level-diamond"
-          :style="{ '--lift': liftFor(item.id) }"
-          :aria-pressed="item.id === previewId" :title="item.name"
-          @click="clickBook(item)">
-          <span class="level-name">{{ item.name }}</span>
-        </button>
-            <button type="button" class="level-diamond level-diamond--add" aria-label="新建课程" title="新建课程"
-              :disabled="saving"
-              @click="openDialog({ kind: 'create' })">
-          ＋
-        </button>
+        <div v-for="item in list.items" :key="item.id" class="level-node" :style="{ '--lift': liftFor(item.id) }">
+          <button type="button" class="level-diamond"
+            :aria-pressed="item.id === previewId" :title="item.name"
+            @click="clickBook(item)">
+            <span class="level-name">{{ item.name }}</span>
+          </button>
+        </div>
+        <div class="level-node">
+          <button type="button" class="level-diamond level-diamond--add" aria-label="新建课程" title="新建课程"
+            :disabled="saving"
+            @click="openDialog({ kind: 'create' })">
+            <span class="level-plus" aria-hidden="true">＋</span>
+          </button>
+        </div>
       </div>
     </div>
     <nav v-if="lastPage > 1" class="pagination" aria-label="课程列表分页">
@@ -277,15 +286,14 @@ async function submit() {
     </nav>
   </template>
 
-  <section v-if="previewId" class="panel" aria-labelledby="course-detail-heading">
-    <div class="panel-heading">
-      <div v-if="previewCourse" class="button-group">
-        <button type="button" class="button button--small" :disabled="saving || detailPending || !!detailError"
-          @click="openDialog({ kind: 'edit', target: previewCourse })">编辑</button>
-        <button type="button" class="button button--small button--danger-text"
-          :disabled="saving || detailPending || !!detailError || previewCourse.document_count > 0"
-          @click="openDialog({ kind: 'delete', target: previewCourse })">删除</button>
-      </div>
+  <section v-if="previewId" class="panel course-detail-panel" aria-label="课程信息">
+    <button type="button" class="detail-close" aria-label="关闭课程信息" @click="previewId = null">×</button>
+    <div v-if="previewCourse" class="button-group">
+      <button type="button" class="button button--small" :disabled="saving || detailPending || !!detailError"
+        @click="openDialog({ kind: 'edit', target: previewCourse })">编辑</button>
+      <button type="button" class="button button--small button--danger-text"
+        :disabled="saving || detailPending || !!detailError || previewCourse.document_count > 0"
+        @click="openDialog({ kind: 'delete', target: previewCourse })">删除</button>
     </div>
     <template v-if="previewCourse">
       <p v-if="detailPending" class="panel-message" role="status">…</p>
@@ -314,6 +322,10 @@ async function submit() {
       </div>
     </template>
   </section>
+
+  <transition name="toast">
+    <div v-if="notice" class="action-toast" role="status">{{ notice }}</div>
+  </transition>
 
   <dialog ref="dialog" class="course-dialog" aria-labelledby="dialog-title" @cancel="preventCloseWhileSaving">
     <form v-if="action" @submit.prevent="submit" novalidate>
