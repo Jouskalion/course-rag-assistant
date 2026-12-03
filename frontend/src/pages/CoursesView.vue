@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { Conversation, KnowledgeBase, KnowledgeBaseList } from '../api/generated';
+import type { KnowledgeBase, KnowledgeBaseList } from '../api/generated';
 import { ApiFailure } from '../api/http';
 import {
   createKnowledgeBase, deleteKnowledgeBase, getKnowledgeBase, listKnowledgeBases, updateKnowledgeBase,
 } from '../api/knowledgeBases';
-import { listConversations } from '../api/qa';
 import RequestError from '../components/RequestError.vue';
 import { useWorkspace } from '../stores/workspace';
 
@@ -16,11 +15,10 @@ const onMobileChange = (event: MediaQueryListEvent) => { isMobile.value = event.
 mobileQuery.addEventListener('change', onMobileChange);
 onUnmounted(() => mobileQuery.removeEventListener('change', onMobileChange));
 const pageSize = computed(() => (isMobile.value ? 4 : 7));
-const localDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 const workspace = useWorkspace();
 
-// 书架交互：点书只是"翻开预览"（右侧详情），点「进入课程」才设为当前操作课程。
-const previewId = ref<string | null>(workspace.course?.id ?? null);
+// 书架交互已改为：点菱形直接选择当前课程；详情仅通过「详情」图标展开。
+const previewId = ref<string | null>(null);
 const previewCourse = ref<KnowledgeBase | null>(null);
 
 const page = ref(1);
@@ -31,9 +29,6 @@ const lastPage = computed(() => Math.max(1, Math.ceil((list.value?.total ?? 0) /
 
 const detailPending = ref(false);
 const detailError = ref<Error | null>(null);
-const recent = ref<Conversation | null>(null);
-const recentPending = ref(false);
-const recentError = ref<Error | null>(null);
 const notice = ref('');
 let noticeTimer: number | undefined;
 // 右上角弹窗提示：5 秒后自动消失。
@@ -45,7 +40,6 @@ function showNotice(message: string) {
 
 let listRequest: AbortController | undefined;
 let detailRequest: AbortController | undefined;
-let recentRequest: AbortController | undefined;
 let disposed = false;
 
 async function loadCourses(targetPage = page.value): Promise<boolean> {
@@ -101,36 +95,13 @@ async function loadDetail(id: string) {
   }
 }
 
-async function loadRecent(id: string) {
-  recentRequest?.abort();
-  const controller = new AbortController();
-  recentRequest = controller;
-  recentPending.value = true;
-  recentError.value = null;
-  try {
-    const result = await listConversations(id, 1, 1, controller.signal);
-    if (!controller.signal.aborted && previewId.value === id) recent.value = result.items[0] ?? null;
-  } catch (error) {
-    if (!controller.signal.aborted && previewId.value === id) recentError.value = asError(error);
-  } finally {
-    if (!controller.signal.aborted) recentPending.value = false;
-  }
-}
-
-// 翻开/合上书本：切换预览的课程，重新拉取详情与最近会话。
+// 展开/收起课程详情：切换预览的课程，重新拉取详情。
 watch(previewId, id => {
   detailRequest?.abort();
   detailPending.value = false;
   detailError.value = null;
-  recentRequest?.abort();
-  recentPending.value = false;
-  recentError.value = null;
-  recent.value = null;
   previewCourse.value = null;
-  if (id) {
-    void loadDetail(id);
-    void loadRecent(id);
-  }
+  if (id) void loadDetail(id);
 }, { immediate: true });
 
 watch(() => workspace.courseListRevision, () => void loadCourses());
@@ -140,7 +111,6 @@ onUnmounted(() => {
   disposed = true;
   listRequest?.abort();
   detailRequest?.abort();
-  recentRequest?.abort();
 });
 
 // 轮播滑动：翻页时整排菱形先滑出，换数据后再从另一侧滑入。
@@ -295,18 +265,15 @@ async function submit() {
         :class="{ 'level-track--anim-next': slideAnim === 'next', 'level-track--anim-prev': slideAnim === 'prev' }">
         <div v-for="item in list.items" :key="item.id" class="level-node" :style="{ '--lift': liftFor(item.id) }">
           <button type="button" class="level-diamond"
-            :aria-pressed="item.id === previewId" :title="item.name"
-            @click="toggleDetail(item)">
+            :class="{ 'level-diamond--selected': item.id === workspace.knowledgeBaseId }"
+            :title="item.name"
+            @click="selectCurrent(item)">
             <span class="level-name">{{ item.name }}</span>
           </button>
           <!-- 悬停时从菱形四角滑出的圆形图标按钮 -->
           <button type="button" class="node-action node-action--detail" title="详情" aria-label="详情"
             @click="toggleDetail(item)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>
-          </button>
-          <button type="button" class="node-action node-action--select" title="选择" aria-label="选择"
-            @click="selectCurrent(item)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
           </button>
           <button type="button" class="node-action node-action--edit" title="编辑" aria-label="编辑"
             @click="openDialog({ kind: 'edit', target: item })">
@@ -353,22 +320,7 @@ async function submit() {
       <div v-else class="course-detail">
         <h3>{{ previewCourse.name }}</h3>
         <p class="course-description">{{ previewCourse.description || '' }}</p>
-        <dl class="course-stats">
-          <div><dt>资料总数</dt><dd>{{ previewCourse.document_count }}</dd></div>
-          <div><dt>可用于问答的资料</dt><dd>{{ previewCourse.ready_document_count }}</dd></div>
-        </dl>
-
-        <section class="recent-section" aria-labelledby="recent-heading">
-          <h4 id="recent-heading">最近会话</h4>
-          <p v-if="recentPending" class="muted" role="status">正在加载会话…</p>
-          <RequestError v-else-if="recentError" :error="recentError">
-            <button type="button" class="button button--small" @click="loadRecent(previewCourse.id)">重试</button>
-          </RequestError>
-          <template v-else-if="recent">
-            <p class="recent-title">{{ recent.title }}</p>
-            <time class="muted" :datetime="recent.updated_at">{{ localDate.format(new Date(recent.updated_at)) }}</time>
-          </template>
-        </section>
+        <p class="course-meta">资料 {{ previewCourse.document_count }} 份 · 可用于问答 {{ previewCourse.ready_document_count }} 份</p>
       </div>
     </template>
   </section>
