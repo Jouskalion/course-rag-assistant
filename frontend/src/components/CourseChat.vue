@@ -174,24 +174,26 @@ onMounted(() => {
     </RequestError>
     <RequestError v-if="conversationWrite?.phase === 'rejected' && !editing" :error="conversationWrite.error" />
     <div class="chat-layout">
-      <section class="panel" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
-        <div class="panel-heading">
-          <h2 id="chat-conversations-heading">会话</h2>
-          <button class="button button--small button--primary" type="button" :disabled="writeLocked" @click="startNew()">新建会话</button>
-        </div>
+      <section class="panel chat-side" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
+        <!-- 顶部：整行圆角胶囊“开启新对话”按钮（截图风格）。 -->
+        <h2 id="chat-conversations-heading" class="visually-hidden">会话</h2>
+        <button class="chat-new" type="button" :disabled="writeLocked" @click="startNew()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
+          开启新对话
+        </button>
         <p v-if="conversations.pending.value && !conversations.data.value" class="panel-message" role="status">正在加载会话…</p>
         <RequestError v-else-if="conversations.error.value" :error="conversations.error.value" unavailable-message="会话接口尚未实现（HTTP 501）。">
           <button class="button button--small" type="button" @click="readConversations()">重新加载</button>
         </RequestError>
         <template v-else-if="conversations.data.value">
           <p v-if="!conversations.data.value.items.length" class="panel-message">本课程暂无会话。</p>
-          <ul v-else class="course-list">
+          <!-- 全部会话的纯文本标题列表：点击即选中并在右侧显示问答内容。 -->
+          <ul v-else class="chat-session-list">
             <li v-for="item in conversations.data.value.items" :key="item.id">
-              <button class="button chat-session" type="button" :aria-pressed="workspace.conversationId === item.id"
+              <button class="chat-session" type="button" :aria-pressed="workspace.conversationId === item.id"
+                :title="item.title"
                 @click="selectConversation(item)">
-                <span class="course-row-name">{{ item.title }}</span>
-                <span class="course-row-meta">{{ item.document_ids.length }} 份资料<template v-if="item.active_turn_id"> · 回答处理中</template></span>
-                <time class="course-row-meta" :datetime="item.updated_at">{{ localDate.format(new Date(item.updated_at)) }}</time>
+                <span class="chat-session-title">{{ item.title }}</span>
               </button>
             </li>
           </ul>
