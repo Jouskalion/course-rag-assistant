@@ -1402,36 +1402,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
 /* 文件名行：左侧文件名+状态，右侧纯图标操作按钮（停用/启用、删除）。 */
 .document-overview { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-sm); }
 .document-overview-info { min-width: 0; }
-.doc-icon-actions { display: flex; flex: none; gap: .25rem; }
-.doc-icon-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-.doc-icon-action:hover:not(:disabled) { color: var(--ink); background: var(--surface-muted); }
-.doc-icon-action:disabled { opacity: .4; cursor: not-allowed; }
-.doc-icon-action--danger:hover:not(:disabled) { color: var(--danger); }
-/* 电源图标按启用状态着色：启用=绿色，停用=灰色。 */
-.doc-icon-action[data-state="on"] { color: var(--success); }
-.doc-icon-action[data-state="on"]:hover:not(:disabled) { color: var(--success); }
-.doc-icon-action[data-state="off"] { color: var(--muted); }
-.doc-icon-action svg {
-  width: 1.125rem;
-  height: 1.125rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 /* 查看原文切换：位于详情区最底部。 */
 .document-detail-panel .empty-state { padding-block: var(--space-xl, 3rem); color: var(--ink); }
 /* 文本片段单框展示：直接显示片段文字，右下角标注片段号；下方箭头切换片段。 */

@@ -330,14 +330,6 @@ function runAction(action: DocumentAction) {
   void actions.run(doc, action);
 }
 
-function confirmDelete() {
-  const doc = deleteTarget.value ?? document.value;
-  if (!doc || isCleaning(doc)) return;
-  if (doc.id === selectedId.value && disabledActions.value) return;
-  deleteTarget.value = doc;
-  deleteDialog.value?.showModal();
-}
-
 async function submitDelete() {
   const doc = deleteTarget.value;
   if (!doc || isCleaning(doc)) return;
@@ -602,23 +594,11 @@ function formatFileSize(bytes: number) {
           <button type="button" class="button button--small" @click="readDetail">重试</button>
         </RequestError>
         <div v-else-if="document" class="document-content">
-          <!-- 文件名行：左侧文件名+大小/状态，右侧纯图标操作（停用/启用、删除）。 -->
+          <!-- 文件名行：文件名 + 大小/状态（启停/删除操作已移到左侧树的三点菜单）。 -->
           <div class="document-overview">
             <div class="document-overview-info">
               <h3>{{ document.file_name }}</h3>
               <p class="document-status-note">{{ formatFileSize(document.file_size_bytes) }} · {{ documentLabel(document) }}</p>
-            </div>
-            <div class="doc-icon-actions">
-              <button v-if="document.status === 'ready'" class="doc-icon-action" type="button" :disabled="disabledActions"
-                :data-state="document.enabled ? 'on' : 'off'"
-                :title="document.enabled ? '停用' : '启用'" :aria-label="document.enabled ? '停用' : '启用'"
-                @click="runAction(document.enabled ? 'disable' : 'enable')">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" /><path d="M6.2 6.8a8.2 8.2 0 1 0 11.6 0" /></svg>
-              </button>
-              <button v-if="readable" class="doc-icon-action doc-icon-action--danger" type="button" :disabled="disabledActions"
-                title="删除" aria-label="删除" @click="confirmDelete">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-              </button>
             </div>
           </div>
           <section class="document-section"
