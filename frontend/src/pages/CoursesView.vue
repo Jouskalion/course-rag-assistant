@@ -12,7 +12,10 @@ import { useWorkspace } from '../stores/workspace';
 const pageSize = 20;
 const localDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 const workspace = useWorkspace();
-const course = computed(() => workspace.course);
+
+// 书架交互：点书只是"翻开预览"（右侧详情），点「进入课程」才设为当前操作课程。
+const previewId = ref<string | null>(workspace.course?.id ?? null);
+const previewCourse = ref<KnowledgeBase | null>(null);
 
 const page = ref(1);
 const list = ref<KnowledgeBaseList | null>(null);
@@ -78,18 +81,20 @@ async function loadDetail(id: string) {
   detailRequest?.abort();
   const controller = new AbortController();
   const revision = workspace.courseListRevision;
-  const isCurrent = () => !controller.signal.aborted && workspace.knowledgeBaseId === id
+  const isCurrent = () => !controller.signal.aborted && previewId.value === id
     && workspace.courseListRevision === revision;
   detailRequest = controller;
   detailPending.value = true;
   detailError.value = null;
   try {
     const result = await getKnowledgeBase(id, controller.signal);
-    if (isCurrent()) workspace.selectCourse(result);
+    if (isCurrent()) previewCourse.value = result;
   } catch (error) {
     if (!isCurrent()) return;
     if (error instanceof ApiFailure && error.status === 404) {
-      workspace.selectCourse(null);
+      previewId.value = null;
+      previewCourse.value = null;
+      if (workspace.knowledgeBaseId === id) workspace.selectCourse(null);
       notice.value = '该课程已不存在，已清除当前选择。';
       void loadCourses();
     } else {
@@ -108,27 +113,28 @@ async function loadRecent(id: string) {
   recentError.value = null;
   try {
     const result = await listConversations(id, 1, 1, controller.signal);
-    if (!controller.signal.aborted && workspace.knowledgeBaseId === id) recent.value = result.items[0] ?? null;
+    if (!controller.signal.aborted && previewId.value === id) recent.value = result.items[0] ?? null;
   } catch (error) {
-    if (!controller.signal.aborted && workspace.knowledgeBaseId === id) recentError.value = asError(error);
+    if (!controller.signal.aborted && previewId.value === id) recentError.value = asError(error);
   } finally {
     if (!controller.signal.aborted) recentPending.value = false;
   }
 }
 
-watch([() => workspace.knowledgeBaseId, () => workspace.courseListRevision], ([id]) => {
+// 翻开/合上书本：切换预览的课程，重新拉取详情与最近会话。
+watch(previewId, id => {
   detailRequest?.abort();
   detailPending.value = false;
   detailError.value = null;
-  if (id) void loadDetail(id);
-}, { immediate: true });
-
-watch(() => workspace.knowledgeBaseId, id => {
   recentRequest?.abort();
   recentPending.value = false;
   recentError.value = null;
   recent.value = null;
-  if (id) void loadRecent(id);
+  previewCourse.value = null;
+  if (id) {
+    void loadDetail(id);
+    void loadRecent(id);
+  }
 }, { immediate: true });
 
 watch(() => workspace.courseListRevision, () => void loadCourses());
@@ -140,10 +146,16 @@ onUnmounted(() => {
   recentRequest?.abort();
 });
 
-function selectCourse(item: KnowledgeBase) {
-  if (item.id === workspace.knowledgeBaseId) return;
+function clickBook(item: KnowledgeBase) {
   notice.value = '';
-  workspace.selectCourse(item);
+  previewId.value = item.id;
+}
+
+function enterCourse() {
+  if (!previewCourse.value) return;
+  notice.value = '';
+  workspace.selectCourse(previewCourse.value);
+  notice.value = `已进入课程「${previewCourse.value.name}」，资料与问答将针对它进行。`;
 }
 
 type DialogAction = { kind: 'create' } | { kind: 'edit' | 'delete'; target: KnowledgeBase };
@@ -210,12 +222,14 @@ async function submit() {
     if (current.kind === 'delete') {
       await deleteKnowledgeBase(current.target.id);
       if (workspace.knowledgeBaseId === current.target.id) workspace.selectCourse(null);
+      if (previewId.value === current.target.id) previewId.value = null;
       notice.value = '课程已删除。';
     } else {
       if (current.kind === 'edit') {
         const updated = await updateKnowledgeBase(current.target.id, {
           name: updatedName, description: description.value,
         });
+        if (previewId.value === updated.id) previewCourse.value = updated;
         if (workspace.knowledgeBaseId === updated.id) workspace.selectCourse(updated);
         notice.value = '课程已更新。';
       } else {
@@ -223,7 +237,10 @@ async function submit() {
           description.value ? { name: updatedName, description: description.value } : { name: updatedName },
         );
         if (typeof created?.id !== 'string' || !created.id) throw new Error('后端未返回新建课程编号。');
-        if (!disposed) workspace.selectCourse(created);
+        if (!disposed) {
+          workspace.selectCourse(created);
+          previewId.value = created.id;
+        }
         notice.value = '课程已创建。';
       }
     }
@@ -242,6 +259,7 @@ async function submit() {
     if (!disposed) actionError.value = asError(error);
     if (current.kind !== 'create' && error instanceof ApiFailure && error.status === 404) {
       if (workspace.knowledgeBaseId === current.target.id) workspace.selectCourse(null);
+      if (previewId.value === current.target.id) previewId.value = null;
       workspace.invalidateCourses();
     }
   } finally {
@@ -253,12 +271,7 @@ async function submit() {
 <template>
   <div class="page-heading">
     <h1>课程</h1>
-    <p>选择一门课程，进入该课程的资料与问答工作区。</p>
-    <button class="button button--card" type="button"
-      :disabled="!!listError || !list || saving || !!workspace.unconfirmedCourseName"
-      @click="openDialog({ kind: 'create' })">
-      <span aria-hidden="true">＋</span> 新建课程
-    </button>
+    <p>书架上是你的全部课程。点一本书查看信息，「进入课程」后即可管理资料与提问。</p>
   </div>
 
   <div v-if="workspace.unconfirmedCourseName" class="request-error notice">
@@ -277,27 +290,29 @@ async function submit() {
   <div class="course-grid">
     <section class="panel" aria-labelledby="course-list-heading" :aria-busy="listPending">
       <div class="panel-heading">
-        <h2 id="course-list-heading">课程列表</h2>
+        <h2 id="course-list-heading">书架</h2>
         <span v-if="list && !listError" class="muted">共 {{ list.total }} 门</span>
       </div>
-      <p v-if="listPending" class="panel-message" role="status">正在加载课程…</p>
+      <p v-if="listPending" class="panel-message" role="status">正在整理书架…</p>
       <RequestError v-else-if="listError" :error="listError" unavailable-message="当前后端尚未实现课程列表接口。">
         <button type="button" class="button button--small" @click="loadCourses()">重试</button>
       </RequestError>
       <template v-else-if="list">
-        <div v-if="!list.items.length" class="empty-state">
-          <h3>还没有课程</h3>
-          <p>新建课程后即可在此管理。</p>
-        </div>
-        <ul v-else class="course-list">
-          <li v-for="item in list.items" :key="item.id">
-            <button type="button" class="course-row" :aria-pressed="item.id === workspace.knowledgeBaseId"
-              @click="selectCourse(item)">
-              <span class="course-row-name">{{ item.name }}</span>
-              <span class="course-row-meta">{{ item.document_count }} 份资料</span>
+        <div class="bookshelf">
+          <div class="shelf-row">
+            <button v-for="item in list.items" :key="item.id" type="button" class="book"
+              :class="{ 'book--current': item.id === workspace.knowledgeBaseId }"
+              :aria-pressed="item.id === previewId" :title="item.name"
+              @click="clickBook(item)">
+              <span class="book-title">{{ item.name }}</span>
             </button>
-          </li>
-        </ul>
+            <button type="button" class="book book--add" aria-label="新建课程" title="新建课程"
+              :disabled="saving || !!workspace.unconfirmedCourseName"
+              @click="openDialog({ kind: 'create' })">
+              ＋
+            </button>
+          </div>
+        </div>
         <nav v-if="lastPage > 1" class="pagination" aria-label="课程列表分页">
           <button type="button" class="button button--small" :disabled="page <= 1"
             @click="loadCourses(page - 1)">上一页</button>
@@ -310,38 +325,44 @@ async function submit() {
 
     <section class="panel" aria-labelledby="course-detail-heading">
       <div class="panel-heading">
-        <h2 id="course-detail-heading">课程详情</h2>
-        <div v-if="course" class="button-group">
+        <h2 id="course-detail-heading">课程信息</h2>
+        <div v-if="previewCourse" class="button-group">
           <button type="button" class="button button--small" :disabled="saving || detailPending || !!detailError"
-            @click="openDialog({ kind: 'edit', target: course })">编辑</button>
+            @click="openDialog({ kind: 'edit', target: previewCourse })">编辑</button>
           <button type="button" class="button button--small button--danger-text"
-            :disabled="saving || detailPending || !!detailError || course.document_count > 0"
-            @click="openDialog({ kind: 'delete', target: course })">删除</button>
+            :disabled="saving || detailPending || !!detailError || previewCourse.document_count > 0"
+            @click="openDialog({ kind: 'delete', target: previewCourse })">删除</button>
         </div>
       </div>
-      <div v-if="!course" class="empty-state">
-        <h3>未选择课程</h3>
-        <p>从课程列表选择一门课程查看详情。</p>
+      <div v-if="!previewCourse" class="empty-state">
+        <h3>还没有翻开书</h3>
+        <p>点书架上一本书，查看课程信息。</p>
       </div>
       <template v-else>
-        <p v-if="detailPending" class="panel-message" role="status">正在加载课程详情…</p>
+        <p v-if="detailPending" class="panel-message" role="status">正在翻开这本书…</p>
         <RequestError v-else-if="detailError" :error="detailError">
-          <button type="button" class="button button--small" @click="loadDetail(course.id)">重试</button>
+          <button type="button" class="button button--small" @click="loadDetail(previewCourse.id)">重试</button>
         </RequestError>
         <div v-else class="course-detail">
-          <h3>{{ course.name }}</h3>
-          <p class="course-description">{{ course.description || '暂无课程说明。' }}</p>
+          <h3>{{ previewCourse.name }}</h3>
+          <p class="course-description">{{ previewCourse.description || '暂无课程说明。' }}</p>
           <dl class="course-stats">
-            <div><dt>资料总数</dt><dd>{{ course.document_count }}</dd></div>
-            <div><dt>可用于问答的资料</dt><dd>{{ course.ready_document_count }}</dd></div>
+            <div><dt>资料总数</dt><dd>{{ previewCourse.document_count }}</dd></div>
+            <div><dt>可用于问答的资料</dt><dd>{{ previewCourse.ready_document_count }}</dd></div>
           </dl>
-          <p v-if="course.document_count > 0" class="muted">课程仍有资料，暂时无法删除。</p>
+          <p v-if="previewCourse.document_count > 0" class="muted">课程仍有资料，暂时无法删除。</p>
+          <div class="course-enter">
+            <button type="button" class="button button--card"
+              :disabled="detailPending || !!detailError"
+              @click="enterCourse">进入课程</button>
+            <span v-if="previewCourse.id === workspace.knowledgeBaseId" class="muted">这是当前操作的课程</span>
+          </div>
 
           <section class="recent-section" aria-labelledby="recent-heading">
             <h4 id="recent-heading">最近会话</h4>
             <p v-if="recentPending" class="muted" role="status">正在加载会话…</p>
             <RequestError v-else-if="recentError" :error="recentError">
-              <button type="button" class="button button--small" @click="loadRecent(course.id)">重试</button>
+              <button type="button" class="button button--small" @click="loadRecent(previewCourse.id)">重试</button>
             </RequestError>
             <template v-else-if="recent">
               <p class="recent-title">{{ recent.title }}</p>

@@ -2,7 +2,9 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import HealthPanel from './components/HealthPanel.vue';
+import { useWorkspace } from './stores/workspace';
 
+const workspace = useWorkspace();
 const sections = [
   { path: '/', label: '首页', icon: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>' },
   { path: '/courses', label: '课程', icon: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' },
@@ -50,6 +52,10 @@ watch(() => route.path, () => {
     </aside>
 
     <main class="main-area" id="main-content">
+      <div v-if="$route.path !== '/'" class="workspace-context">
+        <span>当前课程</span>
+        <strong>{{ workspace.course?.name ?? '未选择' }}</strong>
+      </div>
       <RouterView />
     </main>
 
