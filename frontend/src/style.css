@@ -1413,7 +1413,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   flex: none;
   width: 2.5rem;
   color: var(--ink);
-  font-size: var(--text-meta);
+  font-size: var(--text-body, 1rem);
   font-weight: 600;
   line-height: 1.5;
   text-align: end;
