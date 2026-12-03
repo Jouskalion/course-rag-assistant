@@ -134,6 +134,7 @@ function readChunks(page = chunkPage.value) {
   const current = id ? observed.get(id) : undefined;
   if (!id || (current && isCleaning(current))) return;
   chunkPage.value = page;
+  chunkIndex.value = 0;
   void chunks.load(async signal => {
     const result = await listDocumentChunks(id, page, chunkPageSize, signal);
     if (result.items.some(item => item.document_id !== id || item.knowledge_base_id !== courseId)) {
@@ -143,11 +144,39 @@ function readChunks(page = chunkPage.value) {
   });
 }
 
+// 单框片段展示：chunkIndex 指向当前页内的片段下标；跨页时加载相邻页并落在首/末片段。
+const chunkIndex = ref(0);
+const currentChunk = computed(() => {
+  const items = chunks.data.value?.items ?? [];
+  return items[Math.min(chunkIndex.value, items.length - 1)];
+});
+async function stepChunk(delta: number) {
+  const items = chunks.data.value?.items ?? [];
+  const next = chunkIndex.value + delta;
+  if (next >= 0 && next < items.length) {
+    chunkIndex.value = next;
+    return;
+  }
+  const targetPage = chunkPage.value + (delta > 0 ? 1 : -1);
+  if (targetPage < 1 || targetPage > totalChunkPages.value) return;
+  chunkPage.value = targetPage;
+  chunkIndex.value = 0;
+  await chunks.load(async signal => {
+    const result = await listDocumentChunks(selectedId.value!, targetPage, chunkPageSize, signal);
+    if (result.items.some(item => item.document_id !== selectedId.value || item.knowledge_base_id !== courseId)) {
+      throw new Error('片段与当前资料不一致。');
+    }
+    return result;
+  });
+  if (delta < 0) chunkIndex.value = Math.max(0, (chunks.data.value?.items.length ?? 1) - 1);
+}
+
 function clearReading() {
   pageText.reset();
   chunks.reset();
   pageNumber.value = 1;
   chunkPage.value = 1;
+  chunkIndex.value = 0;
   showingPdf.value = false;
 }
 
@@ -419,7 +448,8 @@ function formatFileSize(bytes: number) {
       </aside>
 
       <section class="panel document-detail-panel" aria-labelledby="document-details-heading">
-        <div class="panel-heading">
+        <!-- 未选择资料时连“详情”标题也不显示，只留一句提示。 -->
+        <div v-if="selectedId" class="panel-heading">
           <h2 id="document-details-heading">详情</h2>
         </div>
         <p v-if="!selectedId" class="empty-state">从左侧选择一个文件以查看详情。</p>
@@ -437,6 +467,7 @@ function formatFileSize(bytes: number) {
             </div>
             <div class="doc-icon-actions">
               <button v-if="document.status === 'ready'" class="doc-icon-action" type="button" :disabled="disabledActions"
+                :data-state="document.enabled ? 'on' : 'off'"
                 :title="document.enabled ? '停用' : '启用'" :aria-label="document.enabled ? '停用' : '启用'"
                 @click="runAction(document.enabled ? 'disable' : 'enable')">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" /><path d="M6.2 6.8a8.2 8.2 0 1 0 11.6 0" /></svg>
@@ -499,7 +530,7 @@ function formatFileSize(bytes: number) {
           </ul>
 
           <section v-if="readable" class="document-section" aria-labelledby="page-text-heading">
-            <h4 id="page-text-heading">逐页文字</h4>
+            <h4 id="page-text-heading">提取文字</h4>
             <p v-if="!extractedPages" class="document-status-note">当前资料暂无已提取页面。</p>
             <template v-else>
               <nav class="pdf-controls" aria-label="提取文字翻页">
@@ -531,25 +562,20 @@ function formatFileSize(bytes: number) {
             </RequestError>
             <template v-else-if="chunks.data.value">
               <p v-if="!chunks.data.value.items.length" class="document-status-note">当前资料暂无片段。</p>
-              <ul v-else class="chunk-list">
-                <li v-for="chunk in chunks.data.value.items" :key="chunk.id">
-                  <details>
-                    <summary>片段 {{ chunk.ordinal + 1 }} · 第 {{ chunk.page_no }} 页</summary>
-                    <p class="document-status-note">码点 {{ chunk.char_start }} 至 {{ chunk.char_end }}（右端不含）</p>
-                    <pre class="document-text">{{ chunk.text }}</pre>
-                    <button class="button button--small" type="button" @click="pageNumber = chunk.page_no">
-                      前往第 {{ chunk.page_no }} 页
-                    </button>
-                  </details>
-                </li>
-              </ul>
-              <nav v-if="totalChunkPages > 1" class="pagination" aria-label="片段分页">
-                <button class="button button--small" type="button" :disabled="chunkPage <= 1"
-                  @click="readChunks(chunkPage - 1)">上一页</button>
-                <span>第 {{ chunkPage }} / {{ totalChunkPages }} 页</span>
-                <button class="button button--small" type="button" :disabled="chunkPage >= totalChunkPages"
-                  @click="readChunks(chunkPage + 1)">下一页</button>
-              </nav>
+              <!-- 单框展示：直接显示当前片段的文字，右下角标注片段号；箭头按钮切换片段。 -->
+              <template v-else>
+                <div class="chunk-viewer">
+                  <pre class="document-text">{{ currentChunk?.text }}</pre>
+                  <span v-if="currentChunk" class="chunk-viewer-ordinal">片段 {{ currentChunk.ordinal + 1 }}</span>
+                </div>
+                <div v-if="chunks.data.value.items.length > 1 || totalChunkPages > 1" class="chunk-viewer-nav">
+                  <button class="button button--small" type="button" aria-label="上一个片段"
+                    :disabled="(chunkIndex <= 0 && chunkPage <= 1)" @click="stepChunk(-1)">←</button>
+                  <button class="button button--small" type="button" aria-label="下一个片段"
+                    :disabled="(chunkIndex >= chunks.data.value.items.length - 1 && chunkPage >= totalChunkPages)"
+                    @click="stepChunk(1)">→</button>
+                </div>
+              </template>
             </template>
           </section>
 

@@ -1261,8 +1261,8 @@ html:has(.app-shell--tech) { background: #1f2023; }
   overflow-wrap: anywhere;
 }
 .document-status-note, .pdf-controls { color: var(--muted); font-size: var(--text-status); }
-.upload-entries, .chunk-list { display: grid; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
-.upload-entries > li, .chunk-list > li {
+.upload-entries { display: grid; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
+.upload-entries > li {
   padding: var(--space-sm);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
@@ -1328,6 +1328,10 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .doc-icon-action:hover:not(:disabled) { color: var(--ink); background: var(--surface-muted); }
 .doc-icon-action:disabled { opacity: .4; cursor: not-allowed; }
 .doc-icon-action--danger:hover:not(:disabled) { color: var(--danger); }
+/* 电源图标按启用状态着色：启用=绿色，停用=灰色。 */
+.doc-icon-action[data-state="on"] { color: var(--success); }
+.doc-icon-action[data-state="on"]:hover:not(:disabled) { color: var(--success); }
+.doc-icon-action[data-state="off"] { color: var(--muted); }
 .doc-icon-action svg {
   width: 1.125rem;
   height: 1.125rem;
@@ -1339,7 +1343,31 @@ html:has(.app-shell--tech) { background: #1f2023; }
 }
 /* 查看原文切换：位于详情区最底部。 */
 .document-pdf-toggle { margin-block-start: var(--space-md); }
-.document-detail-panel .empty-state { padding-block: var(--space-xl, 3rem); }
+.document-detail-panel .empty-state { padding-block: var(--space-xl, 3rem); color: var(--ink); }
+/* 文本片段单框展示：直接显示片段文字，右下角标注片段号；下方箭头切换片段。 */
+.chunk-viewer {
+  position: relative;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.chunk-viewer .document-text {
+  max-height: 22rem;
+  margin: 0;
+  padding: 0 0 1.75rem;
+  border: 0;
+  background: none;
+}
+.chunk-viewer-ordinal {
+  position: absolute;
+  right: .875rem;
+  bottom: .625rem;
+  color: var(--muted);
+  font-size: var(--text-status);
+  font-variant-numeric: tabular-nums;
+}
+.chunk-viewer-nav { display: flex; gap: .375rem; margin-block-start: var(--space-xs); }
 
 .import-progress {
   padding: var(--space-sm) var(--space-md);
@@ -1393,9 +1421,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
   overflow-wrap: anywhere;
 }
 .document-section > .document-text { background: var(--surface-muted); }
-.chunk-list summary { color: var(--accent-dark); cursor: pointer; font-weight: 500; }
-.chunk-list summary:hover { text-decoration: underline; }
-.chunk-list details[open] > * + * { margin-block-start: var(--space-xs); }
 
 @media (max-width: 64rem) {
   .documents-layout { grid-template-columns: minmax(0, 1fr); }
