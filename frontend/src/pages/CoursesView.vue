@@ -133,6 +133,7 @@ async function animateToPage(target: number, dir: 1 | -1) {
   // 内容已在动画隐藏窗口中完成替换，等滑入动画结束后移除动画类并触发风铃摇晃。
   setTimeout(() => {
     slideAnim.value = 'none';
+    previewId.value = null;
     swingChime();
   }, 280);
 }
@@ -151,9 +152,12 @@ function swingChime() {
 }
 
 function toggleDetail(item: KnowledgeBase) {
-  notice.value = '';
   previewId.value = previewId.value === item.id ? null : item.id;
 }
+
+// 详情侧板展开时，位于被点菱形右侧的所有节点需要被挤出画面。
+const previewIndex = computed(() =>
+  list.value?.items.findIndex((item) => item.id === previewId.value) ?? -1);
 
 function selectCurrent(item: KnowledgeBase) {
   workspace.selectCourse(item);
@@ -280,10 +284,14 @@ async function submit() {
     <button type="button" class="button button--small" @click="loadCourses()">重试</button>
   </RequestError>
   <template v-else-if="list">
-    <div class="level-map" :class="{ 'level-map--open': !!previewId }">
+    <div class="level-map" :class="{ 'level-map--pushed': !!previewCourse }">
       <div class="level-track"
         :class="{ 'level-track--anim-next': slideAnim === 'next', 'level-track--anim-prev': slideAnim === 'prev' }">
         <div v-for="(item, index) in list.items" :key="item.id" class="level-node"
+          :class="{
+            'level-node--selected': item.id === workspace.knowledgeBaseId,
+            'level-node--pushed': previewIndex !== -1 && index > previewIndex,
+          }"
           :style="{ '--lift': liftFor(item.id, index) }">
           <span class="level-chime" :class="{ 'level-chime--swing': chimeOn }"
             :style="{ animationDelay: `${index * 70}ms` }">
@@ -294,7 +302,7 @@ async function submit() {
               <span class="level-name">{{ item.name }}</span>
             </button>
           </span>
-          <!-- 悬停/聚焦时在菱形右侧旋转出场的圆形图标按钮 -->
+          <!-- 按下菱形后在右侧旋转出场的圆形图标按钮 -->
           <button type="button" class="node-action node-action--detail" title="详情" aria-label="详情"
             @click="toggleDetail(item)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>
@@ -308,7 +316,7 @@ async function submit() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>
           </button>
         </div>
-        <div class="level-node">
+        <div class="level-node" :class="{ 'level-node--pushed': previewIndex !== -1 }">
           <span class="level-chime" :class="{ 'level-chime--swing': chimeOn }">
             <button type="button" class="level-diamond level-diamond--add" aria-label="新建课程" title="新建课程"
               :disabled="saving"
@@ -336,20 +344,15 @@ async function submit() {
     </nav>
   </template>
 
-  <section v-if="previewId" class="panel course-detail-panel" aria-label="课程信息">
-    <button type="button" class="detail-close" aria-label="关闭课程信息" @click="previewId = null">×</button>
-    <template v-if="previewCourse">
-      <p v-if="detailPending" class="panel-message" role="status">…</p>
-      <RequestError v-else-if="detailError" :error="detailError">
-        <button type="button" class="button button--small" @click="loadDetail(previewCourse.id)">重试</button>
-      </RequestError>
-      <div v-else class="course-detail">
-        <h3>{{ previewCourse.name }}</h3>
-        <p class="course-description">{{ previewCourse.description || '' }}</p>
-        <p class="course-meta">资料 {{ previewCourse.document_count }} 份 · 可用于问答 {{ previewCourse.ready_document_count }} 份</p>
-      </div>
-    </template>
-  </section>
+  <!-- 课程详情侧板：向右展开的黑色对话框，把右侧菱形全部挤出画面；
+       鼠标离开侧板区域时自动关闭，被挤出的菱形随之回到原位。 -->
+  <transition name="side-panel">
+    <aside v-if="previewCourse" class="course-side" @mouseleave="previewId = null">
+      <h3>{{ previewCourse.name }}</h3>
+      <p v-if="previewCourse.description" class="course-description">{{ previewCourse.description }}</p>
+      <p class="course-meta">资料 {{ previewCourse.document_count }} 份 · 可用于问答 {{ previewCourse.ready_document_count }} 份</p>
+    </aside>
+  </transition>
 
   <transition name="toast">
     <div v-if="notice" class="action-toast" role="status">{{ notice }}</div>

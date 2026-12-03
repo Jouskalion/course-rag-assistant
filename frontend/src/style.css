@@ -604,8 +604,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
   padding: 1rem 1rem;
   transition: transform 420ms cubic-bezier(.22, 1, .36, 1);
 }
-/* 展开课程详情时，整排菱形平滑上移腾出下方空间。 */
-.level-map--open .level-track { transform: translateY(-3.5rem); }
 /* 轮播翻页：整排菱形沿翻页方向滑出，再从另一侧滑入。 */
 .level-track--anim-next { animation: track-slide-next 520ms cubic-bezier(.22, 1, .36, 1); }
 .level-track--anim-prev { animation: track-slide-prev 520ms cubic-bezier(.22, 1, .36, 1); }
@@ -641,9 +639,30 @@ html:has(.app-shell--tech) { background: #1f2023; }
   position: relative;
   flex: none;
   transform: translateY(var(--lift, 0rem));
+  transition: transform 460ms cubic-bezier(.22, 1, .36, 1);
 }
-/* 吊坠挂线：从菱形中心垂到画面顶端，顶部渐隐。 */
-.level-node::before {
+/* 详情侧板展开时，右侧节点整排被挤出画面；关闭后滑回原位。 */
+.level-map--pushed { --push: 105vw; }
+.level-node--pushed { transform: translate(var(--push, 0rem), var(--lift, 0rem)); }
+/* 当前选中课程的菱形：黄色描边发光 + 菱形下方一枚向上的宽箭头。 */
+.level-node--selected::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -3.4rem;
+  transform: translateX(-50%);
+  border-inline: 1.05rem solid transparent;
+  border-block-end: 1.3rem solid #ffd24a;
+  filter: drop-shadow(0 0 6px rgb(255 210 74 / 45%));
+}
+/* 风铃摇晃层：菱形连同吊线一起绕悬挂点（自身顶部）左右摆动后回原位。 */
+.level-chime {
+  position: relative;
+  display: block;
+  transform-origin: 50% 0;
+}
+/* 吊坠挂线：从菱形中心垂到画面顶端，顶部渐隐；放在摇晃层内随菱形一同摆动。 */
+.level-chime::before {
   content: "";
   position: absolute;
   left: 50%;
@@ -652,11 +671,6 @@ html:has(.app-shell--tech) { background: #1f2023; }
   block-size: 100vh;
   transform: translateX(-50%);
   background: linear-gradient(180deg, rgb(120 122 128 / 0%), #5a5b60 14rem, #5a5b60);
-}
-/* 风铃摇晃层：菱形绕悬挂点（自身顶部）左右摆动后回原位，挂线保持不动。 */
-.level-chime {
-  display: block;
-  transform-origin: 50% 0;
 }
 .level-chime--swing { animation: chime-swing 1.15s cubic-bezier(.36, .07, .19, .97) both; }
 @keyframes chime-swing {
@@ -688,27 +702,24 @@ html:has(.app-shell--tech) { background: #1f2023; }
     background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
 }
 .node-action svg { inline-size: 1.05rem; block-size: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.level-node:hover .node-action,
 .level-node:focus-within .node-action { opacity: 1; transform: rotate(0deg) scale(1); pointer-events: auto; }
 /* 出场时依次旋转现身，退场则同时旋回消失。 */
-.level-node:hover .node-action--edit,
 .level-node:focus-within .node-action--edit { transition-delay: 55ms; }
-.level-node:hover .node-action--delete,
 .level-node:focus-within .node-action--delete { transition-delay: 110ms; }
 .node-action:hover { background: #f2f2f4; color: #0b0b0e; border-color: #f2f2f4; }
 /* 三个图标沿菱形右缘排成弧线，从上到下：详情 / 编辑 / 删除。 */
-.node-action--detail { top: .75rem; right: -2.4rem; }
-.node-action--edit { top: 50%; margin-block-start: -1.125rem; right: -2.9rem; }
-.node-action--delete { bottom: .75rem; right: -2.4rem; }
+.node-action--detail { top: -1.5rem; right: -2.6rem; }
+.node-action--edit { top: 50%; margin-block-start: -1.125rem; right: -3.4rem; }
+.node-action--delete { bottom: -1.5rem; right: -2.6rem; }
 .node-action--delete:hover { background: #ff5f72; color: #ffffff; border-color: #ff5f72; }
-/* 隐形桥接区：图标在菱形外侧，把悬停判定延伸过去，鼠标移向图标时不会中途消失。 */
+/* 隐形桥接区：图标在菱形外侧，把按下判定延伸过去，鼠标移向图标时不会中途消失。 */
 .level-node::after {
   content: "";
   position: absolute;
-  top: -.5rem;
-  bottom: -.5rem;
-  right: -3rem;
-  width: 3rem;
+  top: -1.75rem;
+  bottom: -1.75rem;
+  right: -3.7rem;
+  width: 3.7rem;
 }
 .level-diamond {
   position: relative;
@@ -737,8 +748,9 @@ html:has(.app-shell--tech) { background: #1f2023; }
   border-color: #f2f2f4;
 }
 .level-diamond--selected {
-  border-color: #c8d4ff;
-  box-shadow: inset 0 0 0 1px rgb(200 212 255 / 30%), 0 0 0 4px rgb(91 147 255 / 25%), 0 12px 28px rgb(0 0 0 / 45%);
+  border-color: #ffd24a;
+  box-shadow: inset 0 0 0 1px rgb(255 210 74 / 35%), 0 0 0 2px rgb(255 210 74 / 25%),
+    0 0 22px rgb(255 210 74 / 45%), 0 12px 28px rgb(0 0 0 / 45%);
 }
 .level-name {
   display: -webkit-box;
@@ -814,23 +826,35 @@ html:has(.app-shell--tech) { background: #1f2023; }
 }
 .pager-dot:hover { background: #8f929a; }
 .pager-dot--on { background: #ececf0; transform: scale(1.25); }
-/* 课程信息展开区与关闭按钮。 */
-.course-detail-panel { position: relative; margin-block-start: var(--space-lg); }
-.detail-close {
-  position: absolute;
-  top: .75rem;
-  right: .75rem;
-  z-index: 1;
-  inline-size: 2rem;
-  block-size: 2rem;
-  border: 1px solid var(--line);
-  border-radius: .375rem;
-  background: transparent;
-  color: var(--muted);
-  font-size: 1.25rem;
-  line-height: 1;
-  cursor: pointer;
+/* 课程详情侧板：向右展开的黑色对话框，右侧菱形被挤出画面，鼠标离开自动关闭。 */
+.course-side {
+  position: fixed;
+  top: 50%;
+  right: 2.5rem;
+  z-index: 30;
+  width: min(20rem, 30vw);
+  padding: 1.5rem 1.75rem 1.375rem;
+  border: 1px solid #3d3f45;
+  border-radius: 1rem;
+  background: #131417;
+  color: #e9eaee;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 60%), inset 0 1px 0 rgb(255 255 255 / 5%);
+  overflow-wrap: anywhere;
 }
+.course-side h3 { font-size: 1.25rem; font-weight: 650; letter-spacing: .02em; }
+.course-description { margin-block-start: .5rem; color: var(--muted); font-size: .875rem; line-height: 1.6; white-space: pre-wrap; }
+.course-meta {
+  margin-block-start: .75rem;
+  padding-block-start: .75rem;
+  border-block-start: 1px solid #2c2d32;
+  color: var(--muted);
+  font-size: var(--text-status);
+  font-variant-numeric: tabular-nums;
+}
+.side-panel-enter-active { transition: opacity 300ms ease-out, transform 340ms cubic-bezier(.22, 1, .36, 1); }
+.side-panel-leave-active { transition: opacity 220ms ease-out, transform 240ms ease-out; }
+.side-panel-enter-from, .side-panel-leave-to { opacity: 0; transform: translateY(-50%) translateX(3rem); }
+.side-panel-enter-to, .side-panel-leave-from { opacity: 1; transform: translateY(-50%) translateX(0); }
 .detail-close:hover { color: var(--ink); border-color: var(--control-line); }
 /* 右上角操作结果弹窗（课程已创建等），5 秒自动消失。 */
 .action-toast {
@@ -862,12 +886,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   color: var(--muted);
 }
 
-.course-detail { padding: var(--panel-padding); overflow-wrap: anywhere; }
-.course-detail h3 { font-size: 1.375rem; font-weight: 600; }
-.course-description { margin-block-start: var(--space-xs); color: var(--muted); white-space: pre-wrap; }
 .course-meta { margin-block-start: var(--space-xs); color: var(--muted); font-size: var(--text-status); font-variant-numeric: tabular-nums; }
-.course-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); margin-block: var(--space-md); }
-.course-stats div { padding: var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-muted); }
 .course-stats dt { font-size: var(--text-meta); color: var(--muted); }
 .course-stats dd { margin: .25rem 0 0; font-size: 1.625rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-dark); }
 .recent-section { margin-block-start: var(--space-lg); padding-block-start: var(--space-md); border-block-start: 1px solid var(--line); }
@@ -1267,7 +1286,6 @@ textarea.chat-input { resize: vertical; }
   .level-map { min-height: calc(100svh - 7rem); }
   /* 每页 3 门 + 新建共 4 颗；间距放宽避免菱形相撞。 */
   .level-track { gap: clamp(1.4rem, 4.5vw, 1.8rem); padding: .75rem; }
-  .level-map--open .level-track { transform: translateY(-2.25rem); }
   .level-diamond { inline-size: 4.1rem; block-size: 4.1rem; }
   .level-name { inline-size: 2.9rem; font-size: .75rem; }
   .level-plus { font-size: 1.25rem; }
