@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { listAllDocuments } from '../api/documents';
 import type { Conversation, ConversationCreate, ConversationList, Document, KnowledgeBase } from '../api/generated';
-import { listKnowledgeBases } from '../api/knowledgeBases';
 import { assertConversation, listConversations } from '../api/qa';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import { useQaWrites } from '../stores/qaWrites';
 import { useWorkspace } from '../stores/workspace';
 import ConversationChat from './ConversationChat.vue';
 import RequestError from './RequestError.vue';
+import { useCourseOptions } from '../composables/useCourseOptions';
 
 const { courseId } = defineProps<{ courseId: string }>();
 const workspace = useWorkspace();
@@ -42,50 +42,61 @@ const canCreate = computed(() => !!documents.data.value && !documents.pending.va
     : selectedDocuments.value.length > 0 && selectedDocuments.value.length <= maxSelectedDocuments));
 let submittedWithSelection: string | null | undefined;
 
-// 侧栏顶部的课程切换：读取全部课程，点切换图标弹出课程菜单，选中即切换当前课程。
-const courses = ref<KnowledgeBase[]>([]);
-const coursesPending = ref(false);
-const coursesError = ref(false);
-const courseMenuOpen = ref(false);
-const courseBar = ref<HTMLElement | null>(null);
+// 顶部课程栏 ⋯ 功能菜单：新建会话 / 切换课程（展开课程子列表，选中即切换当前课程）。
+const { courses, pending: coursesPending, failed: coursesFailed, read: readCourses } = useCourseOptions();
+const sideMenuOpen = ref(false);
+const sideCoursesOpen = ref(false);
 
-async function readCourses() {
-  coursesPending.value = true;
-  coursesError.value = false;
-  try {
-    const collected: KnowledgeBase[] = [];
-    for (let number = 1; ; number++) {
-      const result = await listKnowledgeBases(number, 100);
-      collected.push(...result.items);
-      const last = Math.max(1, Math.ceil(result.total / 100));
-      if (number >= last) break;
-    }
-    courses.value = collected;
-  } catch {
-    coursesError.value = true;
-  } finally {
-    coursesPending.value = false;
-  }
+function toggleSideMenu() {
+  sideMenuOpen.value = !sideMenuOpen.value;
+  if (sideMenuOpen.value) sideCoursesOpen.value = false;
 }
 
-function toggleCourseMenu() {
-  courseMenuOpen.value = !courseMenuOpen.value;
-  if (courseMenuOpen.value && !courses.value.length && !coursesPending.value && !coursesError.value) void readCourses();
+function sideNew() {
+  sideMenuOpen.value = false;
+  startNew();
+}
+
+function toggleSideCourses() {
+  sideCoursesOpen.value = !sideCoursesOpen.value;
+  if (sideCoursesOpen.value && !courses.value.length && !coursesPending.value && !coursesFailed.value) void readCourses();
 }
 
 function pickCourse(course: KnowledgeBase) {
-  courseMenuOpen.value = false;
+  sideMenuOpen.value = false;
+  sideCoursesOpen.value = false;
   if (course.id !== workspace.knowledgeBaseId) workspace.selectCourse(course);
 }
 
-function closeCourseMenu(event: MouseEvent) {
-  if (courseMenuOpen.value && courseBar.value && !courseBar.value.contains(event.target as Node)) courseMenuOpen.value = false;
+// 会话项右侧 ⋯ 菜单：重新命名 / 删除 / 重设参考资料（Teleport 到 body 的固定定位菜单）。
+const itemMenu = ref<{ conversation: Conversation; x: number; y: number } | null>(null);
+
+function toggleItemMenu(conversation: Conversation, event: MouseEvent) {
+  if (itemMenu.value?.conversation.id === conversation.id) {
+    itemMenu.value = null;
+    return;
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  itemMenu.value = { conversation, x: rect.right + 8, y: rect.top };
 }
 
-onMounted(() => document.addEventListener('click', closeCourseMenu));
-onBeforeUnmount(() => document.removeEventListener('click', closeCourseMenu));
-// 课程列表有变更（新建/删除课程）时刷新切换菜单的数据。
-watch(() => workspace.courseListRevision, () => { void readCourses(); });
+function itemMenuAction(action: 'rename' | 'delete' | 'reset') {
+  const current = itemMenu.value;
+  itemMenu.value = null;
+  if (!current) return;
+  if (action === 'rename') manage('rename', current.conversation);
+  else if (action === 'delete') manage('delete', current.conversation);
+  else startNew(current.conversation);
+}
+
+function onGlobalPointerDown(event: PointerEvent) {
+  const target = event.target as HTMLElement;
+  if (sideMenuOpen.value && !target.closest('.chat-course-bar')) sideMenuOpen.value = false;
+  if (itemMenu.value && !target.closest('.chat-item-menu') && !target.closest('.chat-item-more')) itemMenu.value = null;
+}
+
+onMounted(() => window.document.addEventListener('pointerdown', onGlobalPointerDown, true));
+onScopeDispose(() => window.document.removeEventListener('pointerdown', onGlobalPointerDown));
 
 async function readConversations(nextPage = page.value) {
   const keepData = nextPage === page.value;
@@ -221,24 +232,26 @@ onMounted(() => {
     <RequestError v-if="conversationWrite?.phase === 'rejected' && !editing" :error="conversationWrite.error" />
     <div class="chat-layout">
       <section class="panel chat-side" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
-        <!-- 顶部：当前课程名 + 右侧切换课程图标按钮（弹出课程菜单）。 -->
+        <!-- 顶部：当前课程名 + 右侧 ⋯ 功能菜单（新建会话 / 切换课程）。 -->
         <h2 id="chat-conversations-heading" class="visually-hidden">会话</h2>
-        <div ref="courseBar" class="chat-course-bar">
+        <div class="chat-course-bar">
           <span class="chat-course-name" :title="workspace.course?.name">{{ workspace.course?.name }}</span>
-          <button class="chat-course-switch" type="button" aria-label="切换课程" title="切换课程"
-            :aria-expanded="courseMenuOpen" @click.stop="toggleCourseMenu">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16l-4-4 4-4M17 8l4 4-4 4M3 12h18" /></svg>
-          </button>
-          <div v-if="courseMenuOpen" class="chat-course-menu" role="menu" aria-label="选择课程">
-            <p v-if="coursesPending" class="chat-course-note" role="status">正在加载课程…</p>
-            <p v-else-if="coursesError" class="chat-course-note">课程列表读取失败。
-              <button class="button button--small" type="button" @click="readCourses">重试</button>
-            </p>
-            <button v-else-if="!courses.length" class="chat-course-note" type="button" @click="readCourses">暂无课程，点击重试</button>
-            <button v-else v-for="item in courses" :key="item.id" class="chat-course-option" type="button" role="menuitem"
-              :aria-pressed="item.id === workspace.knowledgeBaseId" :title="item.name" @click="pickCourse(item)">
-              {{ item.name }}
-            </button>
+          <button class="chat-side-more" type="button" aria-label="会话操作" title="会话操作"
+            :aria-expanded="sideMenuOpen" @click.stop="toggleSideMenu">⋯</button>
+          <div v-if="sideMenuOpen" class="chat-course-menu chat-side-menu" role="menu" aria-label="会话操作菜单">
+            <button class="chat-menu-action" type="button" role="menuitem" :disabled="writeLocked" @click="sideNew">新建会话</button>
+            <button class="chat-menu-action" type="button" role="menuitem" :aria-expanded="sideCoursesOpen" @click="toggleSideCourses">切换课程</button>
+            <template v-if="sideCoursesOpen">
+              <p v-if="coursesPending" class="chat-course-note" role="status">正在加载课程…</p>
+              <p v-else-if="coursesFailed" class="chat-course-note">课程列表读取失败。
+                <button class="button button--small" type="button" @click="readCourses">重试</button>
+              </p>
+              <button v-else-if="!courses.length" class="chat-course-note" type="button" @click="readCourses">暂无课程，点击重试</button>
+              <button v-else v-for="item in courses" :key="item.id" class="chat-course-option" type="button" role="menuitem"
+                :aria-pressed="item.id === workspace.knowledgeBaseId" :title="item.name" @click="pickCourse(item)">
+                {{ item.name }}
+              </button>
+            </template>
           </div>
         </div>
         <p v-if="conversations.pending.value && !conversations.data.value" class="panel-message" role="status">正在加载会话…</p>
@@ -247,14 +260,18 @@ onMounted(() => {
         </RequestError>
         <template v-else-if="conversations.data.value">
           <p v-if="!conversations.data.value.items.length" class="panel-message">本课程暂无会话。</p>
-          <!-- 全部会话的纯文本标题列表：点击即选中并在右侧显示问答内容。 -->
+          <!-- 全部会话的纯文本标题列表：点击即选中；条目右侧 ⋯ 打开操作菜单。 -->
           <ul v-else class="chat-session-list">
             <li v-for="item in conversations.data.value.items" :key="item.id">
-              <button class="chat-session" type="button" :aria-pressed="workspace.conversationId === item.id"
-                :title="item.title"
-                @click="selectConversation(item)">
-                <span class="chat-session-title">{{ item.title }}</span>
-              </button>
+              <div class="chat-session-row" :class="{ 'chat-session-row--active': workspace.conversationId === item.id }">
+                <button class="chat-session" type="button" :aria-pressed="workspace.conversationId === item.id"
+                  :title="item.title"
+                  @click="selectConversation(item)">
+                  <span class="chat-session-title">{{ item.title }}</span>
+                </button>
+                <button class="chat-item-more" type="button" aria-label="会话操作" title="会话操作"
+                  @click.stop="toggleItemMenu(item, $event)">⋯</button>
+              </div>
             </li>
           </ul>
           <nav v-if="pageCount > 1" class="pagination" aria-label="会话分页">
@@ -263,17 +280,21 @@ onMounted(() => {
             <button class="button button--small" type="button" :disabled="page >= pageCount || conversations.pending.value" @click="readConversations(page + 1)">下一页</button>
           </nav>
         </template>
-        <!-- 底部：整行圆角胶囊“开启新对话”按钮。 -->
-        <button class="chat-new" type="button" :disabled="writeLocked" @click="startNew()">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
-          开启新对话
-        </button>
       </section>
+
+      <!-- 会话项 ⋯ 操作菜单：固定定位挂在触发按钮右侧。 -->
+      <Teleport to="body">
+        <div v-if="itemMenu" class="doc-tree-menu chat-item-menu" :style="{ left: `${itemMenu.x}px`, top: `${itemMenu.y}px` }">
+          <button type="button" @click="itemMenuAction('rename')">重新命名</button>
+          <button type="button" @click="itemMenuAction('delete')">删除</button>
+          <button type="button" @click="itemMenuAction('reset')">重设参考资料</button>
+        </div>
+      </Teleport>
 
       <ConversationChat v-if="workspace.conversationId" :key="workspace.conversationId" :course-id="courseId"
         :conversation-id="workspace.conversationId" :document-names="documentNames" :write-locked="writeLocked"
         :deleting="deletingCurrent" :refresh-version="refreshVersion" @changed="readConversations()" @missing="clearMissing"
-        @manage="manage" @new-scope="startNew" />
+        @new-scope="startNew" />
       <section v-else class="panel">
         <div class="empty-state">
           <h2>选择会话</h2>

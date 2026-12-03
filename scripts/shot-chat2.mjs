@@ -1,4 +1,4 @@
-// 截图对话页侧栏（只读验证，不创建任何数据）：贴边检查 + 课程切换菜单。
+// 截图对话页侧栏（只读验证，不创建任何数据）：未选课空态 + 顶栏⋯菜单 + 会话项⋯菜单。
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import path from 'node:path';
 const outDir = path.resolve('scripts/tmp-shots');
 fs.mkdirSync(outDir, { recursive: true });
 const PORT = 9227;
-const profile = path.resolve('scripts/tmp-shots/profile-chat2');
+const profile = path.resolve('scripts/tmp-shots/profile-chat3');
 fs.rmSync(profile, { force: true, recursive: true });
 
 const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [
@@ -36,53 +36,72 @@ socket.addEventListener('message', e => {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 await command('Runtime.enable');
 await command('Page.enable');
-await command('Page.navigate', { url: 'http://localhost:5173/#/courses' });
-await sleep(2500);
 
 const evalJs = async expr => {
   const r = await command('Runtime.evaluate', { expression: expr, returnByValue: true });
   return r.result?.result?.value;
 };
+const shot = async name => {
+  const s = await command('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(outDir, name), Buffer.from(s.result.data, 'base64'));
+};
 
-const hasCourses = await evalJs('document.querySelectorAll(".level-diamond").length');
-console.log('diamonds:', hasCourses);
-await evalJs(`[...document.querySelectorAll(".level-diamond")].find(b => b.title === '项目管理')?.click()`);
-await sleep(1200);
+// 场景一：未选课程直接进会话页 → 应显示页内"选择课程"下拉。
 await command('Page.navigate', { url: 'http://localhost:5173/#/chat' });
-await sleep(2000);
-
-// 贴边检查：面板左缘应=56px（3.5rem），会话项左缘=面板左缘。
-const layout = await evalJs(`(() => {
-  const side = document.querySelector('.chat-side');
-  const item = document.querySelector('.chat-session');
-  const btn = document.querySelector('.chat-new');
-  return JSON.stringify({
-    sideLeft: side?.getBoundingClientRect().left,
-    itemLeft: item?.getBoundingClientRect().left,
-    newBtn: !!btn,
-    newBtnTop: btn ? Math.round(btn.getBoundingClientRect().top) : null,
-    listTop: document.querySelector('.chat-session-list')?.getBoundingClientRect().top ?? null,
-    courseName: document.querySelector('.chat-course-name')?.textContent?.trim() ?? null,
-  });
+await sleep(2500);
+const emptyInfo = await evalJs(`(() => {
+  const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '选择课程');
+  return JSON.stringify({ hasPicker: !!btn });
 })()`);
-console.log('layout:', layout);
-
-let shot = await command('Page.captureScreenshot', { format: 'png' });
-fs.writeFileSync(path.join(outDir, 'chat-side2.png'), Buffer.from(shot.result.data, 'base64'));
-
-// 打开课程切换菜单并截图。
-await evalJs(`document.querySelector('.chat-course-switch')?.click()`);
-await sleep(600);
+console.log('empty state:', emptyInfo);
+await evalJs(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '选择课程')?.click()`);
+await sleep(800);
 const menuInfo = await evalJs(`(() => {
   const menu = document.querySelector('.chat-course-menu');
+  return JSON.stringify({ open: !!menu, options: [...(menu?.querySelectorAll('.chat-course-option') ?? [])].map(b => b.textContent.trim()) });
+})()`);
+console.log('picker menu:', menuInfo);
+await shot('chat-empty-picker.png');
+// 选"项目管理"进入。
+await evalJs(`[...document.querySelectorAll('.chat-course-menu .chat-course-option')].find(b => b.textContent.trim() === '项目管理')?.click()`);
+await sleep(2000);
+
+// 场景二：已选课程 → 顶栏 ⋯ 菜单。
+const base = await evalJs(`(() => {
+  const rows = [...document.querySelectorAll('.chat-session-row')];
   return JSON.stringify({
-    open: !!menu,
-    options: [...(menu?.querySelectorAll('.chat-course-option') ?? [])].map(b => b.textContent.trim()),
+    courseName: document.querySelector('.chat-course-name')?.textContent?.trim(),
+    rows: rows.length,
+    moreBtns: document.querySelectorAll('.chat-item-more').length,
+    sessionWeight: getComputedStyle(document.querySelector('.chat-session')).fontWeight,
+    listMargin: getComputedStyle(document.querySelector('.chat-session-list')).marginInline,
   });
 })()`);
-console.log('menu:', menuInfo);
-shot = await command('Page.captureScreenshot', { format: 'png' });
-fs.writeFileSync(path.join(outDir, 'chat-menu.png'), Buffer.from(shot.result.data, 'base64'));
+console.log('sidebar:', base);
+await evalJs(`document.querySelector('.chat-side-more')?.click()`);
+await sleep(500);
+const sideMenu = await evalJs(`(() => {
+  const menu = document.querySelector('.chat-side-menu');
+  return JSON.stringify({ open: !!menu, actions: [...(menu?.querySelectorAll('.chat-menu-action') ?? [])].map(b => b.textContent.trim()) });
+})()`);
+console.log('side menu:', sideMenu);
+await shot('chat-side-menu.png');
+// 展开"切换课程"子列表截图。
+await evalJs(`[...document.querySelectorAll('.chat-menu-action')].find(b => b.textContent.trim() === '切换课程')?.click()`);
+await sleep(800);
+await shot('chat-side-courses.png');
+await evalJs(`document.body.click()`);
+await sleep(300);
+
+// 场景三：会话项 ⋯ 菜单。
+await evalJs(`document.querySelector('.chat-item-more')?.click()`);
+await sleep(500);
+const itemMenu = await evalJs(`(() => {
+  const menu = document.querySelector('.chat-item-menu');
+  return JSON.stringify({ open: !!menu, actions: [...(menu?.querySelectorAll(':scope > button') ?? [])].map(b => b.textContent.trim()) });
+})()`);
+console.log('item menu:', itemMenu);
+await shot('chat-item-menu.png');
 
 socket.close();
 chrome.kill();
