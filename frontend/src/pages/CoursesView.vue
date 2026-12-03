@@ -107,11 +107,13 @@ watch(previewId, id => {
 watch(() => workspace.courseListRevision, () => void loadCourses());
 watch(isMobile, () => void loadCourses());
 onMounted(() => {
+  document.addEventListener('pointerdown', closeDetailOnOutsideClick, true);
   void loadCourses();
   swingChime();
 });
 onUnmounted(() => {
   disposed = true;
+  document.removeEventListener('pointerdown', closeDetailOnOutsideClick, true);
   listRequest?.abort();
   detailRequest?.abort();
 });
@@ -151,11 +153,19 @@ function swingChime() {
   });
 }
 
-// 详情侧板：锚定在「详情」图标右侧的顶层对话框，完全遮住其它菱形；
-// 不再推挤画面，鼠标离开侧板即自动关闭。
+// 详情侧板：锚定在「详情」图标右侧的顶层对话框，完全遮住其它菱形。
+// 关闭方式：点 × 按钮，或点击侧板外任意区域（pointerdown 捕获阶段先于图标
+// 的 click 处理，保证点其它详情图标时先关旧面板再开新面板）。
 const sideTop = ref('0px');
 const sideLeft = ref('0px');
 const SIDE_PANEL_WIDTH = 320;
+function closeDetailOnOutsideClick(event: PointerEvent) {
+  const target = event.target as HTMLElement | null;
+  if (!target || previewId.value === null) return;
+  if (target.closest('.course-side')) return;
+  if (target.closest('.node-action--detail')) return;
+  previewId.value = null;
+}
 function openDetail(event: MouseEvent, item: KnowledgeBase) {
   if (previewId.value === item.id) {
     previewId.value = null;
@@ -353,10 +363,9 @@ async function submit() {
   </template>
 
   <!-- 课程详情侧板：锚定在详情图标右侧的顶层对话框，遮住其它菱形；
-       带关闭按钮，鼠标离开侧板区域时也自动关闭。 -->
+       带关闭按钮，点击侧板外区域时也会关闭。 -->
   <transition name="side-panel">
-    <aside v-if="previewCourse" class="course-side" :style="{ top: sideTop, left: sideLeft }"
-      @mouseleave="previewId = null">
+    <aside v-if="previewCourse" class="course-side" :style="{ top: sideTop, left: sideLeft }">
       <button type="button" class="side-close" aria-label="关闭课程信息" @click="previewId = null">×</button>
       <h3>{{ previewCourse.name }}</h3>
       <p v-if="previewCourse.description" class="course-description">{{ previewCourse.description }}</p>
