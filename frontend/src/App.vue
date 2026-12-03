@@ -12,11 +12,11 @@ const sections = [
 ];
 
 // 图标栏滑动指示块：随当前路由平滑移动到对应图标。
-// 每个图标项高 2.75rem、间距 .5rem，步进 3.25rem。
+// 每个图标项高 2.75rem、间距 .5rem，步进 3.25rem；方向（桌面竖排/手机横排）由 CSS 决定。
 const route = useRoute();
 const activeIndex = computed(() => sections.findIndex((s) => s.path === route.path));
 const indicatorStyle = computed(() => ({
-  transform: `translate(-50%, ${(Math.max(activeIndex.value, 0) * 3.25).toFixed(2)}rem)`,
+  '--rail-step': `${(Math.max(activeIndex.value, 0) * 3.25).toFixed(2)}rem`,
 }));
 
 // 页面黑屏过渡：导航前把遮罩淡入到全黑，等它盖住画面后再真正切换视图，
