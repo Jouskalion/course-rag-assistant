@@ -370,6 +370,8 @@ async function submit() {
 
   <dialog ref="dialog" class="course-dialog" aria-labelledby="dialog-title" @cancel="preventCloseWhileSaving">
     <form v-if="action" @submit.prevent="submit" novalidate>
+      <button type="button" class="dialog-close" aria-label="关闭" :disabled="saving"
+        @click="dialog?.close()">×</button>
       <h2 id="dialog-title">{{ dialogTitle }}</h2>
       <template v-if="action.kind === 'delete'">
         <p>确定删除「{{ action.target.name }}」？</p>
@@ -392,11 +394,8 @@ async function submit() {
       </template>
       <RequestError v-if="actionError" :error="actionError" />
       <div class="dialog-actions">
-        <button type="button" class="button" :autofocus="action.kind === 'delete'" :disabled="saving"
-          @click="dialog?.close()">取消</button>
-        <button type="submit" class="button"
-          :class="action.kind === 'delete' ? 'button--danger' : 'button--primary'" :disabled="saving">
-          {{ saving ? '正在提交…' : action.kind === 'delete' ? '确认删除' : '保存课程' }}
+        <button type="submit" class="button button--card" :disabled="saving">
+          {{ saving ? '正在提交…' : action.kind === 'delete' ? '确认删除' : '保存' }}
         </button>
       </div>
     </form>

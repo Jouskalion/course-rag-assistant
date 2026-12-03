@@ -690,13 +690,18 @@ html:has(.app-shell--tech) { background: #1f2023; }
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  /* 隐藏态整体处于 -180°，按下时顺时针旋回正位；消失时逆时针旋回藏起。 */
-  transform: rotate(-180deg) scale(.4);
-  transition: opacity 200ms ease-out, transform 380ms cubic-bezier(.34, 1.2, .64, 1),
+  /* 隐藏态处于 -135°，按下时顺时针依次旋回正位；消失时逆时针依次旋回藏起。 */
+  transform: rotate(-135deg) scale(.4);
+  transition: opacity 200ms ease-out, transform 340ms cubic-bezier(.34, 1.2, .64, 1),
     background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
 }
 .node-action svg { inline-size: 1.05rem; block-size: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .level-node:focus-within .node-action { opacity: 1; transform: rotate(0deg) scale(1); pointer-events: auto; }
+/* 出场时依次旋出（详情→编辑→删除），退场时按同样次序依次旋回。 */
+.level-node:focus-within .node-action--edit { transition-delay: 60ms; }
+.level-node:focus-within .node-action--delete { transition-delay: 120ms; }
+.node-action--edit { transition-delay: 0ms; }
+.node-action--delete { transition-delay: 60ms; }
 .node-action:hover { background: #f2f2f4; color: #0b0b0e; border-color: #f2f2f4; }
 /* 三个图标沿菱形右缘排成弧线，从上到下：详情 / 编辑 / 删除。 */
 .node-action--detail { top: -.5rem; right: -2.3rem; }
@@ -930,8 +935,30 @@ html:has(.app-shell--tech) { background: #1f2023; }
   from { opacity: 0; transform: translateY(16px) scale(.97); }
 }
 .course-dialog::backdrop { background: rgb(8 9 12 / 62%); backdrop-filter: blur(3px); }
-.course-dialog h2 { margin-block-end: .625rem; font-size: 1.25rem; font-weight: 650; letter-spacing: .02em; }
-.course-dialog p { margin: 0 0 .5rem; line-height: 1.65; }
+/* 弹窗右上角关闭按钮，替代原「取消」按钮。 */
+.course-dialog .dialog-close {
+  position: absolute;
+  top: .875rem;
+  right: .875rem;
+  inline-size: 2rem;
+  block-size: 2rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #45464b;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+}
+.course-dialog .dialog-close:hover:not(:disabled) { background: #f2f2f4; color: #0b0b0e; border-color: #f2f2f4; }
+.course-dialog .dialog-close:disabled { opacity: .4; cursor: not-allowed; }
+.course-dialog { position: relative; }
+.course-dialog h2 { margin-block-end: .625rem; font-size: 1.1875rem; font-weight: 450; letter-spacing: .02em; }
+.course-dialog p { margin: 0 0 .5rem; font-weight: 350; line-height: 1.65; }
 .course-dialog label {
   display: flex;
   align-items: baseline;
@@ -939,7 +966,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   margin-block: 1rem .4375rem;
   color: var(--muted);
   font-size: .8125rem;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: .04em;
 }
 .course-dialog label .muted { font-weight: 400; }
