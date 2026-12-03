@@ -1153,8 +1153,8 @@ html:has(.app-shell--tech) { background: #1f2023; }
   position: fixed;
   top: 2.125rem;
   bottom: 0;
-  inset-inline-start: 5rem; /* 图标栏 3.5rem + 收拢后的内容左留白 1.5rem */
-  width: 21rem;
+  inset-inline-start: 3.5rem; /* 图标栏右缘：与可见侧栏面板左缘齐平，行背景才能贴边 */
+  width: 23rem; /* 3.5rem + 23rem = 26.5rem，右缘贴住白色分隔线 */
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
