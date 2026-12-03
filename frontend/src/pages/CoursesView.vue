@@ -22,9 +22,6 @@ const list = ref<KnowledgeBaseList | null>(null);
 const listPending = ref(true);
 const listError = ref<Error | null>(null);
 const lastPage = computed(() => Math.max(1, Math.ceil((list.value?.total ?? 0) / pageSize)));
-const confirmedRefreshRevision = ref<number | null>(null);
-const canConfirmCreation = computed(() => confirmedRefreshRevision.value === workspace.courseListRevision
-  && !listPending.value && !listError.value);
 
 const detailPending = ref(false);
 const detailError = ref<Error | null>(null);
@@ -61,20 +58,6 @@ async function loadCourses(targetPage = page.value): Promise<boolean> {
   } finally {
     if (!controller.signal.aborted && revision === workspace.courseListRevision) listPending.value = false;
   }
-}
-
-async function refreshUnconfirmedCreation() {
-  const revision = workspace.courseListRevision;
-  confirmedRefreshRevision.value = null;
-  if (await loadCourses(1) && revision === workspace.courseListRevision) {
-    confirmedRefreshRevision.value = revision;
-  }
-}
-
-function confirmCreationReviewed() {
-  if (!canConfirmCreation.value) return;
-  workspace.unconfirmedCourseName = null;
-  confirmedRefreshRevision.value = null;
 }
 
 async function loadDetail(id: string) {
@@ -201,15 +184,9 @@ function asError(value: unknown): Error {
   return value instanceof Error ? value : new Error('请求失败，请重试。');
 }
 
-function wasCreationRejected(error: unknown): boolean {
-  // These responses reject the request before the course is saved.
-  return error instanceof ApiFailure && error.status !== null
-    && [400, 401, 403, 404, 405, 413, 415, 422, 501].includes(error.status);
-}
-
 async function submit() {
   const current = action.value;
-  if (!current || saving.value || (current.kind === 'create' && workspace.unconfirmedCourseName)) return;
+  if (!current || saving.value) return;
   submitted.value = true;
   actionError.value = null;
   if (current.kind !== 'delete' && (nameInvalid.value || descriptionInvalid.value)) {
@@ -253,11 +230,6 @@ async function submit() {
     }
     workspace.invalidateCourses();
   } catch (error) {
-    if (current.kind === 'create' && !wasCreationRejected(error)) {
-      workspace.unconfirmedCourseName = updatedName;
-      if (!disposed) dialog.value?.close();
-      return;
-    }
     if (!disposed) actionError.value = asError(error);
     if (current.kind !== 'create' && error instanceof ApiFailure && error.status === 404) {
       if (workspace.knowledgeBaseId === current.target.id) workspace.selectCourse(null);
@@ -271,105 +243,77 @@ async function submit() {
 </script>
 
 <template>
-  <div class="page-heading">
-    <h1>课程</h1>
-    <p>每颗菱形是一门课程，点开查看信息。</p>
-  </div>
-
-  <div v-if="workspace.unconfirmedCourseName" class="request-error notice">
-    <p role="alert">
-      无法确认「{{ workspace.unconfirmedCourseName }}」是否已创建。请刷新并核对课程列表，再决定是否重新提交。
-    </p>
-    <div class="button-group">
-      <button type="button" class="button button--small" :disabled="listPending"
-        @click="refreshUnconfirmedCreation">刷新课程列表</button>
-      <button v-if="canConfirmCreation" type="button" class="button button--small"
-        @click="confirmCreationReviewed">已核对课程列表</button>
-    </div>
-  </div>
   <p v-if="saving" class="notice" role="status">正在提交课程变更…</p>
   <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-  <div class="course-grid">
-    <section class="panel" aria-labelledby="course-list-heading" :aria-busy="listPending">
-      <div class="panel-heading">
-        <h2 id="course-list-heading">课程</h2>
-        <span v-if="list && !listError" class="muted">共 {{ list.total }} 门</span>
-      </div>
-      <p v-if="listPending" class="panel-message" role="status">正在加载课程…</p>
-      <RequestError v-else-if="listError" :error="listError" unavailable-message="当前后端尚未实现课程列表接口。">
-        <button type="button" class="button button--small" @click="loadCourses()">重试</button>
-      </RequestError>
-      <template v-else-if="list">
-        <div class="level-map">
-          <div class="level-track">
-            <button v-for="item in list.items" :key="item.id" type="button" class="level-diamond"
-              :style="{ '--lift': liftFor(item.id) }"
-              :aria-pressed="item.id === previewId" :title="item.name"
-              @click="clickBook(item)">
-              <span class="level-name">{{ item.name }}</span>
-            </button>
+
+  <template v-if="listPending">
+    <p class="panel-message" role="status">正在加载…</p>
+  </template>
+  <RequestError v-else-if="listError" :error="listError" unavailable-message="当前后端尚未实现课程列表接口。">
+    <button type="button" class="button button--small" @click="loadCourses()">重试</button>
+  </RequestError>
+  <template v-else-if="list">
+    <div class="level-map">
+      <div class="level-track">
+        <button v-for="item in list.items" :key="item.id" type="button" class="level-diamond"
+          :style="{ '--lift': liftFor(item.id) }"
+          :aria-pressed="item.id === previewId" :title="item.name"
+          @click="clickBook(item)">
+          <span class="level-name">{{ item.name }}</span>
+        </button>
             <button type="button" class="level-diamond level-diamond--add" aria-label="新建课程" title="新建课程"
-              :disabled="saving || !!workspace.unconfirmedCourseName"
+              :disabled="saving"
               @click="openDialog({ kind: 'create' })">
-              ＋
-            </button>
-          </div>
-        </div>
-        <nav v-if="lastPage > 1" class="pagination" aria-label="课程列表分页">
-          <button type="button" class="button button--small" :disabled="page <= 1"
-            @click="loadCourses(page - 1)">上一页</button>
-          <span>第 {{ page }} / {{ lastPage }} 页</span>
-          <button type="button" class="button button--small" :disabled="page >= lastPage"
-            @click="loadCourses(page + 1)">下一页</button>
-        </nav>
-      </template>
-    </section>
-
-    <section class="panel" aria-labelledby="course-detail-heading">
-      <div class="panel-heading">
-        <h2 id="course-detail-heading">课程信息</h2>
-        <div v-if="previewCourse" class="button-group">
-          <button type="button" class="button button--small" :disabled="saving || detailPending || !!detailError"
-            @click="openDialog({ kind: 'edit', target: previewCourse })">编辑</button>
-          <button type="button" class="button button--small button--danger-text"
-            :disabled="saving || detailPending || !!detailError || previewCourse.document_count > 0"
-            @click="openDialog({ kind: 'delete', target: previewCourse })">删除</button>
-        </div>
+          ＋
+        </button>
       </div>
-      <div v-if="!previewCourse" class="empty-state">
-        <h3>还没有翻开书</h3>
-        <p>点书架上一本书，查看课程信息。</p>
-      </div>
-      <template v-else>
-        <p v-if="detailPending" class="panel-message" role="status">正在翻开这本书…</p>
-        <RequestError v-else-if="detailError" :error="detailError">
-          <button type="button" class="button button--small" @click="loadDetail(previewCourse.id)">重试</button>
-        </RequestError>
-        <div v-else class="course-detail">
-          <h3>{{ previewCourse.name }}</h3>
-          <p class="course-description">{{ previewCourse.description || '暂无课程说明。' }}</p>
-          <dl class="course-stats">
-            <div><dt>资料总数</dt><dd>{{ previewCourse.document_count }}</dd></div>
-            <div><dt>可用于问答的资料</dt><dd>{{ previewCourse.ready_document_count }}</dd></div>
-          </dl>
-          <p v-if="previewCourse.document_count > 0" class="muted">课程仍有资料，暂时无法删除。</p>
+    </div>
+    <nav v-if="lastPage > 1" class="pagination" aria-label="课程列表分页">
+      <button type="button" class="button button--small" :disabled="page <= 1"
+        @click="loadCourses(page - 1)">上一页</button>
+      <span>第 {{ page }} / {{ lastPage }} 页</span>
+      <button type="button" class="button button--small" :disabled="page >= lastPage"
+        @click="loadCourses(page + 1)">下一页</button>
+    </nav>
+  </template>
 
-          <section class="recent-section" aria-labelledby="recent-heading">
-            <h4 id="recent-heading">最近会话</h4>
-            <p v-if="recentPending" class="muted" role="status">正在加载会话…</p>
-            <RequestError v-else-if="recentError" :error="recentError">
-              <button type="button" class="button button--small" @click="loadRecent(previewCourse.id)">重试</button>
-            </RequestError>
-            <template v-else-if="recent">
-              <p class="recent-title">{{ recent.title }}</p>
-              <time class="muted" :datetime="recent.updated_at">{{ localDate.format(new Date(recent.updated_at)) }}</time>
-            </template>
-            <p v-else class="muted">这门课程还没有会话。</p>
-          </section>
-        </div>
-      </template>
-    </section>
-  </div>
+  <section v-if="previewId" class="panel" aria-labelledby="course-detail-heading">
+    <div class="panel-heading">
+      <div v-if="previewCourse" class="button-group">
+        <button type="button" class="button button--small" :disabled="saving || detailPending || !!detailError"
+          @click="openDialog({ kind: 'edit', target: previewCourse })">编辑</button>
+        <button type="button" class="button button--small button--danger-text"
+          :disabled="saving || detailPending || !!detailError || previewCourse.document_count > 0"
+          @click="openDialog({ kind: 'delete', target: previewCourse })">删除</button>
+      </div>
+    </div>
+    <template v-if="previewCourse">
+      <p v-if="detailPending" class="panel-message" role="status">…</p>
+      <RequestError v-else-if="detailError" :error="detailError">
+        <button type="button" class="button button--small" @click="loadDetail(previewCourse.id)">重试</button>
+      </RequestError>
+      <div v-else class="course-detail">
+        <h3>{{ previewCourse.name }}</h3>
+        <p class="course-description">{{ previewCourse.description || '' }}</p>
+        <dl class="course-stats">
+          <div><dt>资料总数</dt><dd>{{ previewCourse.document_count }}</dd></div>
+          <div><dt>可用于问答的资料</dt><dd>{{ previewCourse.ready_document_count }}</dd></div>
+        </dl>
+
+        <section class="recent-section" aria-labelledby="recent-heading">
+          <h4 id="recent-heading">最近会话</h4>
+          <p v-if="recentPending" class="muted" role="status">正在加载会话…</p>
+          <RequestError v-else-if="recentError" :error="recentError">
+            <button type="button" class="button button--small" @click="loadRecent(previewCourse.id)">重试</button>
+          </RequestError>
+          <template v-else-if="recent">
+            <p class="recent-title">{{ recent.title }}</p>
+            <time class="muted" :datetime="recent.updated_at">{{ localDate.format(new Date(recent.updated_at)) }}</time>
+          </template>
+        </section>
+      </div>
+    </template>
+  </section>
 
   <dialog ref="dialog" class="course-dialog" aria-labelledby="dialog-title" @cancel="preventCloseWhileSaving">
     <form v-if="action" @submit.prevent="submit" novalidate>
