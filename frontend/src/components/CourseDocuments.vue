@@ -214,6 +214,11 @@ watch(courseActions, (results, previous) => {
   for (const result of results) {
     if (previous?.includes(result)) continue;
     if (result.phase === 'accepted' || result.phase === 'checked' || result.phase === 'trackingCleanup') {
+      // 启用/停用完成即以右上角弹窗提示结果。
+      if ((result.action === 'enable' || result.action === 'disable')
+        && (result.phase === 'accepted' || result.phase === 'checked')) {
+        showToast(result.document.enabled ? '已启用。' : '已停用。', true);
+      }
       const verifyRetriedImport = result.action === 'retry' && (result.phase === 'accepted'
         || (result.phase === 'checked' && instantKey(result.document.updated_at) > instantKey(result.before.updated_at)));
       const doc = rememberDocument(result.document, !verifyRetriedImport);
@@ -269,7 +274,7 @@ function documentLabel(doc: Document) {
     if (cleanupFailed(doc) && !cleanupTargets.value.has(doc.id)) return '清理失败';
   }
   const status = documentStatus[doc.status];
-  return doc.status === 'ready' ? `${status} · ${doc.enabled ? '已启用' : '已停用'}` : status;
+  return status;
 }
 
 function jobFor(doc: Document, accepted?: ImportAccepted) {
@@ -417,34 +422,38 @@ function formatFileSize(bytes: number) {
         <div class="panel-heading">
           <h2 id="document-details-heading">详情</h2>
         </div>
-        <div v-if="!selectedId" class="empty-state">
-          <h3>未选择资料</h3>
-          <p>从资料列表选择文件，查看导入状态、原文和片段。</p>
-        </div>
+        <p v-if="!selectedId" class="empty-state">从左侧选择一个文件以查看详情。</p>
         <p v-else-if="detail.pending.value && !document" class="panel-message" role="status">正在加载资料详情…</p>
         <RequestError v-else-if="detail.error.value" :error="detail.error.value"
           unavailable-message="资料详情接口尚未实现（HTTP 501）。">
           <button type="button" class="button button--small" @click="readDetail">重试</button>
         </RequestError>
         <div v-else-if="document" class="document-content">
+          <!-- 文件名行：左侧文件名+大小/状态，右侧纯图标操作（停用/启用、删除）。 -->
           <div class="document-overview">
-            <h3>{{ document.file_name }}</h3>
-            <p class="document-status-note">{{ formatFileSize(document.file_size_bytes) }} · {{ documentLabel(document) }}</p>
+            <div class="document-overview-info">
+              <h3>{{ document.file_name }}</h3>
+              <p class="document-status-note">{{ formatFileSize(document.file_size_bytes) }} · {{ documentLabel(document) }}</p>
+            </div>
+            <div class="doc-icon-actions">
+              <button v-if="document.status === 'ready'" class="doc-icon-action" type="button" :disabled="disabledActions"
+                :title="document.enabled ? '停用' : '启用'" :aria-label="document.enabled ? '停用' : '启用'"
+                @click="runAction(document.enabled ? 'disable' : 'enable')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" /><path d="M6.2 6.8a8.2 8.2 0 1 0 11.6 0" /></svg>
+              </button>
+              <button v-if="readable" class="doc-icon-action doc-icon-action--danger" type="button" :disabled="disabledActions"
+                title="删除" aria-label="删除" @click="confirmDelete">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+              </button>
+            </div>
           </div>
-          <section class="document-section" aria-labelledby="document-actions-heading"
+          <section class="document-section"
             :aria-busy="selectedAction?.phase === 'pending' || selectedAction?.phase === 'checking' || selectedAction?.phase === 'trackingCleanup'">
-            <h4 id="document-actions-heading">资料操作</h4>
-            <div v-if="readable || (cleanupFailed(document) && !cleanupTargets.has(document.id))" class="button-group">
-              <button v-if="readable" class="button button--small" type="button" :aria-expanded="showingPdf"
-                @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
-              <button v-if="document.status === 'ready'" class="button button--small" type="button" :disabled="disabledActions"
-                @click="runAction(document.enabled ? 'disable' : 'enable')">{{ document.enabled ? '停用' : '启用' }}</button>
+            <div v-if="canRetryImport(document) || (cleanupFailed(document) && !cleanupTargets.has(document.id))" class="button-group">
               <button v-if="canRetryImport(document)" class="button button--small" type="button" :disabled="disabledActions"
                 @click="runAction('retry')">重试导入</button>
               <button v-if="cleanupFailed(document) && !cleanupTargets.has(document.id)" class="button button--small"
                 type="button" :disabled="disabledActions" @click="runAction('cleanup')">重试清理</button>
-              <button v-if="readable" class="button button--small button--danger-text" type="button" :disabled="disabledActions"
-                @click="confirmDelete">删除</button>
             </div>
             <p v-if="selectedAction?.phase === 'pending'" class="document-status-note" role="status">正在提交资料操作…</p>
             <p v-else-if="selectedAction?.phase === 'checking'" class="document-status-note" role="status">正在核对资料状态…</p>
@@ -488,8 +497,6 @@ function formatFileSize(bytes: number) {
               第 {{ warning.page_no }} 页 · {{ warning.message }}
             </li>
           </ul>
-
-          <PdfViewer v-if="readable && showingPdf" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
 
           <section v-if="readable" class="document-section" aria-labelledby="page-text-heading">
             <h4 id="page-text-heading">逐页文字</h4>
@@ -545,6 +552,13 @@ function formatFileSize(bytes: number) {
               </nav>
             </template>
           </section>
+
+          <!-- 查看原文：移到详情区最底部，展开后 PDF 原文渲染在按钮下方。 -->
+          <div v-if="readable" class="document-pdf-toggle">
+            <button class="button button--small" type="button" :aria-expanded="showingPdf"
+              @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
+          </div>
+          <PdfViewer v-if="readable && showingPdf" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
         </div>
       </section>
     </div>

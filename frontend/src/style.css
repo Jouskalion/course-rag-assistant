@@ -1308,6 +1308,38 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .document-detail-panel .document-section { border-block-start: 0; }
 .document-overview h3, .document-section h4 { font-size: var(--text-section); font-weight: 500; }
 .document-overview h3 { margin-block-end: .25rem; }
+/* 文件名行：左侧文件名+状态，右侧纯图标操作按钮（停用/启用、删除）。 */
+.document-overview { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-sm); }
+.document-overview-info { min-width: 0; }
+.doc-icon-actions { display: flex; flex: none; gap: .25rem; }
+.doc-icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.doc-icon-action:hover:not(:disabled) { color: var(--ink); background: var(--surface-muted); }
+.doc-icon-action:disabled { opacity: .4; cursor: not-allowed; }
+.doc-icon-action--danger:hover:not(:disabled) { color: var(--danger); }
+.doc-icon-action svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* 查看原文切换：位于详情区最底部。 */
+.document-pdf-toggle { margin-block-start: var(--space-md); }
+.document-detail-panel .empty-state { padding-block: var(--space-xl, 3rem); }
 
 .import-progress {
   padding: var(--space-sm) var(--space-md);
