@@ -64,6 +64,17 @@ try {
   console.log('chunk items rendered:', count);
   const { data } = await command('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(path.join(outDir, 'chunk-list.png'), Buffer.from(data, 'base64'));
+  // 查看原件大弹窗：⋯ 菜单 → 查看原件
+  await evaluate('[...document.querySelectorAll(".doc-tree-item")].find(el => el.textContent.includes("Storage")).querySelector(".doc-tree-more").click()');
+  await wait(() => evaluate('!!document.querySelector(".doc-tree-menu")'), 'menu');
+  await evaluate('[...document.querySelectorAll(".doc-tree-menu > button")].find(b => b.textContent.trim() === "查看原件").click()');
+  await wait(() => evaluate('!!document.querySelector("dialog.pdf-dialog[open]")'), 'pdf dialog');
+  console.log('pdf dialog open:', true);
+  await delay(2500);
+  const canvasOk = await evaluate('!!document.querySelector(".pdf-dialog canvas")');
+  console.log('pdf canvas in dialog:', canvasOk);
+  const { data: d2 } = await command('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(outDir, 'pdf-dialog.png'), Buffer.from(d2, 'base64'));
   console.log('saved');
 } finally {
   try { socket?.close(); } catch {}

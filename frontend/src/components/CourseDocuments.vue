@@ -33,7 +33,6 @@ const listPage = ref(1);
 const chunkPage = ref(1);
 const pageNumber = ref(1);
 const selectedId = ref<string | null>(null);
-const showingPdf = ref(false);
 const deleteDialog = ref<HTMLDialogElement | null>(null);
 const deleteTarget = ref<Document | null>(null);
 const deletedDocuments = computed(() => new Set([...observed.values()].filter(doc => doc.status === 'deleted').map(doc => doc.id)));
@@ -182,7 +181,6 @@ function readChunks() {
 function clearReading() {
   chunks.reset();
   pageNumber.value = 1;
-  showingPdf.value = false;
 }
 
 function selectDocument(id: string | null) {
@@ -381,18 +379,28 @@ watch(() => acceptances.value.map(item => item.document.id), (ids, previous) => 
 // —— 课程树的文件操作 ——
 
 // 点击树中的文件：属于当前课程直接选中；否则切换到所属课程，重挂后自动选中。
-function openTreeDocument(doc: Document, showPdf = false) {
+function openTreeDocument(doc: Document) {
   if (doc.status === 'deleted') return;
   if (doc.knowledge_base_id !== courseId) {
     const target = allCourses.value.find(course => course.id === doc.knowledge_base_id);
     if (!target) return;
     workspace.pendingDocumentId = doc.id;
-    workspace.pendingShowPdf = showPdf;
     workspace.selectCourse(target);
     return;
   }
   selectDocument(doc.id);
-  if (showPdf) showingPdf.value = true;
+}
+
+// 查看原件：大弹窗展示 PDF 原文（PdfViewer 只依赖 documentId，跨课程也可直接打开）。
+const pdfTarget = ref<Document | null>(null);
+const pdfDialog = ref<HTMLDialogElement | null>(null);
+function menuViewOriginal() {
+  const doc = treeMenu.value?.doc;
+  closeTreeMenu();
+  if (!doc || isCleaning(doc)) return;
+  pdfTarget.value = doc;
+  pageNumber.value = 1;
+  pdfDialog.value?.showModal();
 }
 
 // ⋯ 操作菜单：fixed 定位挂在按钮右侧（Teleport 到 body，避免被滚动容器裁剪）。
@@ -414,12 +422,6 @@ function onGlobalPointerDown(event: PointerEvent) {
 }
 onMounted(() => window.document.addEventListener('pointerdown', onGlobalPointerDown, true));
 onScopeDispose(() => window.document.removeEventListener('pointerdown', onGlobalPointerDown));
-
-function menuViewOriginal() {
-  const doc = treeMenu.value?.doc;
-  closeTreeMenu();
-  if (doc) openTreeDocument(doc, true);
-}
 
 async function menuToggleEnabled() {
   const doc = treeMenu.value?.doc;
@@ -448,8 +450,6 @@ onMounted(() => {
   const pendingId = workspace.pendingDocumentId;
   if (pendingId) {
     workspace.pendingDocumentId = null;
-    showingPdf.value = workspace.pendingShowPdf;
-    workspace.pendingShowPdf = false;
     selectDocument(pendingId);
   }
 });
@@ -608,7 +608,7 @@ function formatFileSize(bytes: number) {
           </ul>
 
           <section v-if="readable" class="document-section" aria-labelledby="document-chunks-heading">
-            <h4 id="document-chunks-heading">文本片段</h4>
+            <h4 id="document-chunks-heading">提取的文本片段</h4>
             <p v-if="chunks.pending.value" class="document-status-note" role="status">正在读取片段…</p>
             <RequestError v-else-if="chunks.error.value" :error="chunks.error.value"
               unavailable-message="片段查询接口尚未实现（HTTP 501）。">
@@ -616,24 +616,33 @@ function formatFileSize(bytes: number) {
             </RequestError>
             <template v-else-if="chunks.data.value">
               <p v-if="!chunks.data.value.length" class="document-status-note">当前资料暂无片段。</p>
-              <!-- 聊天式纵向列表：左侧方框标 页号/片段号，右侧气泡放片段文字，全部同侧垂直排列。 -->
+              <!-- 聊天式纵向列表：左侧方框仅标页号（同一页的后续片段方框留空），
+                   不同页之间垂直间距稍大；右侧气泡放片段文字。 -->
               <ul v-else class="chunk-list">
-                <li v-for="chunk in chunks.data.value" :key="chunk.id" class="chunk-item">
-                  <span class="chunk-badge" aria-hidden="true">
-                    <span>第 {{ chunk.page_no }} 页</span>
-                    <span>片段 {{ chunk.ordinal + 1 }}</span>
-                  </span>
+                <li v-for="(chunk, index) in chunks.data.value" :key="chunk.id" class="chunk-item"
+                  :data-page-start="index === 0 || chunks.data.value[index - 1].page_no !== chunk.page_no ? 'true' : undefined">
+                  <span class="chunk-badge" aria-hidden="true"
+                    v-text="index === 0 || chunks.data.value[index - 1].page_no !== chunk.page_no ? `第 ${chunk.page_no} 页` : ''" />
                   <pre class="document-text chunk-bubble">{{ chunk.text }}</pre>
                 </li>
               </ul>
             </template>
           </section>
 
-          <!-- 查看原件入口在左侧树的 ⋯ 菜单里；勾选后 PDF 原文渲染在详情区最底部。 -->
-          <PdfViewer v-if="readable && showingPdf" :key="document.id" v-model:page-number="pageNumber" :document-id="document.id" />
         </div>
       </section>
     </div>
+
+    <!-- 查看原件：大弹窗直接展示 PDF 原文（PdfViewer 自带翻页）。 -->
+    <dialog ref="pdfDialog" class="course-dialog pdf-dialog" aria-label="查看原件" @close="pdfTarget = null">
+      <header class="pdf-dialog-head">
+        <h2>{{ pdfTarget?.file_name }}</h2>
+        <button type="button" class="pdf-dialog-close" aria-label="关闭" @click="pdfDialog?.close()">×</button>
+      </header>
+      <div class="pdf-dialog-body">
+        <PdfViewer v-if="pdfTarget" :key="pdfTarget.id" v-model:page-number="pageNumber" :document-id="pdfTarget.id" />
+      </div>
+    </dialog>
     <dialog ref="deleteDialog" class="course-dialog" aria-labelledby="delete-document-title"
       aria-describedby="delete-document-description" @close="deleteTarget = null">
       <h2 id="delete-document-title">删除资料</h2>

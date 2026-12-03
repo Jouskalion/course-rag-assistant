@@ -1404,18 +1404,18 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .document-overview-info { min-width: 0; }
 /* 查看原文切换：位于详情区最底部。 */
 .document-detail-panel .empty-state { padding-block: var(--space-xl, 3rem); color: var(--ink); }
-/* 文本片段：聊天记录式纵向列表，全部同侧——左侧方框标 页号/片段号，右侧气泡放片段文字。 */
-.chunk-list { display: flex; flex-direction: column; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+/* 提取的文本片段：聊天记录式纵向列表——左侧方框仅标页号（同页后续片段方框留空），
+   不同页之间垂直间距稍大；右侧气泡放片段文字。 */
+.chunk-list { display: flex; flex-direction: column; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
 .chunk-item { display: flex; align-items: flex-start; gap: .5rem; }
+.chunk-item[data-page-start="true"] { margin-block-start: .625rem; }
 .chunk-badge {
   flex: none;
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: .125rem;
-  min-width: 4rem;
-  padding: .5rem .625rem;
+  min-width: 3.25rem;
+  padding: .5rem .5rem;
   border-radius: var(--radius-control);
   background: var(--surface-soft);
   color: var(--muted);
@@ -1423,6 +1423,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   line-height: 1.4;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .chunk-bubble {
   flex: 1;
@@ -1434,6 +1435,40 @@ html:has(.app-shell--tech) { background: #1f2023; }
   background: var(--surface-muted);
   white-space: pre-wrap;
 }
+/* 查看原件大弹窗：复用 course-dialog 底色/圆角/入场动画，尺寸放大为近整屏。 */
+.pdf-dialog {
+  width: min(72rem, calc(100vw - 3rem));
+  height: min(88vh, 62rem);
+  padding: 1.25rem 1.5rem 1.375rem;
+}
+.pdf-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding-block-end: .75rem;
+  border-block-end: 1px solid #35363c;
+}
+.pdf-dialog-head h2 { margin: 0; text-align: start; font-size: 1.0625rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pdf-dialog-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 300;
+  line-height: 1;
+  cursor: pointer;
+}
+.pdf-dialog-close:hover { background: var(--surface-muted); }
+.pdf-dialog-body { overflow-y: auto; margin-block-start: .875rem; }
+.pdf-dialog-body .pdf-canvas { margin-inline: auto; }
 
 .import-progress {
   padding: var(--space-sm) var(--space-md);
