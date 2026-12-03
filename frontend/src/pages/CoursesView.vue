@@ -142,12 +142,12 @@ function clickBook(item: KnowledgeBase) {
 }
 
 // 吊坠式排布：按课程 id 哈希出固定的竖直偏移，让菱形在中线附近"随机"起伏，
-// 且每次渲染顺序一致不跳动。范围 ±1.6rem。
+// 且每次渲染顺序一致不跳动。范围 ±4rem。
 function liftFor(id: string): string {
   let hash = 0;
   for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   const step = hash % 9;
-  return `${((step - 4) * 0.4).toFixed(2)}rem`;
+  return `${((step - 4) * 1).toFixed(2)}rem`;
 }
 
 type DialogAction = { kind: 'create' } | { kind: 'edit' | 'delete'; target: KnowledgeBase };

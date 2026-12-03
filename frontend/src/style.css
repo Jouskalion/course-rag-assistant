@@ -608,8 +608,8 @@ a { color: var(--accent); }
   z-index: 1;
   display: grid;
   place-items: center;
-  inline-size: 6.5rem;
-  block-size: 6.5rem;
+  inline-size: 8rem;
+  block-size: 8rem;
   padding: 0;
   border: 1px solid #5b5d63;
   border-radius: .375rem;
@@ -617,17 +617,17 @@ a { color: var(--accent); }
   color: #ececf0;
   font: inherit;
   cursor: pointer;
+  /* 常态即旋转 45°：按钮永远呈菱形，内部文字反向旋转保持水平。 */
+  transform: rotate(45deg);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%), 0 12px 28px rgb(0 0 0 / 45%);
-  transition: transform 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out,
-    border-color 200ms ease-out, box-shadow 200ms ease-out;
+  transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out, box-shadow 200ms ease-out;
 }
+/* 悬停只做反色：浅底黑字，不缩放、不位移。 */
 .level-diamond:hover:not(:disabled),
 .level-diamond:focus-visible {
-  transform: rotate(45deg) scale(1.08);
   background: #f2f2f4;
   color: #0b0b0e;
   border-color: #f2f2f4;
-  box-shadow: 0 0 0 5px rgb(255 255 255 / 12%), 0 12px 28px rgb(0 0 0 / 45%);
 }
 .level-diamond[aria-pressed="true"] {
   border-color: #c8d4ff;
@@ -638,12 +638,12 @@ a { color: var(--accent); }
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  inline-size: 4.6rem;
+  inline-size: 5.6rem;
   transform: rotate(-45deg);
   text-align: center;
-  font-size: .9375rem;
+  font-size: 1.0625rem;
   font-weight: 400;
-  line-height: 1.4;
+  line-height: 1.45;
   letter-spacing: .06em;
   -webkit-text-stroke: 0;
   overflow-wrap: anywhere;
@@ -664,7 +664,6 @@ a { color: var(--accent); }
   background: #f2f2f4;
   border-style: solid;
   color: #0b0b0e;
-  box-shadow: 0 0 0 5px rgb(255 255 255 / 12%), 0 12px 28px rgb(0 0 0 / 45%);
 }
 .level-diamond--add:disabled { opacity: .45; cursor: not-allowed; }
 /* 课程信息展开区与关闭按钮。 */
