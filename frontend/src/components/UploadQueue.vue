@@ -44,6 +44,12 @@ function chooseFiles(event: Event) {
   input.value = '';
 }
 
+// 供父组件（资料页左侧菜单的“上传课程资料”按钮）直接打开文件选择框。
+function openFilePicker() {
+  fileInput.value?.click();
+}
+defineExpose({ openFilePicker });
+
 watch(reviewKey, () => {
   resetReview();
   reviewNotice.value = '';
@@ -88,76 +94,71 @@ async function clearBatch() {
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="upload-heading">
+  <!-- 隐藏的文件输入框常驻（侧边栏“上传课程资料”按钮通过 openFilePicker 触发）；
+       有待处理批次时才显示上传批次面板。 -->
+  <input ref="fileInput" type="file" accept=".pdf,application/pdf" multiple hidden @change="chooseFiles" />
+  <section v-if="batch.length" class="panel" aria-labelledby="upload-heading">
     <div class="panel-heading">
       <h2 id="upload-heading">上传资料</h2>
     </div>
     <div class="document-content">
       <p id="pdf-upload-limits" class="document-status-note">每批最多 5 份 PDF，每份不超过 20 MiB。</p>
-      <div v-if="!batch.length" class="button-group">
-        <button class="button" type="button" aria-describedby="pdf-upload-limits" @click="fileInput?.click()">
-          选择 PDF 文件
-        </button>
-        <input ref="fileInput" type="file" accept=".pdf,application/pdf" multiple hidden @change="chooseFiles" />
-      </div>
       <p v-if="selectionError" class="field-error" role="alert">{{ selectionError }}</p>
 
-      <template v-if="batch.length">
-        <ul class="upload-entries">
-          <li v-for="entry in batch" :key="entry.requestId">
-            <div class="upload-entry-heading">
-              <strong>{{ entry.name }}</strong>
-              <span class="upload-entry-status" :data-state="entry.state" role="status">
-                {{ status[entry.state] }}<template v-if="entry.accepted && importStatuses[entry.accepted.document.id]">
-                  · {{ importStatuses[entry.accepted.document.id] }}
-                </template>
-              </span>
-            </div>
-            <RequestError v-if="entry.error" :error="entry.error"
-              unavailable-message="上传接口尚未实现（HTTP 501）。">
-              <template v-if="entry.state === 'unconfirmed'">
-                <p>使用原请求编号重传，服务端可复用同一份资料。</p>
-                <button type="button" class="button button--small"
-                  @click="uploads.resendUpload(courseId, entry.requestId)">重传此请求</button>
+      <ul class="upload-entries">
+        <li v-for="entry in batch" :key="entry.requestId">
+          <div class="upload-entry-heading">
+            <strong>{{ entry.name }}</strong>
+            <span class="upload-entry-status" :data-state="entry.state" role="status">
+              {{ status[entry.state] }}<template v-if="entry.accepted && importStatuses[entry.accepted.document.id]">
+                · {{ importStatuses[entry.accepted.document.id] }}
               </template>
-            </RequestError>
-            <button v-if="entry.state === 'uploading'" class="button button--small" type="button"
-              @click="uploads.stopWaiting(courseId, entry.requestId)">停止等待</button>
-            <button v-if="entry.accepted && !deletedDocuments.has(entry.accepted.document.id)" class="button button--small" type="button"
-              @click="emit('inspect', entry.accepted.document.id)">查看资料</button>
-          </li>
-        </ul>
-        <template v-if="hasUnconfirmed">
-          <p class="document-status-note">优先重传原请求。清除本批前，请刷新当前课程的资料列表并核对。原请求仍可能在后端处理。</p>
-          <RequestError v-if="reviewError" :error="reviewError"
-            unavailable-message="资料列表接口尚未实现（HTTP 501），暂时无法核对这批上传。" />
-          <div v-else-if="reviewedList" class="import-progress">
-            <p>本次刷新共读取 {{ reviewedList.total }} 份资料。请核对下列同名记录。</p>
-            <ul class="upload-review-results">
-              <li v-for="{ entry, documents } in reviewMatches" :key="entry.requestId">
-                {{ entry.name }}
-                <span v-if="!documents.length"> · 本次刷新未找到同名资料</span>
-                <ul v-else>
-                  <li v-for="doc in documents" :key="doc.id">
-                    {{ doc.file_size_bytes }} 字节 · {{ new Date(doc.created_at).toLocaleString('zh-CN') }}
-                  </li>
-                </ul>
-              </li>
-            </ul>
+            </span>
           </div>
-          <p v-if="reviewNotice" class="document-status-note" role="status">{{ reviewNotice }}</p>
-        </template>
-        <div class="button-group">
-          <button v-if="hasSelection" class="button button--primary" type="button"
-            @click="uploads.submitBatch(courseId)">上传所选文件</button>
-          <button v-if="hasUnconfirmed" class="button" type="button" :disabled="isUploading || reviewPending"
-            @click="refreshForReview()">{{ reviewPending ? '正在刷新资料…' : '刷新资料以核对' }}</button>
-          <button v-if="!hasUnconfirmed || (reviewedList && !reviewError)" class="button" type="button"
-            :disabled="isUploading || reviewPending" @click="clearBatch">
-            {{ hasSelection ? '取消选择' : hasUnconfirmed ? '我已核对，清除本批' : '清除本批结果' }}
-          </button>
+          <RequestError v-if="entry.error" :error="entry.error"
+            unavailable-message="上传接口尚未实现（HTTP 501）。">
+            <template v-if="entry.state === 'unconfirmed'">
+              <p>使用原请求编号重传，服务端可复用同一份资料。</p>
+              <button type="button" class="button button--small"
+                @click="uploads.resendUpload(courseId, entry.requestId)">重传此请求</button>
+            </template>
+          </RequestError>
+          <button v-if="entry.state === 'uploading'" class="button button--small" type="button"
+            @click="uploads.stopWaiting(courseId, entry.requestId)">停止等待</button>
+          <button v-if="entry.accepted && !deletedDocuments.has(entry.accepted.document.id)" class="button button--small" type="button"
+            @click="emit('inspect', entry.accepted.document.id)">查看资料</button>
+        </li>
+      </ul>
+      <template v-if="hasUnconfirmed">
+        <p class="document-status-note">优先重传原请求。清除本批前，请刷新当前课程的资料列表并核对。原请求仍可能在后端处理。</p>
+        <RequestError v-if="reviewError" :error="reviewError"
+          unavailable-message="资料列表接口尚未实现（HTTP 501），暂时无法核对这批上传。" />
+        <div v-else-if="reviewedList" class="import-progress">
+          <p>本次刷新共读取 {{ reviewedList.total }} 份资料。请核对下列同名记录。</p>
+          <ul class="upload-review-results">
+            <li v-for="{ entry, documents } in reviewMatches" :key="entry.requestId">
+              {{ entry.name }}
+              <span v-if="!documents.length"> · 本次刷新未找到同名资料</span>
+              <ul v-else>
+                <li v-for="doc in documents" :key="doc.id">
+                  {{ doc.file_size_bytes }} 字节 · {{ new Date(doc.created_at).toLocaleString('zh-CN') }}
+                </li>
+              </ul>
+            </li>
+          </ul>
         </div>
+        <p v-if="reviewNotice" class="document-status-note" role="status">{{ reviewNotice }}</p>
       </template>
+      <div class="button-group">
+        <button v-if="hasSelection" class="button button--primary" type="button"
+          @click="uploads.submitBatch(courseId)">上传所选文件</button>
+        <button v-if="hasUnconfirmed" class="button" type="button" :disabled="isUploading || reviewPending"
+          @click="refreshForReview()">{{ reviewPending ? '正在刷新资料…' : '刷新资料以核对' }}</button>
+        <button v-if="!hasUnconfirmed || (reviewedList && !reviewError)" class="button" type="button"
+          :disabled="isUploading || reviewPending" @click="clearBatch">
+          {{ hasSelection ? '取消选择' : hasUnconfirmed ? '我已核对，清除本批' : '清除本批结果' }}
+        </button>
+      </div>
     </div>
   </section>
 </template>

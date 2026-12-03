@@ -304,6 +304,9 @@ const uploadStatuses = computed(() => Object.fromEntries(acceptances.value.map(a
   return [latest.id, isImporting(latest) && task ? jobStatus[task.status] : documentLabel(latest)];
 })));
 
+// 左侧二级菜单栏底部的“上传课程资料”按钮：经由 UploadQueue 暴露的 openFilePicker 打开文件选择框。
+const uploadPanel = ref<InstanceType<typeof UploadQueue> | null>(null);
+
 watch([selectedId, pageNumber, extractedPages], readPageText);
 watch(() => acceptances.value.map(item => item.document.id), (ids, previous) => {
   if (ids.some(id => !previous.includes(id))) {
@@ -356,40 +359,45 @@ function formatFileSize(bytes: number) {
     </RequestError>
 
     <div class="documents-layout">
-      <section class="panel" aria-labelledby="documents-list-heading" :aria-busy="list.pending.value">
-        <div class="panel-heading">
-          <h2 id="documents-list-heading">资料列表</h2>
-          <button class="button button--small" type="button" :disabled="list.pending.value"
-            @click="refreshVisibleDocuments">刷新列表</button>
+      <!-- 左侧二级菜单栏：资料名列表；顶部刷新图标，底部上传按钮。 -->
+      <aside class="doc-sidebar" aria-labelledby="doc-sidebar-heading" :aria-busy="list.pending.value">
+        <div class="doc-sidebar-head">
+          <h2 id="doc-sidebar-heading">课程资料</h2>
+          <button class="doc-icon-button" type="button" title="刷新列表" aria-label="刷新列表"
+            :disabled="list.pending.value" @click="refreshVisibleDocuments">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
+          </button>
         </div>
-        <p v-if="list.pending.value && !list.data.value" class="panel-message" role="status">正在加载资料…</p>
-        <RequestError v-else-if="list.error.value" :error="list.error.value"
-          unavailable-message="资料列表接口尚未实现（HTTP 501）。">
-          <button type="button" class="button button--small" @click="readList()">重试</button>
-        </RequestError>
-        <template v-else-if="list.data.value">
-          <div v-if="!listItems.length" class="empty-state">
-            <h3>暂无资料</h3>
-            <p>上传课程 PDF 后，可在这里查看导入状态和原文。</p>
-          </div>
-          <ul v-else class="course-list">
-            <li v-for="item in listItems" :key="item.id">
-              <button class="button document-row" type="button" :aria-pressed="selectedId === item.id"
-                @click="selectDocument(item.id)">
-                <span class="course-row-name">{{ item.file_name }}</span>
-                <span class="course-row-meta">{{ documentLabel(item) }} · {{ formatFileSize(item.file_size_bytes) }}</span>
-              </button>
-            </li>
-          </ul>
-          <nav v-if="totalListPages > 1" class="pagination" aria-label="资料列表分页">
-            <button class="button button--small" type="button" :disabled="list.pending.value || listPage <= 1"
-              @click="readList(listPage - 1)">上一页</button>
-            <span>第 {{ listPage }} / {{ totalListPages }} 页</span>
-            <button class="button button--small" type="button" :disabled="list.pending.value || listPage >= totalListPages"
-              @click="readList(listPage + 1)">下一页</button>
-          </nav>
-        </template>
-      </section>
+        <div class="doc-sidebar-body">
+          <p v-if="list.pending.value && !list.data.value" class="panel-message" role="status">正在加载资料…</p>
+          <RequestError v-else-if="list.error.value" :error="list.error.value"
+            unavailable-message="资料列表接口尚未实现（HTTP 501）。">
+            <button type="button" class="button button--small" @click="readList()">重试</button>
+          </RequestError>
+          <template v-else-if="list.data.value">
+            <p v-if="!listItems.length" class="doc-sidebar-empty">暂无资料，可点击下方按钮上传 PDF。</p>
+            <ul v-else class="doc-menu">
+              <li v-for="item in listItems" :key="item.id">
+                <button class="doc-menu-item" type="button" :aria-pressed="selectedId === item.id"
+                  :title="item.file_name" @click="selectDocument(item.id)">
+                  {{ item.file_name }}
+                </button>
+              </li>
+            </ul>
+            <nav v-if="totalListPages > 1" class="pagination" aria-label="资料列表分页">
+              <button class="button button--small" type="button" :disabled="list.pending.value || listPage <= 1"
+                @click="readList(listPage - 1)">上一页</button>
+              <span>第 {{ listPage }} / {{ totalListPages }} 页</span>
+              <button class="button button--small" type="button" :disabled="list.pending.value || listPage >= totalListPages"
+                @click="readList(listPage + 1)">下一页</button>
+            </nav>
+          </template>
+        </div>
+        <button class="doc-upload-button" type="button" @click="uploadPanel?.openFilePicker()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5M4 20h16" /></svg>
+          上传课程资料
+        </button>
+      </aside>
 
       <section class="panel" aria-labelledby="document-details-heading">
         <div class="panel-heading">
