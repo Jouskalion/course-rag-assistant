@@ -143,6 +143,24 @@ onUnmounted(() => {
   recentRequest?.abort();
 });
 
+// 轮播滑动：翻页时整排菱形先滑出，换数据后再从另一侧滑入。
+const slideAnim = ref<'none' | 'next' | 'prev'>('none');
+async function animateToPage(target: number, dir: 1 | -1) {
+  if (listPending.value || target === page.value || target < 1 || target > lastPage.value) return;
+  slideAnim.value = dir === 1 ? 'next' : 'prev';
+  // 滑出约需 240ms；数据请求与其并行，等滑动到隐藏窗口中点再换内容。
+  const [ok] = await Promise.all([
+    loadCourses(target),
+    new Promise((resolve) => setTimeout(resolve, 240)),
+  ]);
+  if (!ok) {
+    slideAnim.value = 'none';
+    return;
+  }
+  // 内容已在动画隐藏窗口中完成替换，等滑入动画结束后移除动画类。
+  setTimeout(() => { slideAnim.value = 'none'; }, 280);
+}
+
 function toggleDetail(item: KnowledgeBase) {
   notice.value = '';
   previewId.value = previewId.value === item.id ? null : item.id;
@@ -273,7 +291,8 @@ async function submit() {
   </RequestError>
   <template v-else-if="list">
     <div class="level-map" :class="{ 'level-map--open': !!previewId }">
-      <div class="level-track">
+      <div class="level-track"
+        :class="{ 'level-track--anim-next': slideAnim === 'next', 'level-track--anim-prev': slideAnim === 'prev' }">
         <div v-for="item in list.items" :key="item.id" class="level-node" :style="{ '--lift': liftFor(item.id) }">
           <button type="button" class="level-diamond"
             :aria-pressed="item.id === previewId" :title="item.name"
@@ -309,16 +328,16 @@ async function submit() {
     </div>
     <nav v-if="lastPage > 1" class="level-pager" aria-label="课程分页">
       <button type="button" class="pager-arrow" :disabled="page <= 1" aria-label="上一页"
-        @click="loadCourses(page - 1)">
+        @click="animateToPage(page - 1, -1)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4L6 12l10 8z"/></svg>
       </button>
       <div class="pager-dots">
         <button v-for="i in lastPage" :key="i" type="button" class="pager-dot"
           :class="{ 'pager-dot--on': i === page }" :aria-label="`第 ${i} 页`"
-          @click="loadCourses(i)"></button>
+          @click="animateToPage(i, i > page ? 1 : -1)"></button>
       </div>
       <button type="button" class="pager-arrow" :disabled="page >= lastPage" aria-label="下一页"
-        @click="loadCourses(page + 1)">
+        @click="animateToPage(page + 1, 1)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l10 8-10 8z"/></svg>
       </button>
     </nav>

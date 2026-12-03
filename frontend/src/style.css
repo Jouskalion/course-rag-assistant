@@ -611,6 +611,37 @@ a { color: var(--accent); }
 }
 /* 展开课程详情时，整排菱形平滑上移腾出下方空间。 */
 .level-map--open .level-track { transform: translateY(-3.5rem); }
+/* 轮播翻页：整排菱形沿翻页方向滑出，再从另一侧滑入。 */
+.level-track--anim-next { animation: track-slide-next 520ms cubic-bezier(.22, 1, .36, 1); }
+.level-track--anim-prev { animation: track-slide-prev 520ms cubic-bezier(.22, 1, .36, 1); }
+@keyframes track-slide-next {
+  0% { transform: translateX(0); opacity: 1; }
+  45% { transform: translateX(-9rem); opacity: 0; }
+  55% { transform: translateX(9rem); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+@keyframes track-slide-prev {
+  0% { transform: translateX(0); opacity: 1; }
+  45% { transform: translateX(9rem); opacity: 0; }
+  55% { transform: translateX(-9rem); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+@media (max-width: 640px) {
+  .level-track--anim-next { animation-name: track-slide-next-narrow; }
+  .level-track--anim-prev { animation-name: track-slide-prev-narrow; }
+  @keyframes track-slide-next-narrow {
+    0% { transform: translateX(0); opacity: 1; }
+    45% { transform: translateX(-5rem); opacity: 0; }
+    55% { transform: translateX(5rem); opacity: 0; }
+    100% { transform: translateX(0); opacity: 1; }
+  }
+  @keyframes track-slide-prev-narrow {
+    0% { transform: translateX(0); opacity: 1; }
+    45% { transform: translateX(5rem); opacity: 0; }
+    55% { transform: translateX(-5rem); opacity: 0; }
+    100% { transform: translateX(0); opacity: 1; }
+  }
+}
 .level-node {
   position: relative;
   flex: none;
@@ -1130,6 +1161,10 @@ textarea.chat-input { resize: vertical; }
   .app-shell { padding-inline-start: 0; padding-block-end: 4.5rem; }
   .page-veil { inset: 0; }
   .main-area { padding: 1.5rem 1.25rem 3rem; }
+  /* 手机首页不显示右下角时间数字 */
+  .tech-counter { display: none; }
+  /* 底部图标栏不显示滑出的文字提示 */
+  .rail-tip { display: none; }
 
   /* 左侧图标栏 → 底部悬浮图标栏：宽度只包住图标本身，水平居中。 */
   .icon-rail {
