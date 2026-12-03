@@ -593,86 +593,77 @@ a { color: var(--accent); }
   .site-nav a:hover::after, .site-nav a:active::after { transform: none; }
 }
 
-/* 课程页书架：课程像书一样竖立在木质书架上，横向滚动；
-   最后一本「＋」书是新建课程入口。点书翻开课程信息（右侧详情）。 */
-.bookshelf {
-  overflow-x: auto;
-  padding: 1.5rem .75rem .875rem;
-  border-block-end: .55rem solid #4a3421;
-  border-radius: .5rem;
-  background: linear-gradient(180deg, #262320, #1e1c19);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), inset 0 -.4rem 0 rgb(0 0 0 / 25%);
-}
-.shelf-row {
-  display: flex;
-  align-items: flex-end;
-  gap: .4rem;
-  min-width: max-content;
-  padding: 0 .25rem .3rem;
-}
-.book {
-  --spine: #3d4a6b;
+/* 课程页关卡地图：课程是横排菱形节点，竖直位置在中线附近随机起伏，
+   虚线路径串联各关；末尾「＋」菱形为新建课程入口。点菱形在下方翻开课程信息。 */
+.level-map { overflow-x: auto; padding: .25rem; }
+.level-track {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  inline-size: 3.4rem;
-  block-size: 9.75rem;
-  padding: .5rem .25rem;
-  border: 0;
-  border-radius: .3rem .55rem .3rem .3rem;
-  background: linear-gradient(90deg, var(--spine), color-mix(in srgb, var(--spine) 72%, #000));
-  box-shadow: inset -3px 0 0 rgb(0 0 0 / 30%), inset 2px 0 0 rgb(255 255 255 / 12%), 0 4px 8px rgb(0 0 0 / 40%);
-  color: #efe9dc;
-  cursor: pointer;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition: transform 220ms ease-out, box-shadow 220ms ease-out, outline-color 220ms ease-out;
+  gap: clamp(1.75rem, 3vw, 3rem);
+  min-width: max-content;
+  padding: 1.75rem 1.75rem;
 }
-.book:nth-of-type(5n + 2) { --spine: #6b3940; }
-.book:nth-of-type(5n + 3) { --spine: #3c5a48; }
-.book:nth-of-type(5n + 4) { --spine: #6d5426; }
-.book:nth-of-type(5n + 5) { --spine: #4a3a5e; }
-.book:hover:not(:disabled),
-.book:focus-visible { transform: translateY(-.6rem); box-shadow: inset -3px 0 0 rgb(0 0 0 / 30%), inset 2px 0 0 rgb(255 255 255 / 12%), 0 10px 16px rgb(0 0 0 / 50%); }
-.book[aria-pressed="true"] { transform: translateY(-.35rem); outline-color: var(--accent-line); }
-.book--current::after {
-  content: "当前";
+.level-track::before {
+  content: "";
   position: absolute;
-  inset-block-end: .3rem;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: .1rem .3rem;
-  border-radius: .25rem;
-  background: var(--accent);
-  color: #0a0a0c;
-  font-size: .625rem;
-  font-weight: 600;
-  letter-spacing: .05em;
-  line-height: 1.4;
+  inset-inline: 1.25rem;
+  top: 50%;
+  border-block-start: 2px dashed #4b4c50;
 }
-.book-title {
-  writing-mode: vertical-rl;
-  max-block-size: 100%;
+.level-diamond {
+  --lift: 0rem;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 4.75rem;
+  block-size: 4.75rem;
+  flex: none;
+  padding: 0;
+  border: 3px solid #0a0a0c;
+  border-radius: .5rem;
+  background: #ffffff;
+  color: #333338;
+  font: inherit;
+  cursor: pointer;
+  transform: translateY(var(--lift)) rotate(45deg);
+  transition: transform 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out, box-shadow 200ms ease-out;
+}
+.level-diamond:hover:not(:disabled),
+.level-diamond:focus-visible {
+  transform: translateY(var(--lift)) rotate(45deg) scale(1.1);
+  background: #0a0a0c;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 14%);
+}
+.level-diamond[aria-pressed="true"] {
+  background: #0a0a0c;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgb(91 147 255 / 35%);
+}
+.level-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: var(--font-display);
-  font-size: 1.0625rem;
-  letter-spacing: .18em;
-  line-height: 1;
-  white-space: nowrap;
+  inline-size: 3.4rem;
+  transform: rotate(-45deg);
+  text-align: center;
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
-.book--add {
+.level-diamond--add {
   background: transparent;
-  border: 2px dashed #5c574f;
-  border-radius: .4rem;
-  color: #a29c93;
-  font-size: 2.25rem;
-  box-shadow: none;
+  border-style: dashed;
+  color: #8f8a83;
+  font-size: 1.75rem;
 }
-.book--add:hover:not(:disabled),
-.book--add:focus-visible { transform: translateY(-.6rem); border-color: #8a857d; color: #efe9dc; box-shadow: none; }
-.book--add:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.level-diamond--add:hover:not(:disabled),
+.level-diamond--add:focus-visible { background: #0a0a0c; color: #ffffff; box-shadow: none; }
+.level-diamond--add:disabled { opacity: .45; cursor: not-allowed; }
 .pagination {
   display: flex;
   align-items: center;
@@ -692,7 +683,6 @@ a { color: var(--accent); }
 .course-stats div { padding: var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-muted); }
 .course-stats dt { font-size: var(--text-meta); color: var(--muted); }
 .course-stats dd { margin: .25rem 0 0; font-size: 1.625rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-dark); }
-.course-enter { display: flex; align-items: center; gap: var(--space-md); margin-block-start: var(--space-md); }
 .recent-section { margin-block-start: var(--space-lg); padding-block-start: var(--space-md); border-block-start: 1px solid var(--line); }
 .recent-section h4 { margin-block-end: .375rem; font-size: var(--text-section); font-weight: 600; }
 .recent-title { font-weight: 650; }

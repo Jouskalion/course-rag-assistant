@@ -151,11 +151,13 @@ function clickBook(item: KnowledgeBase) {
   previewId.value = item.id;
 }
 
-function enterCourse() {
-  if (!previewCourse.value) return;
-  notice.value = '';
-  workspace.selectCourse(previewCourse.value);
-  notice.value = `已进入课程「${previewCourse.value.name}」，资料与问答将针对它进行。`;
+// 关卡式排布：按课程 id 哈希出固定的竖直偏移，让菱形高度在中线附近"随机"起伏，
+// 且每次渲染顺序一致不跳动。范围 ±1.2rem。
+function liftFor(id: string): string {
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const step = hash % 9;
+  return `${((step - 4) * 0.3).toFixed(2)}rem`;
 }
 
 type DialogAction = { kind: 'create' } | { kind: 'edit' | 'delete'; target: KnowledgeBase };
@@ -271,7 +273,7 @@ async function submit() {
 <template>
   <div class="page-heading">
     <h1>课程</h1>
-    <p>书架上是你的全部课程。点一本书查看信息，「进入课程」后即可管理资料与提问。</p>
+    <p>每颗菱形是一门课程，点开查看信息。</p>
   </div>
 
   <div v-if="workspace.unconfirmedCourseName" class="request-error notice">
@@ -290,23 +292,23 @@ async function submit() {
   <div class="course-grid">
     <section class="panel" aria-labelledby="course-list-heading" :aria-busy="listPending">
       <div class="panel-heading">
-        <h2 id="course-list-heading">书架</h2>
+        <h2 id="course-list-heading">课程</h2>
         <span v-if="list && !listError" class="muted">共 {{ list.total }} 门</span>
       </div>
-      <p v-if="listPending" class="panel-message" role="status">正在整理书架…</p>
+      <p v-if="listPending" class="panel-message" role="status">正在加载课程…</p>
       <RequestError v-else-if="listError" :error="listError" unavailable-message="当前后端尚未实现课程列表接口。">
         <button type="button" class="button button--small" @click="loadCourses()">重试</button>
       </RequestError>
       <template v-else-if="list">
-        <div class="bookshelf">
-          <div class="shelf-row">
-            <button v-for="item in list.items" :key="item.id" type="button" class="book"
-              :class="{ 'book--current': item.id === workspace.knowledgeBaseId }"
+        <div class="level-map">
+          <div class="level-track">
+            <button v-for="item in list.items" :key="item.id" type="button" class="level-diamond"
+              :style="{ '--lift': liftFor(item.id) }"
               :aria-pressed="item.id === previewId" :title="item.name"
               @click="clickBook(item)">
-              <span class="book-title">{{ item.name }}</span>
+              <span class="level-name">{{ item.name }}</span>
             </button>
-            <button type="button" class="book book--add" aria-label="新建课程" title="新建课程"
+            <button type="button" class="level-diamond level-diamond--add" aria-label="新建课程" title="新建课程"
               :disabled="saving || !!workspace.unconfirmedCourseName"
               @click="openDialog({ kind: 'create' })">
               ＋
@@ -351,12 +353,6 @@ async function submit() {
             <div><dt>可用于问答的资料</dt><dd>{{ previewCourse.ready_document_count }}</dd></div>
           </dl>
           <p v-if="previewCourse.document_count > 0" class="muted">课程仍有资料，暂时无法删除。</p>
-          <div class="course-enter">
-            <button type="button" class="button button--card"
-              :disabled="detailPending || !!detailError"
-              @click="enterCourse">进入课程</button>
-            <span v-if="previewCourse.id === workspace.knowledgeBaseId" class="muted">这是当前操作的课程</span>
-          </div>
 
           <section class="recent-section" aria-labelledby="recent-heading">
             <h4 id="recent-heading">最近会话</h4>
