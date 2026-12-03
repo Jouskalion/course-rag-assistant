@@ -372,7 +372,8 @@ async function submit() {
     <form v-if="action" @submit.prevent="submit" novalidate>
       <button type="button" class="dialog-close" aria-label="关闭" :disabled="saving"
         @click="dialog?.close()">×</button>
-      <h2 id="dialog-title">{{ dialogTitle }}</h2>
+      <div class="dialog-fields">
+        <h2 id="dialog-title">{{ dialogTitle }}</h2>
       <template v-if="action.kind === 'delete'">
         <p>确定删除「{{ action.target.name }}」？</p>
         <p class="muted">只有没有资料、会话和活动任务的课程可以删除。</p>
@@ -385,7 +386,7 @@ async function submit() {
           {{ submitted && nameInvalid ? '去掉首尾空白后，名称须为 1 至 80 个字符。' : `${nameLength} / 80` }}
         </p>
         <label for="course-description">课程说明 <span class="muted">（可选）</span></label>
-        <textarea id="course-description" v-model="description" rows="4" :disabled="saving"
+        <textarea id="course-description" v-model="description" rows="3" :disabled="saving"
           :aria-invalid="submitted && descriptionInvalid" aria-describedby="course-description-hint" />
         <p id="course-description-hint" class="field-hint"
           :class="{ 'field-error': submitted && descriptionInvalid }">
@@ -393,11 +394,11 @@ async function submit() {
         </p>
       </template>
       <RequestError v-if="actionError" :error="actionError" />
-      <div class="dialog-actions">
-        <button type="submit" class="button button--card" :disabled="saving">
-          {{ saving ? '正在提交…' : action.kind === 'delete' ? '确认删除' : '保存' }}
-        </button>
       </div>
+      <button type="submit" class="dialog-diamond-submit" :disabled="saving"
+        :aria-label="action.kind === 'delete' ? '确认删除' : '保存'">
+        <span aria-hidden="true">✔</span>
+      </button>
     </form>
   </dialog>
 </template>

@@ -918,16 +918,33 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .request-error small { display: block; margin-block-start: .375rem; font-size: var(--text-meta); }
 .request-error .button { margin-block-start: var(--space-sm); }
 
-/* 课程新建/编辑/删除对话框：深色浮层、聚焦光圈、入场动画。 */
+/* 课程新建/编辑/删除对话框：整体呈菱形面板——
+   ::before 是一块旋转 45° 的正方形深色面（内切于顶部 --ds 区域），
+   表单内容保持水平，宽度收在菱形内切矩形内；✔ 小菱形提交按钮挂在菱形正下方。 */
 .course-dialog {
-  width: min(calc(100% - 2rem), 30rem);
-  max-height: calc(100% - 2rem);
-  padding: 1.625rem 1.75rem 1.5rem;
-  border: 1px solid #45464b;
-  border-radius: 1.25rem;
-  background: #202126;
+  --ds: min(40rem, calc(100vh - 9rem), calc(100vw - 2rem)); /* 菱形外接正方形边长 */
+  position: relative;
+  width: var(--ds);
+  height: calc(var(--ds) + 5.25rem);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: inherit;
+  overflow: visible;
   overflow-wrap: anywhere;
+}
+/* 菱形面：边长 = --ds/√2，旋转后外接框恰好填满顶部 --ds 区域。 */
+.course-dialog::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--ds) / 2);
+  left: 50%;
+  width: calc(var(--ds) * .7071);
+  height: calc(var(--ds) * .7071);
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid #45464b;
+  border-radius: 2.25rem;
+  background: #202126;
   box-shadow: 0 24px 64px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 6%);
 }
 .course-dialog[open] { animation: dialog-in 280ms cubic-bezier(.22, 1, .36, 1); }
@@ -935,6 +952,23 @@ html:has(.app-shell--tech) { background: #1f2023; }
   from { opacity: 0; transform: translateY(16px) scale(.97); }
 }
 .course-dialog::backdrop { background: rgb(8 9 12 / 62%); backdrop-filter: blur(3px); }
+.course-dialog form {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+/* 表单内容区：占满菱形外接正方形，内容水平居中，宽度保证四角落在菱形内。 */
+.course-dialog .dialog-fields {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: calc(var(--ds) * .58);
+  height: var(--ds);
+}
 /* 弹窗右上角关闭按钮，替代原「取消」按钮。 */
 .course-dialog .dialog-close {
   position: absolute;
@@ -956,14 +990,13 @@ html:has(.app-shell--tech) { background: #1f2023; }
 }
 .course-dialog .dialog-close:hover:not(:disabled) { background: #f2f2f4; color: #0b0b0e; border-color: #f2f2f4; }
 .course-dialog .dialog-close:disabled { opacity: .4; cursor: not-allowed; }
-.course-dialog { position: relative; }
-.course-dialog h2 { margin-block-end: .625rem; font-size: 1.1875rem; font-weight: 450; letter-spacing: .02em; }
-.course-dialog p { margin: 0 0 .5rem; font-weight: 350; line-height: 1.65; }
+.course-dialog h2 { margin-block-end: .375rem; font-size: 1.1875rem; font-weight: 450; letter-spacing: .02em; text-align: center; }
+.course-dialog p { margin: 0 0 .5rem; font-weight: 350; line-height: 1.65; text-align: center; }
 .course-dialog label {
   display: flex;
   align-items: baseline;
   gap: .4rem;
-  margin-block: 1rem .4375rem;
+  margin-block: .875rem .375rem;
   color: var(--muted);
   font-size: .8125rem;
   font-weight: 400;
@@ -985,7 +1018,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.course-dialog textarea { display: block; min-height: 6.5rem; resize: vertical; }
+.course-dialog textarea { display: block; min-height: 5rem; resize: vertical; }
 .course-dialog [aria-invalid="true"] { border-color: var(--danger); }
 /* 字符计数 / 错误提示：右对齐小字，等宽数字不跳动。 */
 .field-hint {
@@ -997,6 +1030,31 @@ html:has(.app-shell--tech) { background: #1f2023; }
 }
 .field-error { color: var(--danger); }
 .course-dialog .request-error { margin-block-start: var(--space-sm); }
+/* 菱形正下方的 ✔ 提交小菱形：白底黑边，悬停反色。 */
+.dialog-diamond-submit {
+  flex: none;
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  margin-block-start: .25rem;
+  padding: 0;
+  border: 2px solid #0a0a0c;
+  border-radius: .5rem;
+  background: #ffffff;
+  color: #0a0a0c;
+  cursor: pointer;
+  transform: rotate(45deg);
+  transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out, opacity 180ms ease-out;
+}
+.dialog-diamond-submit span {
+  display: block;
+  transform: rotate(-45deg);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.dialog-diamond-submit:hover:not(:disabled) { background: #0a0a0c; border-color: #0a0a0c; color: #ffffff; }
+.dialog-diamond-submit:disabled { opacity: .4; cursor: not-allowed; }
+/* 通用弹窗动作区（资料/问答等对话框仍在使用）。 */
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
