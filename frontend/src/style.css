@@ -94,8 +94,9 @@ a { color: var(--accent); }
   --surface: #28292c;
   --surface-soft: #232427;
   --surface-muted: #303134;
-  --ink: #f0f1f3;
-  --muted: #a8abb3;
+  /* 正文用柔和浅灰而不是纯白，长时间阅读不刺眼。 */
+  --ink: #c9ccd3;
+  --muted: #9ba1ab;
   --line: #3d3f43;
   --control-line: #5c66b0;
   --accent: #5b93ff;
@@ -127,6 +128,13 @@ a { color: var(--accent); }
 .app-shell--tech .button--primary:hover:not(:disabled) { --interaction-fill: #7aa8ff; --interaction-border: #7aa8ff; }
 .app-shell--tech .button--danger { color: #ffffff; }
 .app-shell--tech .button--danger:hover:not(:disabled) { --interaction-fill: #ff5f72; --interaction-border: #ff5f72; }
+/* 白底黑字按钮：与首页白卡片同一套视觉，悬停反色为黑底白字。 */
+.app-shell--tech .button--card { color: #0a0a0c; font-weight: 500; }
+.app-shell--tech .button--card::before { border: 2px solid #0a0a0c; background: #ffffff; }
+.app-shell--tech .button--card:hover:not(:disabled) { color: #ffffff; }
+.app-shell--tech .button--card:hover:not(:disabled)::before { border-color: #0a0a0c; background: #0a0a0c; }
+.app-shell--tech .button--card:disabled { color: var(--muted); }
+.app-shell--tech .button--card:disabled::before { border-color: var(--line); background: var(--surface-soft); }
 .app-shell--tech .course-dialog input, .app-shell--tech .course-dialog textarea { background: var(--surface-muted); }
 
 /* 左侧纯图标导航栏，悬停或键盘聚焦时显示文字提示。 */
@@ -257,26 +265,6 @@ a { color: var(--accent); }
   margin-inline: auto;
   padding: 2.125rem clamp(1.25rem, 4vw, 3.75rem) 3.5rem;
 }
-.workspace-context {
-  display: flex;
-  align-items: center;
-  gap: 0 var(--space-sm);
-  min-height: 2.75rem;
-  padding-block: .3125rem .875rem;
-  border-block-end: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--text-status);
-}
-.workspace-context::before {
-  content: "";
-  inline-size: .4375rem;
-  block-size: .4375rem;
-  flex: none;
-  border: 1px solid var(--accent);
-  transform: rotate(45deg);
-}
-.workspace-context span { flex: none; }
-.workspace-context strong { min-width: 0; color: var(--accent-dark); font-size: var(--text-body); overflow-wrap: anywhere; }
 .page-heading {
   display: flex;
   align-items: center;

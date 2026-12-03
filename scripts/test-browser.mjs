@@ -87,7 +87,7 @@ export async function checkBrowser(origin, home, pdf, question, marker) {
     await click('.course-hero-action');
     await fill('#course-name', 'Browser lab');
     await click('dialog[open] button[type=submit]');
-    await wait(() => evaluate('document.querySelector(".workspace-context strong")?.textContent==="Browser lab"'), 'course selection');
+    await wait(() => evaluate('document.querySelector(".course-detail h3")?.textContent==="Browser lab"'), 'course selection');
     await clickText('资料管理');
     await wait(() => evaluate('!!document.querySelector("input[type=file]")'), 'upload control');
     const dom = await command('DOM.getDocument');

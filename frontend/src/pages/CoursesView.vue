@@ -254,7 +254,7 @@ async function submit() {
   <div class="page-heading">
     <h1>课程</h1>
     <p>选择一门课程，进入该课程的资料与问答工作区。</p>
-    <button class="button button--primary" type="button"
+    <button class="button button--card" type="button"
       :disabled="!!listError || !list || saving || !!workspace.unconfirmedCourseName"
       @click="openDialog({ kind: 'create' })">
       <span aria-hidden="true">＋</span> 新建课程
