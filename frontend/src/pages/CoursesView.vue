@@ -144,11 +144,11 @@ function selectCurrent(item: KnowledgeBase) {
 // 吊坠式排布：按课程 id 哈希出固定的竖直偏移，让菱形在中线附近"随机"起伏，
 // 且每次渲染顺序一致不跳动。桌面 ±4rem，手机 ±2rem。
 function liftFor(id: string): string {
-  const factor = isMobile.value ? 0.5 : 1;
+  const factor = isMobile.value ? 0.55 : 1;
   let hash = 0;
   for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  const step = hash % 9;
-  return `${((step - 4) * factor).toFixed(2)}rem`;
+  const step = hash % 15;
+  return `${((step - 7) * factor).toFixed(2)}rem`;
 }
 
 type DialogAction = { kind: 'create' } | { kind: 'edit' | 'delete'; target: KnowledgeBase };

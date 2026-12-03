@@ -135,6 +135,8 @@ a { color: var(--accent); }
 }
 /* 面板去掉边框玻璃框，保留分区标题的分隔线维持结构。 */
 .app-shell--tech .panel { border: 0; background: transparent; box-shadow: none; }
+/* 深色主题兜底：万一内容超宽溢出视口，露出的 html 底色也应是深色而非白。 */
+html:has(.app-shell--tech) { background: #1f2023; }
 .app-shell--tech .panel-heading { border-block-end-color: rgb(120 150 255 / 16%); }
 .app-shell--tech .button--primary { color: #ffffff; }
 .app-shell--tech .button--primary:hover:not(:disabled) { --interaction-fill: #7aa8ff; --interaction-border: #7aa8ff; }
@@ -591,16 +593,17 @@ a { color: var(--accent); }
 .level-map {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-height: calc(100vh - 14rem);
-  margin-block-start: -2.125rem;
 }
+/* 整排菱形永远收在视口内：菱形尺寸与间距随视口宽度自适应，
+   防止内容超宽后向右溢出露出台账浅色底（白边割裂）。 */
 .level-track {
   display: flex;
   align-items: center;
-  gap: clamp(3rem, 6vw, 5.5rem);
-  inline-size: max-content;
-  margin-inline: auto;
-  padding: 1rem 1.5rem;
+  gap: clamp(1rem, 2.6vw, 5rem);
+  max-width: 100%;
+  padding: 1rem 1rem;
   transition: transform 420ms cubic-bezier(.22, 1, .36, 1);
 }
 /* 展开课程详情时，整排菱形平滑上移腾出下方空间。 */
@@ -684,8 +687,8 @@ a { color: var(--accent); }
   z-index: 1;
   display: grid;
   place-items: center;
-  inline-size: 8rem;
-  block-size: 8rem;
+  inline-size: clamp(4.5rem, 8.5vw, 8rem);
+  block-size: clamp(4.5rem, 8.5vw, 8rem);
   padding: 0;
   border: 1px solid #5b5d63;
   border-radius: .375rem;
@@ -714,10 +717,10 @@ a { color: var(--accent); }
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  inline-size: 5.6rem;
+  inline-size: clamp(3rem, 6.1vw, 5.6rem);
   transform: rotate(-45deg);
   text-align: center;
-  font-size: 1.0625rem;
+  font-size: clamp(.8125rem, 1.1vw + .5rem, 1.0625rem);
   font-weight: 400;
   line-height: 1.45;
   letter-spacing: .06em;
@@ -1154,7 +1157,8 @@ textarea.chat-input { resize: vertical; }
 @media (max-width: 640px) {
   .app-shell { padding-inline-start: 0; padding-block-end: 4.5rem; }
   .page-veil { inset: 0; }
-  .main-area { padding: 1.5rem 1.25rem 3rem; }
+  /* 底部只给悬浮图标栏留 4.5rem，main-area 自身不再叠加额外留白。 */
+  .main-area { padding: 1.25rem 1rem .5rem; }
   /* 手机首页不显示右下角时间数字 */
   .tech-counter { display: none; }
   /* 底部图标栏不显示滑出的文字提示 */
@@ -1186,13 +1190,14 @@ textarea.chat-input { resize: vertical; }
   .tech-card { transform: none; aspect-ratio: 1; }
   .tech-card-inner { transform: none; }
 
-  /* 课程菱形缩小 */
-  .level-map { min-height: calc(100vh - 20rem); }
-  .level-track { gap: clamp(1.5rem, 5vw, 2.5rem); padding: .75rem .75rem; }
+  /* 课程菱形缩小；地图高度按手机可视高度（svh）扣掉底部导航即可，
+     消除页面下侧大块空白。 */
+  .level-map { min-height: calc(100svh - 7rem); }
+  .level-track { gap: clamp(.6rem, 3vw, .9rem); padding: .75rem; }
   .level-map--open .level-track { transform: translateY(-2.25rem); }
-  .level-diamond { inline-size: 5rem; block-size: 5rem; }
-  .level-name { inline-size: 3.4rem; font-size: .8125rem; }
-  .level-plus { font-size: 1.5rem; }
+  .level-diamond { inline-size: 4.1rem; block-size: 4.1rem; }
+  .level-name { inline-size: 2.9rem; font-size: .75rem; }
+  .level-plus { font-size: 1.25rem; }
   .node-action { inline-size: 1.9rem; block-size: 1.9rem; }
   .node-action svg { inline-size: .9rem; block-size: .9rem; }
   .node-action--detail { top: -.6rem; right: -.6rem; transform: translate(.9rem, -.9rem) scale(.5); }
