@@ -1404,30 +1404,36 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .document-overview-info { min-width: 0; }
 /* 查看原文切换：位于详情区最底部。 */
 .document-detail-panel .empty-state { padding-block: var(--space-xl, 3rem); color: var(--ink); }
-/* 文本片段单框展示：直接显示片段文字，右下角标注片段号；下方箭头切换片段。 */
-.chunk-viewer {
-  position: relative;
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--control-line);
+/* 文本片段：聊天记录式纵向列表，全部同侧——左侧方框标 页号/片段号，右侧气泡放片段文字。 */
+.chunk-list { display: flex; flex-direction: column; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.chunk-item { display: flex; align-items: flex-start; gap: .5rem; }
+.chunk-badge {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .125rem;
+  min-width: 4rem;
+  padding: .5rem .625rem;
   border-radius: var(--radius-control);
-  background: var(--surface);
-}
-.chunk-viewer .document-text {
-  max-height: 22rem;
-  margin: 0;
-  padding: 0 0 1.75rem;
-  border: 0;
-  background: none;
-}
-.chunk-viewer-ordinal {
-  position: absolute;
-  right: .875rem;
-  bottom: .625rem;
+  background: var(--surface-soft);
   color: var(--muted);
-  font-size: var(--text-status);
+  font-size: var(--text-meta);
+  line-height: 1.4;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.chunk-viewer-nav { display: flex; gap: .375rem; margin-block-start: var(--space-xs); }
+.chunk-bubble {
+  flex: 1;
+  min-width: 0;
+  max-height: none;
+  margin: 0;
+  padding: .625rem .875rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  white-space: pre-wrap;
+}
 
 .import-progress {
   padding: var(--space-sm) var(--space-md);

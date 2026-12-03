@@ -1,11 +1,11 @@
-// 一张悬停态截图：课程行悬停（+出现、背景贴边）+ 展开的资料行缩进。
+// 详情区片段列表截图：选中 项目管理 的 PDF，等待聊天式片段列表渲染。
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const PORT = 9341;
+const PORT = 9342;
 const outDir = path.join(process.cwd(), 'scripts', 'tmp-shots');
 const profile = path.join(outDir, 'profile-' + crypto.randomBytes(4).toString('hex'));
 const proc = spawn(CHROME, [
@@ -50,26 +50,20 @@ try {
   await command('Page.navigate', { url: 'http://localhost:5173/#/documents' });
   await wait(() => evaluate('!!document.querySelector(".doc-tree-folder-row")'), 'tree');
   await delay(800);
-  // 悬停第二个课程行（未展开的课程）
-  const row = JSON.parse(await evaluate('JSON.stringify(document.querySelectorAll(".doc-tree-folder-row")[1].getBoundingClientRect())'));
-  const x = Math.round(row.x + row.width / 2), y = Math.round(row.y + row.height / 2);
-  await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-  await delay(400);
-  const plusOpacity = await evaluate('getComputedStyle(document.querySelectorAll(".doc-tree-folder-add")[1]).opacity');
-  console.log('folder hover + opacity:', plusOpacity);
-  const rowBox = JSON.parse(await evaluate('JSON.stringify(document.querySelectorAll(".doc-tree-folder-row")[1].getBoundingClientRect())'));
-  const innerLeft = await evaluate('document.querySelector(".doc-sidebar-inner").getBoundingClientRect().left');
-  const innerRight = await evaluate('document.querySelector(".doc-sidebar-inner").getBoundingClientRect().right');
-  console.log('row left vs sidebar left:', rowBox.left, innerLeft, 'right:', rowBox.right, innerRight);
+  // 展开 项目管理 并点击其 PDF
+  await evaluate(`(() => {
+    const folders = [...document.querySelectorAll(".doc-tree-folder")];
+    const target = folders.find(f => f.querySelector(".doc-tree-course")?.textContent.trim() === "项目管理");
+    if (target && target.getAttribute("aria-expanded") !== "true") target.click();
+  })()`);
+  await wait(() => evaluate('[...document.querySelectorAll(".doc-tree-file")].some(f => f.querySelector(".doc-tree-file-name")?.textContent.includes("Storage"))'), 'file');
+  await evaluate('[...document.querySelectorAll(".doc-tree-file")].find(f => f.querySelector(".doc-tree-file-name")?.textContent.includes("Storage")).click()');
+  await wait(() => evaluate('!!document.querySelector(".chunk-list")'), 'chunk list');
+  await delay(1200);
+  const count = await evaluate('document.querySelectorAll(".chunk-item").length');
+  console.log('chunk items rendered:', count);
   const { data } = await command('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join(outDir, 'hover-folder.png'), Buffer.from(data, 'base64'));
-  // 展开第一个课程，看资料行缩进
-  await evaluate('document.querySelectorAll(".doc-tree-folder")[0].click()');
-  await delay(400);
-  const fileLeft = await evaluate('document.querySelector(".doc-tree-file").getBoundingClientRect().left');
-  console.log('file item left vs folder row left:', fileLeft, rowBox.left);
-  const { data: data2 } = await command('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join(outDir, 'hover-expanded.png'), Buffer.from(data2, 'base64'));
+  fs.writeFileSync(path.join(outDir, 'chunk-list.png'), Buffer.from(data, 'base64'));
   console.log('saved');
 } finally {
   try { socket?.close(); } catch {}

@@ -2,7 +2,7 @@
 import { computed, onMounted, onScopeDispose, reactive, ref, shallowReactive, watch } from 'vue';
 import { assertDocumentIdentity, getDocument, listDocumentChunks, listDocuments } from '../api/documents';
 import { listKnowledgeBases } from '../api/knowledgeBases';
-import type { ChunkList, Document, ImportAccepted, ImportJob, KnowledgeBase } from '../api/generated';
+import type { Chunk, Document, ImportAccepted, ImportJob, KnowledgeBase } from '../api/generated';
 import { useDocumentCleanup } from '../composables/useDocumentCleanup';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import {
@@ -21,13 +21,13 @@ const props = defineProps<{ courseId: string; courseName: string }>();
 const courseId = props.courseId;
 const workspace = useWorkspace();
 const treePageSize = 100;
-const chunkPageSize = 20;
+const chunkPageSize = 100;
 const uploads = useDocumentUploads();
 const actions = useDocumentActions();
 const observed = shallowReactive(new Map<string, Document>());
 const list = useDocumentRead<Document[]>();
 const detail = useDocumentRead<Document>();
-const chunks = useDocumentRead<ChunkList>();
+const chunks = useDocumentRead<Chunk[]>();
 
 const listPage = ref(1);
 const chunkPage = ref(1);
@@ -36,7 +36,7 @@ const selectedId = ref<string | null>(null);
 const showingPdf = ref(false);
 const deleteDialog = ref<HTMLDialogElement | null>(null);
 const deleteTarget = ref<Document | null>(null);
-const totalChunkPages = computed(() => Math.max(1, Math.ceil((chunks.data.value?.total ?? 0) / chunkPageSize)));
+const deletedDocuments = computed(() => new Set([...observed.values()].filter(doc => doc.status === 'deleted').map(doc => doc.id)));
 
 // 课程树：外层为全部课程（文件夹），内层为各课程的 PDF 资料。
 const allCourses = ref<KnowledgeBase[]>([]);
@@ -94,7 +94,6 @@ const selectedAction = computed(() => selectedId.value ? actions.results.get(sel
 const actionLocked = computed(() => selectedAction.value?.phase === 'pending' || selectedAction.value?.phase === 'checking'
   || selectedAction.value?.phase === 'unknown' || selectedAction.value?.phase === 'trackingCleanup');
 const disabledActions = computed(() => actionLocked.value || detail.pending.value);
-const deletedDocuments = computed(() => new Set([...observed.values()].filter(doc => doc.status === 'deleted').map(doc => doc.id)));
 const acceptances = computed(() => (uploads.batches[courseId] ?? []).flatMap(entry => entry.accepted ? [entry.accepted] : []));
 let disposed = false;
 onScopeDispose(() => { disposed = true; });
@@ -161,53 +160,28 @@ function readDetail() {
   }, true);
 }
 
-function readChunks(page = chunkPage.value) {
+// 片段一次性全量加载（聊天式纵向列出，不再逐个翻页）。
+function readChunks() {
   const id = selectedId.value;
   const current = id ? observed.get(id) : undefined;
   if (!id || (current && isCleaning(current))) return;
-  chunkPage.value = page;
-  chunkIndex.value = 0;
   void chunks.load(async signal => {
-    const result = await listDocumentChunks(id, page, chunkPageSize, signal);
-    if (result.items.some(item => item.document_id !== id || item.knowledge_base_id !== courseId)) {
-      throw new Error('片段与当前资料不一致。');
+    const items: Chunk[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const result = await listDocumentChunks(id, page, chunkPageSize, signal);
+      if (result.items.some(item => item.document_id !== id || item.knowledge_base_id !== courseId)) {
+        throw new Error('片段与当前资料不一致。');
+      }
+      items.push(...result.items);
+      if (items.length >= result.total) break;
     }
-    return result;
+    return items;
   });
-}
-
-// 单框片段展示：chunkIndex 指向当前页内的片段下标；跨页时加载相邻页并落在首/末片段。
-const chunkIndex = ref(0);
-const currentChunk = computed(() => {
-  const items = chunks.data.value?.items ?? [];
-  return items[Math.min(chunkIndex.value, items.length - 1)];
-});
-async function stepChunk(delta: number) {
-  const items = chunks.data.value?.items ?? [];
-  const next = chunkIndex.value + delta;
-  if (next >= 0 && next < items.length) {
-    chunkIndex.value = next;
-    return;
-  }
-  const targetPage = chunkPage.value + (delta > 0 ? 1 : -1);
-  if (targetPage < 1 || targetPage > totalChunkPages.value) return;
-  chunkPage.value = targetPage;
-  chunkIndex.value = 0;
-  await chunks.load(async signal => {
-    const result = await listDocumentChunks(selectedId.value!, targetPage, chunkPageSize, signal);
-    if (result.items.some(item => item.document_id !== selectedId.value || item.knowledge_base_id !== courseId)) {
-      throw new Error('片段与当前资料不一致。');
-    }
-    return result;
-  });
-  if (delta < 0) chunkIndex.value = Math.max(0, (chunks.data.value?.items.length ?? 1) - 1);
 }
 
 function clearReading() {
   chunks.reset();
   pageNumber.value = 1;
-  chunkPage.value = 1;
-  chunkIndex.value = 0;
   showingPdf.value = false;
 }
 
@@ -641,21 +615,17 @@ function formatFileSize(bytes: number) {
               <button class="button button--small" type="button" @click="readChunks()">重试</button>
             </RequestError>
             <template v-else-if="chunks.data.value">
-              <p v-if="!chunks.data.value.items.length" class="document-status-note">当前资料暂无片段。</p>
-              <!-- 单框展示：直接显示当前片段的文字，右下角标注片段号；箭头按钮切换片段。 -->
-              <template v-else>
-                <div class="chunk-viewer">
-                  <pre class="document-text">{{ currentChunk?.text }}</pre>
-                  <span v-if="currentChunk" class="chunk-viewer-ordinal">片段 {{ currentChunk.ordinal + 1 }} · 第 {{ currentChunk.page_no }} 页</span>
-                </div>
-                <div v-if="chunks.data.value.items.length > 1 || totalChunkPages > 1" class="chunk-viewer-nav">
-                  <button class="button button--small" type="button" aria-label="上一个片段"
-                    :disabled="(chunkIndex <= 0 && chunkPage <= 1)" @click="stepChunk(-1)">←</button>
-                  <button class="button button--small" type="button" aria-label="下一个片段"
-                    :disabled="(chunkIndex >= chunks.data.value.items.length - 1 && chunkPage >= totalChunkPages)"
-                    @click="stepChunk(1)">→</button>
-                </div>
-              </template>
+              <p v-if="!chunks.data.value.length" class="document-status-note">当前资料暂无片段。</p>
+              <!-- 聊天式纵向列表：左侧方框标 页号/片段号，右侧气泡放片段文字，全部同侧垂直排列。 -->
+              <ul v-else class="chunk-list">
+                <li v-for="chunk in chunks.data.value" :key="chunk.id" class="chunk-item">
+                  <span class="chunk-badge" aria-hidden="true">
+                    <span>第 {{ chunk.page_no }} 页</span>
+                    <span>片段 {{ chunk.ordinal + 1 }}</span>
+                  </span>
+                  <pre class="document-text chunk-bubble">{{ chunk.text }}</pre>
+                </li>
+              </ul>
             </template>
           </section>
 
