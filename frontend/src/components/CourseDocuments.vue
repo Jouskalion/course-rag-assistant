@@ -616,13 +616,13 @@ function formatFileSize(bytes: number) {
             </RequestError>
             <template v-else-if="chunks.data.value">
               <p v-if="!chunks.data.value.length" class="document-status-note">当前资料暂无片段。</p>
-              <!-- 聊天式纵向列表：左侧方框仅标页号（同一页的后续片段方框留空），
+              <!-- 聊天式纵向列表：左侧纯文本页号 P1/P2…（同一页的后续片段不标），
                    不同页之间垂直间距稍大；右侧气泡放片段文字。 -->
               <ul v-else class="chunk-list">
                 <li v-for="(chunk, index) in chunks.data.value" :key="chunk.id" class="chunk-item"
                   :data-page-start="index === 0 || chunks.data.value[index - 1].page_no !== chunk.page_no ? 'true' : undefined">
                   <span class="chunk-badge" aria-hidden="true"
-                    v-text="index === 0 || chunks.data.value[index - 1].page_no !== chunk.page_no ? `第 ${chunk.page_no} 页` : ''" />
+                    v-text="index === 0 || chunks.data.value[index - 1].page_no !== chunk.page_no ? `P${chunk.page_no}` : ''" />
                   <pre class="document-text chunk-bubble">{{ chunk.text }}</pre>
                 </li>
               </ul>

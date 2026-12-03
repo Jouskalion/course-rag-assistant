@@ -1404,24 +1404,18 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .document-overview-info { min-width: 0; }
 /* 查看原文切换：位于详情区最底部。 */
 .document-detail-panel .empty-state { padding-block: var(--space-xl, 3rem); color: var(--ink); }
-/* 提取的文本片段：聊天记录式纵向列表——左侧方框仅标页号（同页后续片段方框留空），
+/* 提取的文本片段：聊天记录式纵向列表——左侧纯文本页号 P1/P2…（同页后续片段不标），
    不同页之间垂直间距稍大；右侧气泡放片段文字。 */
 .chunk-list { display: flex; flex-direction: column; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
 .chunk-item { display: flex; align-items: flex-start; gap: .5rem; }
-.chunk-item[data-page-start="true"] { margin-block-start: .625rem; }
+.chunk-item[data-page-start="true"] { margin-block-start: 1.375rem; }
 .chunk-badge {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 3.25rem;
-  padding: .5rem .5rem;
-  border-radius: var(--radius-control);
-  background: var(--surface-soft);
+  width: 2.5rem;
   color: var(--muted);
   font-size: var(--text-meta);
-  line-height: 1.4;
-  text-align: center;
+  line-height: 1.5;
+  text-align: end;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
