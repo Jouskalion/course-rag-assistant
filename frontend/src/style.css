@@ -68,6 +68,18 @@
 }
 
 * { box-sizing: border-box; }
+/* 极简滚动条：细条、透明轨道，全站统一（Firefox 走 scrollbar-width/color）。 */
+* { scrollbar-width: thin; scrollbar-color: #3f4147 transparent; }
+::-webkit-scrollbar { inline-size: 8px; block-size: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background-color: #3f4147;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: #5a5c63; }
+::-webkit-scrollbar-corner { background: transparent; }
 body {
   margin: 0;
   font-size: var(--text-body);
