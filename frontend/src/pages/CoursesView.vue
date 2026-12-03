@@ -147,17 +147,28 @@ function swingChime() {
   window.clearTimeout(chimeTimer);
   window.requestAnimationFrame(() => {
     chimeOn.value = true;
-    chimeTimer = window.setTimeout(() => { chimeOn.value = false; }, 1900);
+    chimeTimer = window.setTimeout(() => { chimeOn.value = false; }, 1300);
   });
 }
 
-function toggleDetail(item: KnowledgeBase) {
-  previewId.value = previewId.value === item.id ? null : item.id;
+// 详情侧板：锚定在「详情」图标右侧的顶层对话框，完全遮住其它菱形；
+// 不再推挤画面，鼠标离开侧板即自动关闭。
+const sideTop = ref('0px');
+const sideLeft = ref('0px');
+const SIDE_PANEL_WIDTH = 320;
+function openDetail(event: MouseEvent, item: KnowledgeBase) {
+  if (previewId.value === item.id) {
+    previewId.value = null;
+    return;
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const top = Math.max(8, Math.min(rect.top - 10, window.innerHeight - 240));
+  let left = rect.right + 12;
+  if (left + SIDE_PANEL_WIDTH > window.innerWidth - 8) left = window.innerWidth - SIDE_PANEL_WIDTH - 8;
+  sideTop.value = `${Math.round(top)}px`;
+  sideLeft.value = `${Math.round(left)}px`;
+  previewId.value = item.id;
 }
-
-// 详情侧板展开时，位于被点菱形右侧的所有节点需要被挤出画面。
-const previewIndex = computed(() =>
-  list.value?.items.findIndex((item) => item.id === previewId.value) ?? -1);
 
 function selectCurrent(item: KnowledgeBase) {
   workspace.selectCourse(item);
@@ -284,14 +295,11 @@ async function submit() {
     <button type="button" class="button button--small" @click="loadCourses()">重试</button>
   </RequestError>
   <template v-else-if="list">
-    <div class="level-map" :class="{ 'level-map--pushed': !!previewCourse }">
+    <div class="level-map">
       <div class="level-track"
         :class="{ 'level-track--anim-next': slideAnim === 'next', 'level-track--anim-prev': slideAnim === 'prev' }">
         <div v-for="(item, index) in list.items" :key="item.id" class="level-node"
-          :class="{
-            'level-node--selected': item.id === workspace.knowledgeBaseId,
-            'level-node--pushed': previewIndex !== -1 && index > previewIndex,
-          }"
+          :class="{ 'level-node--selected': item.id === workspace.knowledgeBaseId }"
           :style="{ '--lift': liftFor(item.id, index) }">
           <span class="level-chime" :class="{ 'level-chime--swing': chimeOn }"
             :style="{ animationDelay: `${index * 70}ms` }">
@@ -304,7 +312,7 @@ async function submit() {
           </span>
           <!-- 按下菱形后在右侧旋转出场的圆形图标按钮 -->
           <button type="button" class="node-action node-action--detail" title="详情" aria-label="详情"
-            @click="toggleDetail(item)">
+            @click="openDetail($event, item)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>
           </button>
           <button type="button" class="node-action node-action--edit" title="编辑" aria-label="编辑"
@@ -316,7 +324,7 @@ async function submit() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>
           </button>
         </div>
-        <div class="level-node" :class="{ 'level-node--pushed': previewIndex !== -1 }">
+        <div class="level-node">
           <span class="level-chime" :class="{ 'level-chime--swing': chimeOn }">
             <button type="button" class="level-diamond level-diamond--add" aria-label="新建课程" title="新建课程"
               :disabled="saving"
@@ -344,10 +352,12 @@ async function submit() {
     </nav>
   </template>
 
-  <!-- 课程详情侧板：向右展开的黑色对话框，把右侧菱形全部挤出画面；
-       鼠标离开侧板区域时自动关闭，被挤出的菱形随之回到原位。 -->
+  <!-- 课程详情侧板：锚定在详情图标右侧的顶层对话框，遮住其它菱形；
+       带关闭按钮，鼠标离开侧板区域时也自动关闭。 -->
   <transition name="side-panel">
-    <aside v-if="previewCourse" class="course-side" @mouseleave="previewId = null">
+    <aside v-if="previewCourse" class="course-side" :style="{ top: sideTop, left: sideLeft }"
+      @mouseleave="previewId = null">
+      <button type="button" class="side-close" aria-label="关闭课程信息" @click="previewId = null">×</button>
       <h3>{{ previewCourse.name }}</h3>
       <p v-if="previewCourse.description" class="course-description">{{ previewCourse.description }}</p>
       <p class="course-meta">资料 {{ previewCourse.document_count }} 份 · 可用于问答 {{ previewCourse.ready_document_count }} 份</p>
