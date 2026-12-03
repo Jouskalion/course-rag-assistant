@@ -902,6 +902,8 @@ html:has(.app-shell--tech) { background: #1f2023; }
   font-weight: 700;
   text-shadow: 0 0 6px var(--success);
 }
+/* 上传结果错误态：红色描边 + 红字，不加打勾。 */
+.action-toast[data-variant="error"] { border-color: var(--danger-line); color: var(--danger-dark); }
 .toast-enter-active, .toast-leave-active { transition: opacity 220ms ease-out, transform 220ms ease-out; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(-.5rem); }
 .pagination {
@@ -1162,6 +1164,7 @@ html:has(.app-shell--tech) { background: #1f2023; }
   display: flex;
   align-items: center;
   justify-content: center;
+  margin-block-end: 1.25rem; /* 课程名与下方文件区拉开距离 */
 }
 .doc-course-title {
   font-size: var(--text-section);

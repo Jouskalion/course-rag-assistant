@@ -297,15 +297,30 @@ const selectedJob = computed(() => {
   if (!doc) return;
   return jobFor(doc, acceptances.value.find(item => item.document.id === doc.id));
 });
-const uploadStatuses = computed(() => Object.fromEntries(acceptances.value.map(accepted => {
-  const uploaded = accepted.document;
-  const latest = observed.get(uploaded.id) ?? uploaded;
-  const task = jobFor(latest, accepted);
-  return [latest.id, isImporting(latest) && task ? jobStatus[task.status] : documentLabel(latest)];
-})));
-
 // 左侧二级菜单栏底部的“上传课程资料”按钮：经由 UploadQueue 暴露的 openFilePicker 打开文件选择框。
 const uploadPanel = ref<InstanceType<typeof UploadQueue> | null>(null);
+
+// 上传批次不再有面板：监听批次完成（全部离开 selected/queued/uploading），
+// 用右上角弹窗提示结果并自动清批，避免残留批次阻塞下一次上传。
+const uploadBatch = computed(() => uploads.batches[courseId] ?? []);
+const uploadNotice = ref<{ text: string; ok: boolean } | null>(null);
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+function notifyUpload(text: string, ok: boolean) {
+  uploadNotice.value = { text, ok };
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { uploadNotice.value = null; }, 5000);
+}
+onScopeDispose(() => clearTimeout(noticeTimer));
+watch(uploadBatch, entries => {
+  if (!entries.length || entries.some(entry => ['selected', 'queued', 'uploading'].includes(entry.state))) return;
+  const failed = entries.filter(entry => entry.error);
+  if (failed.length) {
+    notifyUpload(`上传失败：${failed.map(entry => entry.name).join('、')}。${failed[0]?.error?.message ?? ''}`, false);
+  } else {
+    notifyUpload(`已上传 ${entries.length} 份资料，正在导入。`, true);
+  }
+  uploads.clearBatch(courseId, true);
+}, { deep: true });
 
 watch([selectedId, pageNumber, extractedPages], readPageText);
 watch(() => acceptances.value.map(item => item.document.id), (ids, previous) => {
@@ -342,8 +357,13 @@ function formatFileSize(bytes: number) {
 
 <template>
   <div class="documents-stack">
-    <UploadQueue ref="uploadPanel" :course-id="courseId" :import-statuses="uploadStatuses" :deleted-documents="deletedDocuments"
-      @inspect="selectDocument" />
+    <!-- 上传入口：只保留隐藏的文件输入框；选完文件自动上传，结果以右上角弹窗提示。 -->
+    <UploadQueue ref="uploadPanel" :course-id="courseId" @notify="notifyUpload" />
+    <transition name="toast">
+      <div v-if="uploadNotice" class="action-toast" :data-variant="uploadNotice.ok ? 'success' : 'error'" role="status">
+        <span v-if="uploadNotice.ok" class="action-toast-check" aria-hidden="true">✓</span>{{ uploadNotice.text }}
+      </div>
+    </transition>
     <p v-if="deleteNotice" class="notice" role="status">{{ deleteNotice }}</p>
     <RequestError v-if="discovery.error.value" :error="discovery.error.value"
       unavailable-message="资料列表接口尚未实现（HTTP 501），无法恢复其余分页的导入任务。">
