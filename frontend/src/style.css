@@ -1181,7 +1181,8 @@ html:has(.app-shell--tech) { background: #1f2023; }
   padding-block-start: 0;
 }
 .doc-tree, .doc-tree-files { margin: 0; padding: 0; list-style: none; }
-.doc-tree-files { padding-inline-start: 0; }
+/* 展开的资料列表相对课程项右缩进，体现层级关系。 */
+.doc-tree-files { padding-inline-start: 1.75rem; }
 /* 课程行：条目占满侧边栏整行（无左右内边距），右端是 ＋ 上传图标。 */
 .doc-tree-folder-row {
   display: flex;
@@ -1216,7 +1217,10 @@ html:has(.app-shell--tech) { background: #1f2023; }
   background: none;
   color: var(--muted);
   cursor: pointer;
+  /* 与资料项的 ⋯ 一致：悬停课程行时才出现。 */
+  opacity: 0;
 }
+.doc-tree-folder-row:hover .doc-tree-folder-add, .doc-tree-folder-add:focus-visible { opacity: 1; }
 .doc-tree-folder-add svg {
   width: 1.125rem;
   height: 1.125rem;
