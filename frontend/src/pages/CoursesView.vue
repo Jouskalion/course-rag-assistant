@@ -9,7 +9,7 @@ import { listConversations } from '../api/qa';
 import RequestError from '../components/RequestError.vue';
 import { useWorkspace } from '../stores/workspace';
 
-const pageSize = 20;
+const pageSize = 7;
 const localDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 const workspace = useWorkspace();
 
@@ -299,12 +299,20 @@ async function submit() {
         </div>
       </div>
     </div>
-    <nav v-if="lastPage > 1" class="pagination" aria-label="课程列表分页">
-      <button type="button" class="button button--small" :disabled="page <= 1"
-        @click="loadCourses(page - 1)">上一页</button>
-      <span>第 {{ page }} / {{ lastPage }} 页</span>
-      <button type="button" class="button button--small" :disabled="page >= lastPage"
-        @click="loadCourses(page + 1)">下一页</button>
+    <nav v-if="lastPage > 1" class="level-pager" aria-label="课程分页">
+      <button type="button" class="pager-arrow" :disabled="page <= 1" aria-label="上一页"
+        @click="loadCourses(page - 1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4L6 12l10 8z"/></svg>
+      </button>
+      <div class="pager-dots">
+        <button v-for="i in lastPage" :key="i" type="button" class="pager-dot"
+          :class="{ 'pager-dot--on': i === page }" :aria-label="`第 ${i} 页`"
+          @click="loadCourses(i)"></button>
+      </div>
+      <button type="button" class="pager-arrow" :disabled="page >= lastPage" aria-label="下一页"
+        @click="loadCourses(page + 1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l10 8-10 8z"/></svg>
+      </button>
     </nav>
   </template>
 

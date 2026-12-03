@@ -717,6 +717,42 @@ a { color: var(--accent); }
   color: #0b0b0e;
 }
 .level-diamond--add:disabled { opacity: .45; cursor: not-allowed; }
+/* 轮播式分页：左右三角形翻页按钮 + 一页一个圆点。 */
+.level-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+  margin-block-start: var(--space-md);
+}
+.pager-arrow {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #8f929a;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.pager-arrow svg { inline-size: 1.25rem; block-size: 1.25rem; fill: currentColor; }
+.pager-arrow:hover:not(:disabled) { background: rgb(255 255 255 / 8%); color: #ececf0; }
+.pager-arrow:disabled { opacity: .3; cursor: not-allowed; }
+.pager-dots { display: flex; align-items: center; gap: .5rem; }
+.pager-dot {
+  inline-size: .5rem;
+  block-size: .5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #4a4c52;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, transform 150ms ease-out;
+}
+.pager-dot:hover { background: #8f929a; }
+.pager-dot--on { background: #ececf0; transform: scale(1.25); }
 /* 课程信息展开区与关闭按钮。 */
 .course-detail-panel { position: relative; margin-block-start: var(--space-lg); }
 .detail-close {
