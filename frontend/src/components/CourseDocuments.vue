@@ -413,12 +413,9 @@ function formatFileSize(bytes: number) {
         </div>
       </aside>
 
-      <section class="panel" aria-labelledby="document-details-heading">
+      <section class="panel document-detail-panel" aria-labelledby="document-details-heading">
         <div class="panel-heading">
-          <h2 id="document-details-heading">资料详情</h2>
-          <button v-if="readable"
-            class="button button--small" type="button" :aria-expanded="showingPdf"
-            @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
+          <h2 id="document-details-heading">详情</h2>
         </div>
         <div v-if="!selectedId" class="empty-state">
           <h3>未选择资料</h3>
@@ -438,14 +435,16 @@ function formatFileSize(bytes: number) {
             :aria-busy="selectedAction?.phase === 'pending' || selectedAction?.phase === 'checking' || selectedAction?.phase === 'trackingCleanup'">
             <h4 id="document-actions-heading">资料操作</h4>
             <div v-if="readable || (cleanupFailed(document) && !cleanupTargets.has(document.id))" class="button-group">
+              <button v-if="readable" class="button button--small" type="button" :aria-expanded="showingPdf"
+                @click="showingPdf = !showingPdf">{{ showingPdf ? '关闭原文' : '查看原文' }}</button>
               <button v-if="document.status === 'ready'" class="button button--small" type="button" :disabled="disabledActions"
-                @click="runAction(document.enabled ? 'disable' : 'enable')">{{ document.enabled ? '停用资料' : '启用资料' }}</button>
+                @click="runAction(document.enabled ? 'disable' : 'enable')">{{ document.enabled ? '停用' : '启用' }}</button>
               <button v-if="canRetryImport(document)" class="button button--small" type="button" :disabled="disabledActions"
                 @click="runAction('retry')">重试导入</button>
               <button v-if="cleanupFailed(document) && !cleanupTargets.has(document.id)" class="button button--small"
                 type="button" :disabled="disabledActions" @click="runAction('cleanup')">重试清理</button>
               <button v-if="readable" class="button button--small button--danger-text" type="button" :disabled="disabledActions"
-                @click="confirmDelete">删除资料</button>
+                @click="confirmDelete">删除</button>
             </div>
             <p v-if="selectedAction?.phase === 'pending'" class="document-status-note" role="status">正在提交资料操作…</p>
             <p v-else-if="selectedAction?.phase === 'checking'" class="document-status-note" role="status">正在核对资料状态…</p>
