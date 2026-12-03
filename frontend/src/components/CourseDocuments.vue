@@ -359,9 +359,11 @@ function formatFileSize(bytes: number) {
     </RequestError>
 
     <div class="documents-layout">
-      <!-- 左侧二级菜单栏：顶部课程名+刷新图标；资料为小圆角长方形条目（文件名内嵌、
-           超长省略），整栏贴住视口底部并独立滚动；上传按钮固定在最底部。 -->
+      <!-- 左侧二级菜单栏（资料列表）：外层 aside 只在网格里占位，内容包在内层
+           fixed 容器中钉在视口上，不随页面垂直滚动条移动；顶部课程名置中+刷新图标，
+           右缘花边分隔，底部上传按钮固定（留一点底边距）。 -->
       <aside class="doc-sidebar" :aria-busy="list.pending.value">
+        <div class="doc-sidebar-inner">
         <div class="doc-sidebar-head">
           <h2 class="doc-course-title">{{ props.courseName }}</h2>
           <button class="doc-icon-button" type="button" title="刷新列表" aria-label="刷新列表"
@@ -398,6 +400,7 @@ function formatFileSize(bytes: number) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5M4 20h16" /></svg>
           上传课程资料
         </button>
+        </div>
       </aside>
 
       <section class="panel" aria-labelledby="document-details-heading">

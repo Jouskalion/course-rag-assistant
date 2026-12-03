@@ -1125,28 +1125,55 @@ html:has(.app-shell--tech) { background: #1f2023; }
 }
 
 .documents-stack, .documents-layout { display: grid; gap: var(--space-lg); }
-/* 左列为二级菜单栏（定宽），右列资料详情占满剩余空间。 */
-.documents-layout { grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr); align-items: start; }
+/* 左列为二级菜单栏（资料列表），右列资料详情占满剩余空间；列宽定死以便侧栏内层
+   fixed 容器精确对齐。 */
+.documents-layout { grid-template-columns: 21rem minmax(0, 1fr); align-items: start; }
+/* 资料页把内容整体向图标栏收拢，缩小一级菜单与资料列表之间的间距。 */
+.main-area:has(.doc-sidebar) { padding-inline-start: 1.5rem; }
 
-/* 资料页左侧二级菜单栏：与一级菜单（图标栏）一致，完全平铺不加框；
-   整栏贴住视口底部，资料条目独立滚动，上传按钮固定在最底部。 */
-.doc-sidebar {
-  position: sticky;
+/* 资料页左侧二级菜单栏（资料列表）：外层 aside 仅占位，内层 fixed 容器钉在视口上，
+   不随页面垂直滚动条移动；顶部课程名置中+刷新图标，右缘花边分隔，上传按钮固定底部。 */
+.doc-sidebar { min-width: 0; height: calc(100vh - 2.125rem); }
+.doc-sidebar-inner {
+  position: fixed;
   top: 2.125rem;
+  bottom: 0;
+  inset-inline-start: 5rem; /* 图标栏 3.5rem + 收拢后的内容左留白 1.5rem */
+  width: 21rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  height: calc(100vh - 2.125rem); /* 从内容顶边一直贴到视口最底 */
-  min-width: 0;
+  padding-block-end: .75rem;
+}
+/* 右缘花边：落在与详情面板之间的列间隙里的一列装饰圆点。 */
+.doc-sidebar-inner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: .75rem;
+  inset-inline-end: -1.25rem;
+  width: .5rem;
+  background-image: radial-gradient(circle at 50% 50%, var(--accent-line) 2.6px, transparent 3.1px);
+  background-size: .5rem .875rem;
+  background-repeat: repeat-y;
 }
 .doc-sidebar-head {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs);
+  justify-content: center;
 }
-.doc-course-title { font-size: var(--text-section); font-weight: 600; overflow-wrap: anywhere; }
+.doc-course-title {
+  font-size: var(--text-section);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 .doc-icon-button {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1179,11 +1206,11 @@ html:has(.app-shell--tech) { background: #1f2023; }
   gap: var(--space-sm);
   overflow-y: auto;
 }
-/* 资料条目：小圆角长方形，文件名内嵌（超长省略号），两列。 */
+/* 资料条目：小圆角长方形，文件名最多两行（超出省略号），左右间距拉开。 */
 .doc-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-xs);
+  gap: .75rem 1.25rem;
   align-content: start;
   margin: 0;
   padding: 0;
@@ -1193,10 +1220,10 @@ html:has(.app-shell--tech) { background: #1f2023; }
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 2.75rem;
+  min-height: 3.5rem;
   padding: .5rem .625rem;
   border: 0;
-  border-radius: .25rem;
+  border-radius: .375rem;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -1206,10 +1233,15 @@ html:has(.app-shell--tech) { background: #1f2023; }
 .doc-tile:hover:not(:disabled) { background: var(--surface-soft); }
 .doc-tile[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
 .doc-tile-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  font-size: var(--text-meta);
 }
+.doc-sidebar-empty { color: var(--muted); font-size: var(--text-status); }
 .doc-sidebar-empty { color: var(--muted); font-size: var(--text-status); }
 .doc-upload-button {
   display: flex;
@@ -1347,6 +1379,10 @@ html:has(.app-shell--tech) { background: #1f2023; }
 
 @media (max-width: 64rem) {
   .documents-layout { grid-template-columns: minmax(0, 1fr); }
+  /* 窄屏退回普通文档流，避免 fixed 侧栏与内容重叠。 */
+  .doc-sidebar { height: auto; }
+  .doc-sidebar-inner { position: static; width: auto; }
+  .doc-sidebar-inner::after { content: none; }
 }
 
 .chat-workspace, .chat-layout { display: grid; gap: var(--space-lg); }
