@@ -60,13 +60,17 @@ function submit() {
   <div class="retrieval-workspace">
     <section class="panel">
       <form class="retrieval-form" @submit.prevent="submit">
+        <!-- 居中的搜索胶囊条：placeholder 即“检索问题”，右侧蓝色放大镜按钮提交；超限时右上角弹窗。 -->
+        <div class="retrieval-searchbar">
+          <input v-model="query" class="retrieval-searchbar-input" type="text" placeholder="检索问题"
+            :aria-invalid="queryLength > 2000" aria-label="检索问题">
+          <button class="retrieval-searchbar-go" type="submit" aria-label="运行检索"
+            :title="running ? '检索中…' : mode === 'compare' ? '运行对比' : '运行检索'" :disabled="!canSearch">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
+          </button>
+        </div>
+        <p v-if="queryLength > 2000" class="chat-limit-toast chat-limit-toast--right" role="status">最多接收 2000 个字符输入</p>
         <fieldset class="retrieval-fields" :disabled="running">
-          <div class="retrieval-query">
-            <label for="retrieval-query">检索问题</label>
-            <textarea id="retrieval-query" v-model="query" class="chat-input" rows="3" placeholder="输入要在资料中检索的问题"
-              :aria-invalid="queryLength > 2000" aria-describedby="retrieval-length" />
-            <p id="retrieval-length" class="document-status-note" :class="{ 'field-error': queryLength > 2000 }">{{ queryLength }} / 2000</p>
-          </div>
           <div>
             <label for="retrieval-mode">检索策略</label>
             <select id="retrieval-mode" v-model="mode" class="chat-input">

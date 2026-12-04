@@ -12,7 +12,7 @@ const icons = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   document: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
-  search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+  search: '<rect x="4" y="9.5" width="6.5" height="10.5" rx="2" fill="currentColor" stroke="none"/><rect x="13.5" y="4" width="6.5" height="16" rx="2" fill="currentColor" stroke="none"/>',
 };
 const cards = computed<HomeCard[]>(() => [
   { key: 'courses', label: '课程', caption: `${courseTotal.value} 门课程`, icon: icons.folder, route: '/courses' },
