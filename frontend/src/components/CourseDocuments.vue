@@ -35,6 +35,8 @@ const pageNumber = ref(1);
 const selectedId = ref<string | null>(null);
 const deleteDialog = ref<HTMLDialogElement | null>(null);
 const deleteTarget = ref<Document | null>(null);
+// 右侧列表展开/收起（与问答页同款小箭头）；收起时详情区自动变宽占满。
+const sideCollapsed = ref(false);
 const deletedDocuments = computed(() => new Set([...observed.values()].filter(doc => doc.status === 'deleted').map(doc => doc.id)));
 
 // 课程树：外层为全部课程（文件夹），内层为各课程的 PDF 资料。
@@ -477,7 +479,7 @@ function formatFileSize(bytes: number) {
       <button type="button" class="button button--small" @click="cleanup.retry()">重新查询清理状态</button>
     </RequestError>
 
-    <div class="documents-layout">
+    <div class="documents-layout" :class="{ 'documents-layout--collapsed': sideCollapsed }">
       <!-- 左侧二级菜单栏（课程树）：外层是全部课程（文件夹+名称，可展开收起），
            内层是各课程的 PDF 资料；悬停文件项显示 ⋯，展开 查看原件/启用禁用/删除 菜单。
            内容包在内层 fixed 容器中钉在视口上，不随页面垂直滚动条移动。 -->
@@ -487,7 +489,8 @@ function formatFileSize(bytes: number) {
           <p v-if="treePending && !allCourses.length" class="panel-message" role="status">正在加载…</p>
           <p v-else-if="treeError" class="panel-message">{{ treeError.message }}</p>
           <ul v-else class="doc-tree">
-            <li v-for="group in courseTree" :key="group.course.id">
+            <li v-for="(group, groupIndex) in courseTree" :key="group.course.id"
+              :style="{ animationDelay: `${groupIndex * 90}ms` }">
               <div class="doc-tree-folder-row">
                 <button class="doc-tree-folder" type="button" :aria-expanded="expanded.has(group.course.id)"
                   @click="toggleExpand(group.course.id)">
@@ -506,7 +509,8 @@ function formatFileSize(bytes: number) {
                   @notify="showToast" />
               </div>
               <ul v-if="expanded.has(group.course.id)" class="doc-tree-files">
-                <li v-for="doc in group.docs" :key="doc.id">
+                <li v-for="(doc, fileIndex) in group.docs" :key="doc.id"
+                  :style="{ animationDelay: `${groupIndex * 90 + (fileIndex + 1) * 55}ms` }">
                   <div class="doc-tree-item" :class="{ 'doc-tree-item--selected': selectedId === doc.id }">
                     <button class="doc-tree-file" type="button" :title="doc.file_name"
                       @click="openTreeDocument(doc)">
@@ -530,6 +534,12 @@ function formatFileSize(bytes: number) {
           </ul>
         </div>
         </div>
+        <!-- 资料列表右缘中间的展开/收起小箭头（问答页同款：三角+一杠，金色发光）。 -->
+        <button class="chat-side-toggle doc-side-toggle" :class="{ 'chat-side-toggle--collapsed': sideCollapsed }"
+          type="button" :aria-label="sideCollapsed ? '展开资料列表' : '收起资料列表'"
+          :title="sideCollapsed ? '展开资料列表' : '收起资料列表'" @click="sideCollapsed = !sideCollapsed">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L7 12 L15 19 Z" /><rect x="18.5" y="4.5" width="2.5" height="15" rx="1.25" /></svg>
+        </button>
       </aside>
 
       <!-- ⋯ 操作菜单：固定定位挂在触发按钮右侧。 -->

@@ -1242,35 +1242,38 @@ html:has(.app-shell--tech) {
 
 .documents-stack, .documents-layout { display: grid; gap: var(--space-lg); }
 /* 左列为二级菜单栏（资料列表），右列资料详情占满剩余空间；列宽定死以便侧栏内层
-   fixed 容器精确对齐。 */
-.documents-layout { grid-template-columns: 21rem minmax(0, 1fr); align-items: start; }
+   fixed 容器精确对齐。列表收起时左列收窄为 0，详情区自动变宽占满。 */
+.documents-layout {
+  grid-template-columns: 21rem minmax(0, 1fr);
+  align-items: start;
+  transition: grid-template-columns 340ms cubic-bezier(.22, 1, .36, 1);
+}
+.documents-layout--collapsed { grid-template-columns: 0rem minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) { .documents-layout { transition: none; } }
 /* 资料页把内容整体向图标栏收拢，缩小一级菜单与资料列表之间的间距。 */
 .main-area:has(.doc-sidebar) { padding-inline-start: 1.5rem; }
 
 /* 资料页左侧二级菜单栏（资料列表）：外层 aside 仅占位，内层 fixed 容器钉在视口上，
    不随页面垂直滚动条移动；顶部课程名置中+刷新图标，右缘花边分隔，上传按钮固定底部。 */
-.doc-sidebar { min-width: 0; height: calc(100vh - 2.125rem); }
+.doc-sidebar { min-width: 0; height: calc(100vh - 1rem); }
 .doc-sidebar-inner {
   position: fixed;
-  top: 2.125rem;
+  top: 1rem; /* 顶部贴近视口上缘，减小第一个课程与顶部的间距 */
   bottom: 0;
   inset-inline-start: 3.5rem; /* 图标栏右缘：与可见侧栏面板左缘齐平，行背景才能贴边 */
-  width: 23rem; /* 3.5rem + 23rem = 26.5rem，右缘贴住白色分隔线 */
+  width: 23rem; /* 3.5rem + 23rem = 26.5rem，右缘贴住详情区 */
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
   padding-block-end: .75rem;
+  transition: transform 340ms cubic-bezier(.22, 1, .36, 1), opacity 280ms ease-out;
 }
-/* 右缘分隔：一条纯白粗直线，fixed 定位贯穿视口顶部到底部（不随滚动）。 */
-.doc-sidebar-inner::after {
-  content: "";
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  inset-inline-start: 26.5rem; /* 侧栏右缘 26rem 与详情面板之间列间隙的中点 */
-  width: 1px;
-  background: #ffffff;
-}
+/* 收起：整块滑到图标栏后面并淡出，网格列同时收窄为 0，详情区自动变宽。 */
+.documents-layout--collapsed .doc-sidebar-inner { transform: translateX(-110%); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .doc-sidebar-inner { transition: none; } }
+/* 进入资料页时：课程项与资料项自上而下依次旋转摆动一下（与问答页会话列表同款）。 */
+.doc-tree > li, .doc-tree-files > li { animation: chat-item-shake 560ms ease-in-out both; }
+@media (prefers-reduced-motion: reduce) { .doc-tree > li, .doc-tree-files > li { animation: none; } }
 /* 课程树：外层课程（文件夹）可展开收起，内层为该课程的 PDF 资料。 */
 .doc-tree-wrap {
   flex: 1;
@@ -1496,6 +1499,12 @@ html:has(.app-shell--tech) {
 .document-row .course-row-name { font-weight: 600; }
 .document-row .course-row-meta { font-weight: 500; }
 /* 资料详情面板：标题居中、去掉标题下与各分区之间的横线。 */
+/* 资料详情区：黑色背景占满视口高度（与问答页对话区一致）。
+   双类提升特异性压过 tech 主题透明面板。 */
+.panel.document-detail-panel {
+  background: #0b0c0e;
+  min-height: calc(100vh - 1rem);
+}
 .document-detail-panel .panel-heading { justify-content: center; border-block-end: 0; }
 .document-detail-panel .document-section { border-block-start: 0; }
 .document-overview h3, .document-section h4 { font-size: var(--text-section); font-weight: 500; }
@@ -1832,6 +1841,9 @@ html:has(.app-shell--tech) {
 .chat-side-toggle--collapsed svg { rotate: 180deg; }
 .chat-side-toggle:hover { filter: drop-shadow(0 0 11px rgb(255 210 74 / 95%)); }
 @media (prefers-reduced-motion: reduce) { .chat-side-toggle { transition: none; } }
+/* 资料页复用问答页的收起/展开小箭头：仅展开位右缘不同（侧栏宽 23rem）。 */
+.doc-side-toggle { left: calc(3.5rem + 23rem); }
+.doc-side-toggle.chat-side-toggle--collapsed { left: 3.5rem; translate: 0 -50%; }
 /* ⋯ 菜单各项的行内图标。 */
 .doc-tree-menu > button { display: flex; align-items: center; gap: .4375rem; }
 .doc-tree-menu > button svg {
