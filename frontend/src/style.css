@@ -1770,14 +1770,15 @@ html:has(.app-shell--tech) {
   flex-direction: column;
   gap: .125rem;
 }
-/* 进入对话页/切换课程/展开列表时：每个会话项从上到下依次轻微抖动一下
+/* 进入对话页/切换课程/展开列表时：每个会话项从上到下依次左右旋转摆动一下
    （列表 ul 带 :key 重新挂载触发动画，逐项 animationDelay 形成自上而下节奏）。 */
-.chat-session-list > li { animation: chat-item-shake 460ms ease-in-out both; }
+.chat-session-list > li { animation: chat-item-shake 560ms ease-in-out both; }
 @keyframes chat-item-shake {
-  0% { transform: translateY(0); }
-  30% { transform: translateY(-5px); }
-  60% { transform: translateY(4px); }
-  100% { transform: translateY(0); }
+  0% { rotate: 0deg; }
+  25% { rotate: 4deg; }
+  55% { rotate: -4deg; }
+  80% { rotate: 2deg; }
+  100% { rotate: 0deg; }
 }
 @media (prefers-reduced-motion: reduce) { .chat-session-list > li { animation: none; } }
 /* 会话列表右缘的展开/收起箭头：白色实心大三角，宽度=三角形本身。
