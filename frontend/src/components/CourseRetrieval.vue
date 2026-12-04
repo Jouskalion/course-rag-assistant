@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onScopeDispose, ref } from 'vue';
 import { listAllDocuments } from '../api/documents';
 import type { Document } from '../api/generated';
 import { useDocumentRead } from '../composables/useDocumentRead';
@@ -12,7 +12,7 @@ const documents = useDocumentRead<Document[]>();
 const { lastRun, running, run, cancel } = useRetrievalComparison();
 const maxDocuments = 100;
 const query = ref('');
-const topK = ref<number | string>(6);
+const topK = ref(6);
 const selected = ref<string[]>([]);
 const selectedIds = computed(() => new Set(selected.value));
 const eligible = computed(() => (documents.data.value ?? []).filter(item => item.status === 'ready' && item.enabled));
@@ -20,10 +20,9 @@ const eligibleIds = computed(() => new Set(eligible.value.map(item => item.id)))
 const unavailableCount = computed(() => selected.value.filter(id => !eligibleIds.value.has(id)).length);
 const documentNames = computed(() => new Map(documents.data.value?.map(item => [item.id, item.file_name])));
 const queryLength = computed(() => Array.from(query.value.trim()).length);
-const validTopK = computed(() => typeof topK.value === 'number' && Number.isInteger(topK.value) && topK.value >= 1 && topK.value <= 10);
 const canSearch = computed(() => !running.value && !!documents.data.value && !documents.pending.value && !documents.error.value
   && selected.value.length > 0 && selected.value.length <= maxDocuments && !unavailableCount.value
-  && queryLength.value >= 1 && queryLength.value <= 2000 && validTopK.value);
+  && queryLength.value >= 1 && queryLength.value <= 2000);
 
 function readDocuments() {
   if (running.value) return;
@@ -49,18 +48,39 @@ function selectAll() {
 }
 
 function submit() {
-  if (!canSearch.value || typeof topK.value !== 'number') return;
-  // 固定三策略并行对比，不再提供单策略选择。
+  if (!canSearch.value) return;
+  // 固定三策略并行对比；提交入口只有搜索条右侧的放大镜按钮。
   void run({ knowledge_base_id: courseId, document_ids: selected.value, query: query.value.trim(), top_k: topK.value },
     searchStrategies);
 }
 
-// 步进器上下箭头：在 1–10 内加减 1；未输入时先落回默认 6。
+// 步进器上下箭头：在 1–10 内加减 1；数字本身不可直接输入。
 function stepTopK(delta: number) {
   if (running.value) return;
-  const current = typeof topK.value === 'number' && Number.isInteger(topK.value) ? topK.value : 6;
-  topK.value = Math.min(10, Math.max(1, current + delta));
+  topK.value = Math.min(10, Math.max(1, topK.value + delta));
 }
+
+// 资料范围下拉菜单：挂在触发按钮下方、右缘对齐，点外部关闭。
+const scopeMenu = ref<{ right: number; top: number } | null>(null);
+
+function toggleScopeMenu(event: MouseEvent) {
+  if (scopeMenu.value) {
+    scopeMenu.value = null;
+    return;
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  scopeMenu.value = { right: window.innerWidth - rect.right, top: rect.bottom + 8 };
+}
+
+function onGlobalPointerDown(event: PointerEvent) {
+  const target = event.target as HTMLElement;
+  if (scopeMenu.value && !target.closest('.retrieval-scope-menu') && !target.closest('.retrieval-scope-trigger')) {
+    scopeMenu.value = null;
+  }
+}
+
+onScopeDispose(() => window.document.removeEventListener('pointerdown', onGlobalPointerDown, true));
+window.document.addEventListener('pointerdown', onGlobalPointerDown, true);
 </script>
 
 <template>
@@ -78,61 +98,71 @@ function stepTopK(delta: number) {
         </div>
         <p v-if="queryLength > 2000" class="chat-limit-toast chat-limit-toast--right" role="status">最多接收 2000 个字符输入</p>
         <fieldset class="retrieval-fields" :disabled="running">
-          <!-- 设置行：左边设置项名，右边数字步进器（数字 + 上下箭头），参考系统设置样式。 -->
-          <div class="retrieval-topk-row">
-            <label for="retrieval-top-k">结果条数</label>
-            <div class="retrieval-topk-stepper">
-              <input id="retrieval-top-k" v-model.number="topK" class="retrieval-topk-input" type="number" min="1" max="10" step="1"
-                :aria-invalid="!validTopK">
-              <div class="retrieval-topk-arrows">
-                <button type="button" class="retrieval-topk-arrow" aria-label="增加" @click="stepTopK(1)">
-                  <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M4 0l4 5H0z" /></svg>
-                </button>
-                <button type="button" class="retrieval-topk-arrow" aria-label="减少" @click="stepTopK(-1)">
-                  <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M4 5L0 0h8z" /></svg>
-                </button>
-              </div>
+          <!-- 设置行：左侧彩色段放设置项名，分割点略偏右；右侧浅色段放值。
+               结果条数：数字左右各一个上下箭头，数字不可直接输入。 -->
+          <div class="retrieval-setting-row">
+            <div class="retrieval-row-name">结果条数</div>
+            <div class="retrieval-row-value">
+              <button type="button" class="retrieval-topk-arrow" aria-label="增加" @click="stepTopK(1)">
+                <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M4 0l4 5H0z" /></svg>
+              </button>
+              <span class="retrieval-topk-value">{{ topK }}</span>
+              <button type="button" class="retrieval-topk-arrow" aria-label="减少" @click="stepTopK(-1)">
+                <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M4 5L0 0h8z" /></svg>
+              </button>
+            </div>
+          </div>
+          <!-- 资料范围：右侧是下拉触发按钮，展开勾选全部需要应用的资料。 -->
+          <div class="retrieval-setting-row">
+            <div class="retrieval-row-name">资料范围</div>
+            <div class="retrieval-row-value">
+              <button type="button" class="retrieval-scope-trigger" aria-haspopup="menu" :aria-expanded="!!scopeMenu"
+                @click.stop="toggleScopeMenu($event)">
+                已选 {{ selected.length }} 份
+                <svg viewBox="0 0 12 7" aria-hidden="true"><path d="M1 1l5 5 5-5" /></svg>
+              </button>
             </div>
           </div>
         </fieldset>
-
-        <fieldset class="chat-fieldset retrieval-scope" :disabled="running || documents.pending.value">
-          <legend>资料范围（已选 {{ selected.length }} 份，最多 {{ maxDocuments }} 份）</legend>
-          <p v-if="documents.pending.value" class="document-status-note" role="status">正在读取课程资料…</p>
-          <RequestError v-else-if="documents.error.value" :error="documents.error.value"
-            unavailable-message="资料列表接口尚未实现（HTTP 501）。" />
-          <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请在资料页完成导入并启用。</p>
-          <template v-else>
-            <div class="button-group">
-              <button v-if="eligible.length <= maxDocuments" class="button button--small" type="button" @click="selectAll">选择全部可用资料</button>
-              <button class="button button--small" type="button" :disabled="!selected.length" @click="selected = []">清空选择</button>
-              <button v-if="unavailableCount" class="button button--small" type="button"
-                @click="selected = selected.filter(id => eligibleIds.has(id))">移除不可用资料</button>
-            </div>
-            <p v-if="eligible.length > maxDocuments" class="document-status-note">有 {{ eligible.length }} 份可用资料，请选择本次要检索的资料。</p>
-            <div class="retrieval-document-picks">
-              <label v-for="item in eligible" :key="item.id" class="chat-choice">
-                <input type="checkbox" :checked="selectedIds.has(item.id)" :disabled="!selectedIds.has(item.id) && selected.length >= maxDocuments"
-                  @change="toggle(item.id, $event)">
-                <span>{{ item.file_name }}</span>
-              </label>
-            </div>
-          </template>
-          <p v-if="unavailableCount && !documents.pending.value && !documents.error.value" class="field-error" role="status">
-            已选资料有 {{ unavailableCount }} 份当前不可检索，请调整范围。
-          </p>
-        </fieldset>
-
-        <div class="retrieval-actions">
+        <p v-if="documents.pending.value" class="document-status-note" role="status">正在读取课程资料…</p>
+        <RequestError v-else-if="documents.error.value" :error="documents.error.value"
+          unavailable-message="资料列表接口尚未实现（HTTP 501）。">
+          <button class="button button--small" type="button" @click="readDocuments">重新读取资料</button>
+        </RequestError>
+        <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请在资料页完成导入并启用。</p>
+        <p v-if="unavailableCount && !documents.pending.value && !documents.error.value" class="field-error" role="status">
+          已选资料有 {{ unavailableCount }} 份当前不可检索，请调整范围。
+        </p>
+        <!-- 仅在检索进行中显示“停止等待”；空闲时不占用版面。 -->
+        <div v-if="running" class="retrieval-actions">
           <div class="button-group">
-            <button v-if="running" class="button" type="button" @click="cancel">停止等待</button>
-            <button class="button button--primary" type="submit" :disabled="!canSearch">
-              {{ running ? '检索中…' : '运行对比' }}
-            </button>
+            <button class="button" type="button" @click="cancel">停止等待</button>
           </div>
         </div>
       </form>
     </section>
+
+    <!-- 资料范围下拉菜单：列出全部可检索资料，勾选即应用；顶部提供全选/清空。 -->
+    <Teleport to="body">
+      <div v-if="scopeMenu" class="doc-tree-menu retrieval-scope-menu" role="menu" aria-label="选择资料"
+        :style="{ right: `${scopeMenu.right}px`, top: `${scopeMenu.top}px` }">
+        <div class="retrieval-scope-menu-head">
+          <button type="button" class="button button--small" :disabled="running || documents.pending.value || !eligible.length"
+            @click="selectAll">全选</button>
+          <button type="button" class="button button--small" :disabled="!selected.length" @click="selected = []">清空</button>
+        </div>
+        <p v-if="documents.pending.value" class="chat-course-note" role="status">正在读取课程资料…</p>
+        <p v-else-if="documents.error.value" class="chat-course-note">资料列表读取失败。</p>
+        <p v-else-if="!eligible.length" class="chat-course-note">本课程暂无可检索资料。</p>
+        <div v-else class="retrieval-scope-options">
+          <label v-for="item in eligible" :key="item.id" class="chat-choice">
+            <input type="checkbox" :checked="selectedIds.has(item.id)"
+              :disabled="!selectedIds.has(item.id) && selected.length >= maxDocuments" @change="toggle(item.id, $event)">
+            <span :title="item.file_name">{{ item.file_name }}</span>
+          </label>
+        </div>
+      </div>
+    </Teleport>
     <RetrievalResults v-if="lastRun" :comparison="lastRun" :running="running" :document-names="documentNames" />
   </div>
 </template>
