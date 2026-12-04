@@ -2186,9 +2186,9 @@ textarea.chat-input { resize: vertical; }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-sm);
+  gap: .875rem;
   min-width: 0;
-  margin: 0;
+  margin-block-start: 1.5rem;
   padding: 0;
   border: 0;
 }
@@ -2201,15 +2201,27 @@ textarea.chat-input { resize: vertical; }
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
+  isolation: isolate;
+  background: var(--surface-muted);
 }
 .retrieval-row-name {
   flex: 0 0 55%;
+  position: relative;
   display: flex;
   align-items: center;
   padding-inline: .875rem;
-  background: #17418f;
-  color: #ffffff;
+  color: #1c1c20;
   font-weight: 500;
+}
+/* 浅灰底放在伪元素上并 skewX 拉斜右缘形成斜线分界；
+   z-index:-1 让它垫在文字下方；左缘超出圆角行由 overflow:hidden 裁掉。 */
+.retrieval-row-name::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -0.875rem 0 -1.75rem;
+  background: #dcdce0;
+  transform: skewX(-12deg);
 }
 .retrieval-row-value {
   flex: 1;
@@ -2218,9 +2230,9 @@ textarea.chat-input { resize: vertical; }
   justify-content: center;
   gap: .5rem;
   border: 0;
-  background: var(--surface-muted);
   color: var(--ink);
 }
+.retrieval-row-value--end { justify-content: flex-end; padding-inline-end: .875rem; }
 .retrieval-topk-arrow {
   display: grid;
   place-items: center;
@@ -2247,20 +2259,21 @@ textarea.chat-input { resize: vertical; }
   display: inline-flex;
   align-items: center;
   gap: .5rem;
-  padding: .4rem .875rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: #26262b;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
   font: inherit;
   cursor: pointer;
-  transition: background 150ms ease-out;
+  transition: color 150ms ease-out;
 }
-.retrieval-scope-trigger:hover { background: #2e2e34; }
+.retrieval-scope-trigger:hover { color: var(--accent-dark); }
+.retrieval-scope-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .retrieval-scope-trigger svg { width: .625rem; height: .375rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-/* 资料范围下拉菜单：全选/清空头部 + 独立滚动的勾选清单。 */
-.retrieval-scope-menu { width: min(24rem, calc(100vw - 2rem)); }
-.retrieval-scope-menu-head { display: flex; justify-content: flex-end; gap: .5rem; padding: .375rem .5rem; border-block-end: 1px solid var(--line); }
+/* 资料范围下拉菜单：宽度与设置项一致（由组件内联给定），全选为勾选项。 */
+.retrieval-scope-all { border-block-end: 1px solid var(--line); padding-block-end: .375rem; margin-block-end: .25rem; font-weight: 500; }
 .retrieval-scope-options {
   display: grid;
   gap: .125rem;

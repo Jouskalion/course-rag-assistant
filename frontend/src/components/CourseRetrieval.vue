@@ -41,10 +41,13 @@ function toggle(id: string, event: Event) {
   selected.value = input.checked ? [...selectedIds.value, id] : selected.value.filter(item => item !== id);
 }
 
-function selectAll() {
-  if (!running.value && !documents.pending.value && !documents.error.value && eligible.value.length <= maxDocuments) {
-    selected.value = eligible.value.map(item => item.id);
-  }
+// 全选是清单里第一个勾选项：勾上=全选，取消=清空。
+const allSelected = computed(() => eligible.value.length > 0 && eligible.value.every(item => selectedIds.value.has(item.id)));
+
+function toggleSelectAll() {
+  if (running.value || documents.pending.value || documents.error.value || !eligible.value.length
+    || eligible.value.length > maxDocuments) return;
+  selected.value = allSelected.value ? [] : eligible.value.map(item => item.id);
 }
 
 function submit() {
@@ -60,16 +63,17 @@ function stepTopK(delta: number) {
   topK.value = Math.min(10, Math.max(1, topK.value + delta));
 }
 
-// 资料范围下拉菜单：挂在触发按钮下方、右缘对齐，点外部关闭。
-const scopeMenu = ref<{ right: number; top: number } | null>(null);
+// 资料范围下拉菜单：挂在设置行正下方、宽度与设置行一致，点外部关闭。
+const scopeMenu = ref<{ left: number; top: number; width: number } | null>(null);
 
 function toggleScopeMenu(event: MouseEvent) {
   if (scopeMenu.value) {
     scopeMenu.value = null;
     return;
   }
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  scopeMenu.value = { right: window.innerWidth - rect.right, top: rect.bottom + 8 };
+  const row = (event.currentTarget as HTMLElement).closest('.retrieval-setting-row');
+  const rect = (row ?? (event.currentTarget as HTMLElement)).getBoundingClientRect();
+  scopeMenu.value = { left: rect.left, top: rect.bottom + 8, width: rect.width };
 }
 
 function onGlobalPointerDown(event: PointerEvent) {
@@ -112,13 +116,13 @@ window.document.addEventListener('pointerdown', onGlobalPointerDown, true);
               </button>
             </div>
           </div>
-          <!-- 资料范围：右侧是下拉触发按钮，展开勾选全部需要应用的资料。 -->
+          <!-- 资料范围：右侧无框文字“已选 N 份”+箭头靠最右，点开下拉菜单。 -->
           <div class="retrieval-setting-row">
             <div class="retrieval-row-name">资料范围</div>
-            <div class="retrieval-row-value">
+            <div class="retrieval-row-value retrieval-row-value--end">
               <button type="button" class="retrieval-scope-trigger" aria-haspopup="menu" :aria-expanded="!!scopeMenu"
                 @click.stop="toggleScopeMenu($event)">
-                已选 {{ selected.length }} 份
+                <span class="retrieval-scope-label">已选 {{ selected.length }} 份</span>
                 <svg viewBox="0 0 12 7" aria-hidden="true"><path d="M1 1l5 5 5-5" /></svg>
               </button>
             </div>
@@ -142,19 +146,19 @@ window.document.addEventListener('pointerdown', onGlobalPointerDown, true);
       </form>
     </section>
 
-    <!-- 资料范围下拉菜单：列出全部可检索资料，勾选即应用；顶部提供全选/清空。 -->
+    <!-- 资料范围下拉菜单：宽度与设置行一致；全选为清单第一个勾选项。 -->
     <Teleport to="body">
       <div v-if="scopeMenu" class="doc-tree-menu retrieval-scope-menu" role="menu" aria-label="选择资料"
-        :style="{ right: `${scopeMenu.right}px`, top: `${scopeMenu.top}px` }">
-        <div class="retrieval-scope-menu-head">
-          <button type="button" class="button button--small" :disabled="running || documents.pending.value || !eligible.length"
-            @click="selectAll">全选</button>
-          <button type="button" class="button button--small" :disabled="!selected.length" @click="selected = []">清空</button>
-        </div>
-        <p v-if="documents.pending.value" class="chat-course-note" role="status">正在读取课程资料…</p>
-        <p v-else-if="documents.error.value" class="chat-course-note">资料列表读取失败。</p>
-        <p v-else-if="!eligible.length" class="chat-course-note">本课程暂无可检索资料。</p>
+        :style="{ left: `${scopeMenu.left}px`, top: `${scopeMenu.top}px`, width: `${scopeMenu.width}px` }">
+        <div v-if="documents.pending.value" class="chat-course-note" role="status">正在读取课程资料…</div>
+        <div v-else-if="documents.error.value" class="chat-course-note">资料列表读取失败。</div>
+        <div v-else-if="!eligible.length" class="chat-course-note">本课程暂无可检索资料。</div>
         <div v-else class="retrieval-scope-options">
+          <label class="chat-choice retrieval-scope-all">
+            <input type="checkbox" :checked="allSelected"
+              :disabled="running || documents.pending.value || eligible.length > maxDocuments" @change="toggleSelectAll">
+            <span>全选</span>
+          </label>
           <label v-for="item in eligible" :key="item.id" class="chat-choice">
             <input type="checkbox" :checked="selectedIds.has(item.id)"
               :disabled="!selectedIds.has(item.id) && selected.length >= maxDocuments" @change="toggle(item.id, $event)">
