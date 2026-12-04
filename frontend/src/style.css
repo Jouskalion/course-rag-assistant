@@ -208,6 +208,10 @@ html:has(.app-shell--tech) {
 .icon-rail a:hover { background: var(--surface-muted); color: var(--ink); }
 .icon-rail nav { position: relative; display: flex; flex-direction: column; gap: .5rem; }
 .icon-rail a.router-link-exact-active { color: var(--muted); }
+/* 当前页图标荧光发光效果。 */
+.icon-rail a.router-link-exact-active svg {
+  filter: drop-shadow(0 0 4px rgb(255 255 255 / 55%)) drop-shadow(0 0 10px rgb(255 255 255 / 30%));
+}
 /* 高亮底框改为独立滑块，切换页面时平滑滑到对应图标；当前页用灰色而非蓝色。 */
 .rail-indicator {
   position: absolute;
@@ -376,10 +380,12 @@ html:has(.app-shell--tech) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(.5rem, 1.2vw, 1rem);
   margin: 0;
-  /* 底部留出固定时间数字的空间，避免与右下角重叠。 */
-  padding: .75rem 0 3.25rem;
+  padding: .75rem 0 1.5rem;
   list-style: none;
 }
+/* 四张卡片等高：li 作弹性容器让 a（内容高度不同，课程卡多一行小字）拉伸填满。 */
+.tech-cards li { display: flex; }
+.tech-card { flex: 1; }
 /* 卡片排保持静止对齐：漂浮动画、悬停上浮、鼠标倾斜都会让卡片偏离行基线，
    与"向两侧扩展连成一体"的效果冲突，已移除。 */
 .tech-card {
@@ -644,17 +650,22 @@ html:has(.app-shell--tech) {
   flex: none;
   transform: translateY(var(--lift, 0rem));
 }
-/* 当前选中课程的菱形：黄色描边发光 + 菱形下方一枚向上的宽箭头。 */
+/* 当前选中课程的菱形：黄色描边发光 + 菱形下方一枚持续上下浮动的宽箭头。 */
 .level-node--selected::before {
   content: "";
   position: absolute;
   left: 50%;
   bottom: -3.4rem;
-  transform: translateX(-50%);
   border-inline: 1.05rem solid transparent;
   border-block-end: 1.3rem solid #ffd24a;
   filter: drop-shadow(0 0 6px rgb(255 210 74 / 45%));
+  animation: level-pointer-bob 1.6s ease-in-out infinite;
 }
+@keyframes level-pointer-bob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -.45rem); }
+}
+@media (prefers-reduced-motion: reduce) { .level-node--selected::before { animation: none; } }
 /* 风铃摇晃层：菱形连同吊线一起绕悬挂点（自身顶部）左右摆动后回原位。 */
 .level-chime {
   position: relative;
@@ -1526,7 +1537,7 @@ html:has(.app-shell--tech) {
 /* 对话页贴边：去掉 main-area 的左内边距，侧栏面板左缘正好齐平图标栏右缘（3.5rem），
    会话条目才能占满从图标栏边开始的整行。仅桌面端（图标栏在左侧）生效。 */
 @media (min-width: 640px) {
-  .main-area:has(.chat-layout) { padding-inline-start: 0; }
+  .main-area:has(.chat-layout) { padding-inline-start: 0; padding-block-end: 0; }
 }
 /* 对话页侧栏（截图风格）：顶部整行圆角胶囊“开启新对话”，下方纯文本会话列表。
    侧栏左右内边距去掉，让按钮和会话条目占满整行；内部元素自带边距。 */
@@ -1666,17 +1677,25 @@ html:has(.app-shell--tech) {
   flex-direction: column;
   gap: .125rem;
 }
-/* 进入对话页/切换课程时，整列会话项上方扫过一道柔光。 */
+/* 进入对话页/切换课程时，一道彩虹色光幕自上而下扫过整列会话项。 */
 .chat-session-list::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(105deg, transparent 32%, rgb(255 210 74 / 10%) 44%, rgb(255 255 255 / 16%) 50%, rgb(255 210 74 / 10%) 56%, transparent 68%);
-  transform: translateX(-130%);
-  animation: chat-sweep 1.1s ease-out .1s 1 both;
+  background: linear-gradient(180deg,
+    transparent 0%,
+    rgb(255 96 96 / 16%) 16%,
+    rgb(255 168 64 / 16%) 30%,
+    rgb(255 226 88 / 20%) 44%,
+    rgb(120 235 150 / 16%) 58%,
+    rgb(96 188 255 / 16%) 72%,
+    rgb(178 128 255 / 16%) 86%,
+    transparent 100%);
+  transform: translateY(-110%);
+  animation: chat-sweep 1.5s ease-in-out .1s 1 both;
 }
-@keyframes chat-sweep { to { transform: translateX(130%); } }
+@keyframes chat-sweep { to { transform: translateY(110%); } }
 @media (prefers-reduced-motion: reduce) { .chat-session-list::after { animation: none; content: none; } }
 /* 会话列表右缘中间的展开/收起箭头：半搭在列表边线上，收起时移到图标栏右缘。 */
 .chat-side-toggle {
@@ -1782,7 +1801,7 @@ html:has(.app-shell--tech) {
 .panel.chat-conversation {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 5.625rem); /* 100vh - main-area 顶部 2.125rem - 底部 3.5rem */
+  height: calc(100vh - 2.125rem); /* 顶到视口底部，让输入区贴住底边 */
   overflow: hidden;
   background: #1f2023;
 }
@@ -1825,6 +1844,31 @@ html:has(.app-shell--tech) {
 .chat-titlebar-icon:hover:not(:disabled) { color: #ffd24a; background: rgb(255 210 74 / 12%); }
 .chat-titlebar-icon:disabled { opacity: .4; cursor: not-allowed; }
 .chat-titlebar-gear { position: absolute; inset-inline-end: .75rem; }
+/* 空会话欢迎态：垂直水平居中的笑脸 + 欢迎语。 */
+.chat-empty {
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: .75rem;
+  color: var(--muted);
+}
+.chat-empty-face { font-size: 3.25rem; line-height: 1; filter: grayscale(.15); }
+.chat-empty-line { margin: 0; font-size: var(--text-section); color: var(--ink); }
+/* 字数超限错误：左上角弹出提示。 */
+.chat-limit-toast {
+  position: fixed;
+  top: 1rem;
+  left: 4.25rem;
+  z-index: 90;
+  margin: 0;
+  padding: .5rem .875rem;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-control);
+  background: var(--danger-soft);
+  color: var(--danger-dark);
+  font-size: var(--text-status);
+  box-shadow: var(--shadow-dialog);
+}
 /* 对话区：聊天软件式消息流，垂直滚动。 */
 .chat-thread {
   flex: 1;

@@ -304,7 +304,11 @@ function onEditorEnter(event: KeyboardEvent) {
         <p v-if="unavailable.length" class="request-error" role="status">固定范围有 {{ unavailable.length }} 份资料不可检索。需要变更资料范围才能继续提问，历史回答仍可查看。</p>
         <p v-if="history.pending.value && !history.data.value" class="document-status-note" role="status">正在读取问答记录…</p>
         <RequestError v-else-if="history.error.value" :error="history.error.value" unavailable-message="问答历史接口尚未实现（HTTP 501）。" />
-        <p v-else-if="!visibleTurns.length && !history.pending.value" class="document-status-note">还没有问答记录，可在下方输入问题。</p>
+        <!-- 空会话欢迎态：垂直水平居中，黑色背景上的笑脸 + 欢迎语。 -->
+        <div v-else-if="!visibleTurns.length && !history.pending.value" class="chat-empty">
+          <span class="chat-empty-face" aria-hidden="true">😊</span>
+          <p class="chat-empty-line">你好，欢迎向我提问</p>
+        </div>
         <ol v-if="visibleTurns.length" class="chat-turns">
           <li v-for="turn in visibleTurns" :key="turn.id">
             <AnswerBlock :turn="turn" :feedback="feedbacks.get(turn.id) ?? null" :can-retry="canAsk"
@@ -347,7 +351,7 @@ function onEditorEnter(event: KeyboardEvent) {
         <p v-else-if="write?.phase === 'released'" class="document-status-note" role="status">本地提交锁已解除。再次提交相同操作会沿用原请求编号。</p>
         <div class="chat-composer-box">
           <textarea id="chat-question" v-model="question" class="chat-editor" rows="1" placeholder="输入问题，Enter 发送"
-            :readonly="submitting" :aria-invalid="questionLength > 2000" aria-describedby="chat-question-length"
+            :readonly="submitting" :aria-invalid="questionLength > 2000"
             @keydown.enter.exact.prevent="onEditorEnter" />
           <button class="chat-send" type="submit" aria-label="发送问题"
             :disabled="!canAsk || !questionLength || questionLength > 2000">
@@ -355,12 +359,13 @@ function onEditorEnter(event: KeyboardEvent) {
           </button>
         </div>
         <div class="chat-composer-meta">
-          <p id="chat-question-length" class="document-status-note" :class="{ 'field-error': questionLength > 2000 }">{{ questionLength }} / 2000</p>
           <p v-if="write?.phase === 'pending'" class="document-status-note" role="status">正在提交问答…</p>
           <p v-else-if="activeId" class="document-status-note" role="status">当前会话有一条问答正在处理。</p>
         </div>
       </form>
     </template>
+    <!-- 字数超限时左上角弹出的错误提示。 -->
+    <p v-if="questionLength > 2000" class="chat-limit-toast" role="alert">最多接收 2000 个字符输入</p>
   </section>
   <CitationCard v-if="selectedCitation" :key="`${selectedCitation.turnId}-${selectedCitation.citation.citation_id}`"
     :turn-id="selectedCitation.turnId" :conversation-id="conversationId" :citation="selectedCitation.citation"
