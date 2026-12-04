@@ -9,6 +9,7 @@ const sections = [
   { path: '/documents', label: '资料', icon: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>' },
   { path: '/chat', label: '问答', icon: '<path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-3.7-.9L3 21l1.9-5.8a8.38 8.38 0 0 1-.9-3.7 8.5 8.5 0 0 1 8.5-8.5 8.38 8.38 0 0 1 8.5 8.5z" fill="#ffffff" stroke="#ffffff"/><circle cx="8.3" cy="11.5" r="1.4" fill="#1f2023" stroke="none"/><circle cx="12.5" cy="11.5" r="1.4" fill="#1f2023" stroke="none"/><circle cx="16.7" cy="11.5" r="1.4" fill="#1f2023" stroke="none"/>' },
   { path: '/retrieval', label: '策略', icon: '<rect x="4" y="9.5" width="6.5" height="10.5" rx="2" fill="currentColor" stroke="none"/><rect x="13.5" y="4" width="6.5" height="16" rx="2" fill="currentColor" stroke="none"/>' },
+  { path: '/guide', label: '教学', icon: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.1a2.7 2.7 0 1 1 3.7 2.5c-.9.4-1.1 1-1.1 1.9v.7"/><circle cx="12" cy="17.2" r="1.1" fill="currentColor" stroke="none"/>' },
 ];
 
 // 图标栏滑动指示块：随当前路由平滑移动到对应图标。
