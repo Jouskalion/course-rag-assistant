@@ -8,10 +8,19 @@
   src: url("./assets/fonts/dinglieciweifont20250217-2.ttf") format("truetype");
   font-display: swap;
 }
+/* 数字专用字体：只覆盖 0-9（unicode-range），全站数字用更粗的无衬线西文字体渲染，
+   其余字符（中文、英文、标点）正常回退到各字体栈，观感不受影响。 */
+@font-face {
+  font-family: "DigitsBold";
+  src: local("Segoe UI Bold"), local("Helvetica Neue Bold"), local("Arial Bold"), local("Microsoft YaHei Bold");
+  font-weight: 1 999;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
 
 :root {
-  --font-ui: "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
-  --font-display: "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
+  --font-ui: "DigitsBold", "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
+  --font-display: "DigitsBold", "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
   --text-page-title: clamp(2rem, 2vw + .5rem, 2.25rem);
   --text-home-title: clamp(2.25rem, 4vw, 2.875rem);
   --text-brand: 1.3125rem;
@@ -329,7 +338,7 @@ html:has(.app-shell--tech) {
 
 /* 首页科技风首屏：欢迎标题、斜切快捷卡片、城市剪影与数码管数据条。 */
 .tech-hero {
-  --font-tech: "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-tech: "DigitsBold", "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   position: relative;
   isolation: isolate;
@@ -1533,10 +1542,10 @@ html:has(.app-shell--tech) {
 }
 
 .chat-workspace { display: grid; gap: var(--space-lg); }
-/* 对话页布局：侧栏 13rem 列 + 内容区占满剩余。收起时列宽动画到 0，内容区自动变宽。 */
+/* 对话页布局：侧栏 14rem 列 + 内容区占满剩余。收起时列宽动画到 0，内容区自动变宽。 */
 .chat-layout {
   display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
+  grid-template-columns: 14rem minmax(0, 1fr);
   align-items: start;
   transition: grid-template-columns 340ms cubic-bezier(.22, 1, .36, 1);
 }
@@ -1549,19 +1558,20 @@ html:has(.app-shell--tech) {
 }
 /* 对话页侧栏（截图风格）：顶部整行圆角胶囊“开启新对话”，下方纯文本会话列表。
    侧栏左右内边距去掉，让按钮和会话条目占满整行；内部元素自带边距。 */
-/* 侧栏占位（13rem 网格列）；内层固定钉在视口上（图标栏右缘起、贴顶贴底），
-   不随页面垂直滚动；会话列表在 .chat-side-body 内有自己独立的垂直滚动条。 */
+/* 侧栏占位（14rem 网格列）；内层固定钉在视口上（图标栏右缘起、贴顶贴底），
+   不随页面垂直滚动；会话列表在 .chat-side-body 内有自己独立的垂直滚动条。
+   顶部 1.25rem 内边距让课程名栏不要太贴顶。 */
 .chat-side-slot { min-width: 0; }
 .chat-side {
   position: fixed;
   top: 0;
   bottom: 0;
   inset-inline-start: 3.5rem;
-  width: 13rem;
+  width: 14rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  padding: .5rem 0 .625rem;
+  padding: 1.25rem 0 .625rem;
   overflow: hidden;
   transition: transform 340ms cubic-bezier(.22, 1, .36, 1), opacity 280ms ease-out;
 }
@@ -1709,18 +1719,18 @@ html:has(.app-shell--tech) {
 }
 @keyframes chat-sweep { to { transform: translateY(110%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .chat-session-list::after { animation: none; content: none; } }
-/* 会话列表右缘中间的展开/收起箭头：白色实心三角骑在列表右边缘线上（半内半外），无底框；
-   收起时随列宽动画一起滑到图标栏右缘并翻转。 */
+/* 会话列表右缘中间的展开/收起箭头：白色实心三角，完全贴在列表右边缘外侧（按钮左缘=列表右缘），
+   无底框；收起时随列宽动画一起滑到图标栏右缘并翻转。 */
 .chat-side-toggle {
   position: fixed;
   top: 50%;
-  left: calc(3.5rem + 13rem - .875rem);
+  left: calc(3.5rem + 14rem);
   translate: 0 -50%;
   z-index: 55;
   display: grid;
   place-items: center;
-  width: 1.75rem;
-  height: 3.75rem;
+  width: 2.125rem;
+  height: 4.25rem;
   padding: 0;
   border: 0;
   background: none;
@@ -1730,13 +1740,13 @@ html:has(.app-shell--tech) {
   transition: left 340ms cubic-bezier(.22, 1, .36, 1), color 150ms ease-out;
 }
 .chat-side-toggle svg {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1.25rem;
+  height: 1.25rem;
   fill: currentColor;
   stroke: none;
   transition: rotate 240ms ease;
 }
-.chat-side-toggle--collapsed { left: calc(3.5rem - .875rem); }
+.chat-side-toggle--collapsed { left: 3.5rem; }
 .chat-side-toggle--collapsed svg { rotate: 180deg; }
 .chat-side-toggle:hover { color: #ffd24a; }
 @media (prefers-reduced-motion: reduce) { .chat-side-toggle { transition: none; } }

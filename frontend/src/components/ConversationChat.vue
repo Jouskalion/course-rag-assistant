@@ -245,28 +245,27 @@ function refresh() {
 
 watch(() => props.refreshVersion, refresh);
 
-// 机器人眼睛巡逻：每轮随机一个方向（上下左右）移出脸外再移回来，循环间隔也随机。
+// 机器人眼睛巡逻：每轮随机任意角度移出再移回来，间隔和节奏都比较快。
 const eyesEl = ref<SVGGElement | null>(null);
 let eyesTimer: ReturnType<typeof setTimeout> | undefined;
-const EYE_STEP = 24; /* 眼睛移出脸边缘所需的位移（px） */
+const EYE_STEP = 14; /* 眼睛单次移动距离（px），任意角度 */
 
 async function eyesRound() {
   const el = eyesEl.value;
   if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const horizontal = Math.random() < .5;
-  const positive = Math.random() < .5;
-  const dx = horizontal ? (positive ? EYE_STEP : -EYE_STEP) : 0;
-  const dy = horizontal ? 0 : (positive ? EYE_STEP : -EYE_STEP);
-  el.style.transition = 'transform 850ms ease-in-out';
+  const angle = Math.random() * Math.PI * 2; // 任意角度，不限上下左右
+  const dx = Math.round(Math.cos(angle) * EYE_STEP * 10) / 10;
+  const dy = Math.round(Math.sin(angle) * EYE_STEP * 10) / 10;
+  el.style.transition = 'transform 420ms ease-in-out';
   el.style.transform = `translate(${dx}px, ${dy}px)`;
-  await new Promise(resolve => setTimeout(resolve, 1050));
+  await new Promise(resolve => setTimeout(resolve, 620));
   el.style.transform = 'translate(0px, 0px)';
 }
 
 function eyesLoop() {
   eyesTimer = setTimeout(() => {
     void eyesRound().then(eyesLoop);
-  }, 1400 + Math.random() * 1600);
+  }, 700 + Math.random() * 900);
 }
 
 onMounted(() => {

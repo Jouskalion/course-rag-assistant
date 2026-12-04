@@ -121,12 +121,18 @@ const fill = await evalJs(`(() => {
   const conv = document.querySelector('.panel.chat-conversation');
   const r = conv?.getBoundingClientRect();
   const layout = document.querySelector('.chat-layout');
+  const bar = document.querySelector('.chat-course-bar');
+  const toggle = document.querySelector('.chat-side-toggle');
+  const digits = document.fonts.check('16px DigitsBold');
   return JSON.stringify({
     top: Math.round(r?.top ?? -1), right: Math.round(window.innerWidth - (r?.right ?? -1)),
     bottom: Math.round(window.innerHeight - (r?.bottom ?? -1)),
-    leftGap: Math.round((r?.left ?? 0) - 56),
-    radius: conv ? getComputedStyle(conv).borderRadius : null,
     cols: getComputedStyle(layout).gridTemplateColumns,
+    radius: conv ? getComputedStyle(conv).borderRadius : null,
+    courseBarTop: bar ? Math.round(bar.getBoundingClientRect().top) : null,
+    toggleLeft: Math.round(toggle.getBoundingClientRect().left),
+    toggleSize: Math.round(toggle.getBoundingClientRect().width) + 'x' + Math.round(toggle.getBoundingClientRect().height),
+    digitsFont: digits,
   });
 })()`);
 console.log('fill:', fill);
