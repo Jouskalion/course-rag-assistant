@@ -33,20 +33,16 @@ const steps: GuideStep[] = [
     ],
   },
   {
-    key: 'retrieval', title: '跑策略对比', icon: icons.search, page: { name: '策略', to: '/retrieval' },
+    key: 'retrieval', title: '策略对比', icon: icons.search, page: { name: '策略', to: '/retrieval' },
     points: [
-      '进入 策略 页，在搜索条输入检索问题（右端放大镜即运行）。',
-      '结果条数 控制每种策略返回的片段数（1–10，用上下箭头调整）。',
-      '资料范围 勾选参与检索的资料，可一键全选或取消全选。',
-      '系统并行运行三种策略：BM25 关键词、Dense 向量、Hybrid 混合，点开片段查看原文与相关度。',
-      '页面底部可 导出结果 JSON 保存本次对比数据。',
+      '在策略页设定参考资料与结果条数。',
+      '输入检索关键字，系统将自动提供三种策略的检索结果。',
     ],
   },
   {
     key: 'tips', title: '小提示', points: [
-      '相关度分数只在同一张策略卡片内比较大小，跨策略比较没有意义。',
-      'Dense 与 Hybrid 需要调用模型生成问题向量，会产生少量模型用量；BM25 纯本地关键词检索不调用模型。',
-      '页面加载或接口异常时，按页面提示重试即可。',
+      '页面加载或接口异常时，刷新或重试即可。',
+      '若仍有问题，可查看后端接口配置是否正确。',
     ],
   },
 ];
@@ -106,8 +102,8 @@ onUnmounted(() => { if (heroTimer) clearInterval(heroTimer); });
             </li>
           </ul>
         </div>
-        <!-- 垂直步骤指示：向下箭头水平置中指向下一步，最后一步没有。 -->
-        <div v-if="index < steps.length - 1" class="guide-step-arrow" aria-hidden="true">
+        <!-- 垂直步骤指示：向下箭头水平置中指向下一步；3→4、4→5 不带箭头。 -->
+        <div v-if="index < 2" class="guide-step-arrow" aria-hidden="true">
           <svg viewBox="0 0 16 16"><path d="M8 2v10M3.5 8.5L8 13l4.5-4.5"/></svg>
         </div>
       </li>

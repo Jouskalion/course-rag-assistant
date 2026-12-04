@@ -3,13 +3,18 @@ import { computed, onMounted, onScopeDispose, ref } from 'vue';
 import { listAllDocuments } from '../api/documents';
 import type { Document } from '../api/generated';
 import { useDocumentRead } from '../composables/useDocumentRead';
+import { useCourseOptions } from '../composables/useCourseOptions';
 import { searchStrategies, useRetrievalComparison } from '../composables/useRetrievalComparison';
+import { useWorkspace } from '../stores/workspace';
 import RequestError from './RequestError.vue';
 import RetrievalResults from './RetrievalResults.vue';
+import type { KnowledgeBase } from '../api/generated';
 
 const { courseId } = defineProps<{ courseId: string }>();
+const workspace = useWorkspace();
 const documents = useDocumentRead<Document[]>();
 const { lastRun, running, run, cancel } = useRetrievalComparison();
+const { courses, pending: coursesPending, failed: coursesFailed, read: readCourses } = useCourseOptions();
 const maxDocuments = 100;
 const query = ref('');
 const topK = ref(6);
@@ -76,11 +81,32 @@ function toggleScopeMenu(event: MouseEvent) {
   scopeMenu.value = { left: rect.left, top: rect.bottom + 8, width: rect.width };
 }
 
+// 选择课程：与资料范围同款下拉，列出全部课程，点选即切换当前课程（组件随之重挂）。
+const currentCourseName = computed(() => workspace.course?.name ?? courseId);
+const courseMenu = ref<{ left: number; top: number; width: number } | null>(null);
+
+function toggleCourseMenu(event: MouseEvent) {
+  if (courseMenu.value) {
+    courseMenu.value = null;
+    return;
+  }
+  const row = (event.currentTarget as HTMLElement).closest('.retrieval-setting-row');
+  const rect = (row ?? (event.currentTarget as HTMLElement)).getBoundingClientRect();
+  courseMenu.value = { left: rect.left, top: rect.bottom + 8, width: rect.width };
+  if (!courses.value.length && !coursesPending.value && !coursesFailed.value) void readCourses();
+}
+
+function pickCourse(course: KnowledgeBase) {
+  courseMenu.value = null;
+  if (course.id !== workspace.knowledgeBaseId) workspace.selectCourse(course);
+}
+
 function onGlobalPointerDown(event: PointerEvent) {
   const target = event.target as HTMLElement;
-  if (scopeMenu.value && !target.closest('.retrieval-scope-menu') && !target.closest('.retrieval-scope-trigger')) {
-    scopeMenu.value = null;
-  }
+  const insideMenu = target.closest('.retrieval-scope-menu');
+  const insideTrigger = target.closest('.retrieval-scope-trigger');
+  if (scopeMenu.value && !insideMenu && !insideTrigger) scopeMenu.value = null;
+  if (courseMenu.value && !insideMenu && !insideTrigger) courseMenu.value = null;
 }
 
 onScopeDispose(() => window.document.removeEventListener('pointerdown', onGlobalPointerDown, true));
@@ -113,6 +139,17 @@ window.document.addEventListener('pointerdown', onGlobalPointerDown, true);
               <span class="retrieval-topk-value">{{ topK }}</span>
               <button type="button" class="retrieval-topk-arrow" aria-label="减少" @click="stepTopK(-1)">
                 <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M4 5L0 0h8z" /></svg>
+              </button>
+            </div>
+          </div>
+          <!-- 选择课程：与资料范围同款下拉，点选即更换当前课程。 -->
+          <div class="retrieval-setting-row">
+            <div class="retrieval-row-name">选择课程</div>
+            <div class="retrieval-row-value">
+              <button type="button" class="retrieval-scope-trigger" aria-haspopup="menu" :aria-expanded="!!courseMenu"
+                @click.stop="toggleCourseMenu($event)">
+                <span class="retrieval-scope-label" :title="currentCourseName">{{ currentCourseName }}</span>
+                <svg viewBox="0 0 12 7" aria-hidden="true"><path d="M1 1l5 5 5-5" /></svg>
               </button>
             </div>
           </div>
@@ -164,6 +201,28 @@ window.document.addEventListener('pointerdown', onGlobalPointerDown, true);
               :disabled="!selectedIds.has(item.id) && selected.length >= maxDocuments" @change="toggle(item.id, $event)">
             <span :title="item.file_name">{{ item.file_name }}</span>
           </label>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- 选择课程下拉菜单：与资料范围同款容器，课程以选项按钮列出，点选切换。 -->
+    <Teleport to="body">
+      <div v-if="courseMenu" class="doc-tree-menu retrieval-scope-menu" role="menu" aria-label="更换课程"
+        :style="{ left: `${courseMenu.left}px`, top: `${courseMenu.top}px`, width: `${courseMenu.width}px` }">
+        <div v-if="coursesPending" class="chat-course-note" role="status">正在加载课程…</div>
+        <div v-else-if="coursesFailed" class="chat-course-note">
+          课程列表读取失败。
+          <button class="button button--small" type="button" @click="readCourses">重试</button>
+        </div>
+        <div v-else-if="!courses.length" class="chat-course-note">
+          暂无课程。
+          <button class="button button--small" type="button" @click="readCourses">重试</button>
+        </div>
+        <div v-else class="retrieval-scope-options">
+          <button v-for="item in courses" :key="item.id" class="chat-course-option" type="button" role="menuitem"
+            :aria-pressed="item.id === courseId" :title="item.name" @click="pickCourse(item)">
+            {{ item.name }}
+          </button>
         </div>
       </div>
     </Teleport>
