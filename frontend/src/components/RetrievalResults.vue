@@ -98,12 +98,6 @@ function exportResults() {
               </button>
               <div class="retrieval-hit-collapse" :class="{ 'retrieval-hit-collapse--open': openHits.has(`${entry.strategy}-${index}`) }">
                 <div class="retrieval-hit-body">
-                  <p class="retrieval-hit-meta">PDF 第 {{ hit.page_no }} 页</p>
-                  <dl class="retrieval-metrics">
-                    <div v-if="hit.rrf_score !== null"><dt>RRF 融合分</dt><dd>{{ formatScore(hit.rrf_score) }}</dd></div>
-                    <div v-if="hit.bm25_score !== null"><dt>BM25 分数</dt><dd>{{ formatScore(hit.bm25_score) }}<template v-if="hit.bm25_rank !== null"> · 候选第 {{ hit.bm25_rank }} 名</template></dd></div>
-                    <div v-if="hit.dense_score !== null"><dt>向量点积</dt><dd>{{ formatScore(hit.dense_score) }}<template v-if="hit.dense_rank !== null"> · 候选第 {{ hit.dense_rank }} 名</template></dd></div>
-                  </dl>
                   <blockquote class="retrieval-excerpt retrieval-hit-text" tabindex="0" aria-label="原文片段">{{ hit.text }}</blockquote>
                 </div>
               </div>

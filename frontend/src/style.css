@@ -2364,6 +2364,27 @@ textarea.chat-input { resize: vertical; }
   border-radius: .875rem;
   background: #303236;
   box-shadow: 0 14px 30px rgb(0 0 0 / 50%);
+  transition: background 200ms ease-out, border-color 200ms ease-out;
+}
+.panel.retrieval-strategy-card:hover { background: #383b40; border-color: #4a4d53; }
+/* 每 5 秒一次的扫光：一条斜向高光带从左到右掠过卡片，扫过后空闲到下一个周期。 */
+.panel.retrieval-strategy-card::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(105deg, transparent, rgb(255 255 255 / 8%) 50%, transparent);
+  transform: translateX(-130%);
+  animation: retrieval-sweep 5s ease-in-out infinite;
+  pointer-events: none;
+}
+.retrieval-columns .panel.retrieval-strategy-card:nth-child(2)::after { animation-delay: .15s; }
+.retrieval-columns .panel.retrieval-strategy-card:nth-child(3)::after { animation-delay: .3s; }
+@keyframes retrieval-sweep {
+  0% { transform: translateX(-130%); }
+  22% { transform: translateX(380%); }
+  100% { transform: translateX(380%); }
 }
 .retrieval-heading-center { justify-content: center; }
 .retrieval-card-head { display: grid; gap: .625rem; padding: 1rem 1.1rem .75rem; border-block-end: 1px solid var(--line); }
@@ -2378,7 +2399,7 @@ textarea.chat-input { resize: vertical; }
 .retrieval-hit { overflow: hidden; border: 1px solid var(--line); border-radius: .625rem; background: rgb(0 0 0 / 28%); }
 .retrieval-hit-summary { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .5rem .75rem; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; transition: background 150ms ease-out; }
 .retrieval-hit-summary:hover { background: rgb(255 255 255 / 5%); }
-.retrieval-hit-rank { flex: none; padding: .1rem .5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--accent-dark); font-size: var(--text-status); }
+.retrieval-hit-rank { flex: none; color: var(--muted); font-size: var(--text-status); white-space: nowrap; }
 .retrieval-hit-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .retrieval-hit-score { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--text-status); }
 .retrieval-hit-caret { flex: none; width: .625rem; height: .375rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform 200ms ease-out; }
