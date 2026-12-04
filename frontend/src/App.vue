@@ -7,7 +7,7 @@ const sections = [
   { path: '/', label: '首页', icon: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>' },
   { path: '/courses', label: '课程', icon: '<path d="M12 2.5l2.4 7.1 7.1 2.4-7.1 2.4L12 21.5l-2.4-7.1L2.5 12l7.1-2.4z" fill="#ffd24a" stroke="none"/>' },
   { path: '/documents', label: '资料', icon: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>' },
-  { path: '/chat', label: '问答', icon: '<path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-3.7-.9L3 21l1.9-5.8a8.38 8.38 0 0 1-.9-3.7 8.5 8.5 0 0 1 8.5-8.5 8.38 8.38 0 0 1 8.5 8.5z"/><circle cx="8.3" cy="11.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="16.7" cy="11.5" r="1.4" fill="currentColor" stroke="none"/>' },
+  { path: '/chat', label: '问答', icon: '<path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-3.7-.9L3 21l1.9-5.8a8.38 8.38 0 0 1-.9-3.7 8.5 8.5 0 0 1 8.5-8.5 8.38 8.38 0 0 1 8.5 8.5z" fill="#ffffff" stroke="#ffffff"/><circle cx="8.3" cy="11.5" r="1.4" fill="#1f2023" stroke="none"/><circle cx="12.5" cy="11.5" r="1.4" fill="#1f2023" stroke="none"/><circle cx="16.7" cy="11.5" r="1.4" fill="#1f2023" stroke="none"/>' },
   { path: '/retrieval', label: '检索', icon: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>' },
 ];
 

@@ -6,9 +6,8 @@ import { listKnowledgeBases } from '../api/knowledgeBases';
 import { useWorkspace } from '../stores/workspace';
 
 const workspace = useWorkspace();
-
-// 首页仅做展示与跳转，课程的新建/选择在课程管理页完成。
-type HomeCard = { key: string; label: string; caption: string; icon: string; route: string };
+// 首页仅做展示与跳转，课程的新建/选择在课程管理页完成；只有“课程”按钮保留“x门课程”小字。
+type HomeCard = { key: string; label: string; caption?: string; icon: string; route: string };
 const icons = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   document: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
@@ -17,9 +16,9 @@ const icons = {
 };
 const cards = computed<HomeCard[]>(() => [
   { key: 'courses', label: '课程', caption: `${courseTotal.value} 门课程`, icon: icons.folder, route: '/courses' },
-  { key: 'documents', label: '资料', caption: '上传与解析 PDF', icon: icons.document, route: '/documents' },
-  { key: 'chat', label: '问答', caption: '检索并生成回答', icon: icons.chat, route: '/chat' },
-  { key: 'retrieval', label: '检索', caption: '对比三种检索策略', icon: icons.search, route: '/retrieval' },
+  { key: 'documents', label: '资料', icon: icons.document, route: '/documents' },
+  { key: 'chat', label: '问答', icon: icons.chat, route: '/chat' },
+  { key: 'retrieval', label: '检索', icon: icons.search, route: '/retrieval' },
 ]);
 
 // 课程总数只用于首页计数条，取一页最小请求即可；列表变更时跟随 revision 刷新。
@@ -38,15 +37,6 @@ async function loadTotal() {
 }
 watch(() => workspace.courseListRevision, () => void loadTotal());
 
-const now = ref(new Date());
-const pad2 = (value: number) => String(value).padStart(2, '0');
-const clockText = computed(() => {
-  const time = now.value;
-  return `${pad2(time.getHours())}:${pad2(time.getMinutes())}:${pad2(time.getSeconds())}`;
-});
-const clockChars = computed(() => clockText.value.split(''));
-let clockTimer: ReturnType<typeof setInterval> | undefined;
-
 // WELCOME! 动画：入场播放一次，此后每 5 秒通过换 key 自动重放。
 const heroKey = ref(0);
 const welcomeChars = 'WELCOME!'.split('');
@@ -54,11 +44,9 @@ let heroTimer: ReturnType<typeof setInterval> | undefined;
 
 onMounted(() => {
   void loadTotal();
-  clockTimer = setInterval(() => { now.value = new Date(); }, 1000);
   heroTimer = setInterval(() => { heroKey.value++; }, 5000);
 });
 onUnmounted(() => {
-  if (clockTimer) clearInterval(clockTimer);
   if (heroTimer) clearInterval(heroTimer);
   totalRequest?.abort();
 });
@@ -87,17 +75,10 @@ onUnmounted(() => {
               <svg viewBox="0 0 24 24" v-html="card.icon"></svg>
             </span>
             <span class="tech-card-label">{{ card.label }}</span>
-            <span class="tech-card-caption">{{ card.caption }}</span>
+            <span v-if="card.caption" class="tech-card-caption">{{ card.caption }}</span>
           </span>
         </RouterLink>
       </li>
     </ul>
   </header>
-
-  <div class="tech-counter" role="timer" :aria-label="`当前时间 ${clockText}`">
-    <span class="tech-digits">
-      <span v-for="(char, index) in clockChars" :key="index" class="tech-digit"
-        :class="{ 'tech-digit--sep': char === ':' }" aria-hidden="true">{{ char }}</span>
-    </span>
-  </div>
 </template>

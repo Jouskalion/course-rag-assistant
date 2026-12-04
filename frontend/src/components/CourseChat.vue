@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import type { Conversation, ConversationCreate, ConversationList, KnowledgeBase } from '../api/generated';
+import { listAllDocuments } from '../api/documents';
+import type { Conversation, ConversationCreate, ConversationList, Document, KnowledgeBase } from '../api/generated';
 import { assertConversation, listConversations } from '../api/qa';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import { useQaWrites } from '../stores/qaWrites';
@@ -13,10 +14,15 @@ const { courseId } = defineProps<{ courseId: string }>();
 const workspace = useWorkspace();
 const writes = useQaWrites();
 const conversations = useDocumentRead<ConversationList>();
+const documents = useDocumentRead<Document[]>();
 const page = ref(1);
 const pageSize = 20;
+const maxSelectedDocuments = 100;
 const localDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 const pageCount = computed(() => Math.max(1, Math.ceil((conversations.data.value?.total ?? 0) / pageSize)));
+const eligible = computed(() => (documents.data.value ?? []).filter(doc => doc.status === 'ready' && doc.enabled));
+const selectedIds = computed(() => new Set(workspace.documentIds));
+const selectedDocuments = computed(() => eligible.value.filter(doc => selectedIds.value.has(doc.id)));
 const conversationWrite = computed(() => writes.conversations.get(courseId));
 const writeLocked = computed(() => conversationWrite.value?.phase === 'pending' || conversationWrite.value?.phase === 'unknown');
 const deletingCurrent = computed(() => writeLocked.value && conversationWrite.value?.command.kind === 'delete'
@@ -26,10 +32,17 @@ const reviewReady = computed(() => reviewed.value !== null && reviewed.value ===
   && !conversations.pending.value && !conversations.error.value);
 const refreshVersion = ref(0);
 const dialog = ref<HTMLDialogElement | null>(null);
-const editing = shallowRef<{ kind: 'rename' | 'delete'; conversation: Conversation } | null>(null);
+const editing = shallowRef<{ kind: 'create'; previous?: Conversation } | { kind: 'rename' | 'delete'; conversation: Conversation } | null>(null);
 const title = ref('');
+const scope = ref<ConversationCreate['scope']>('all');
 const titleLength = computed(() => Array.from(title.value.trim()).length);
+const canCreate = computed(() => !!documents.data.value && !documents.pending.value && !documents.error.value
+  && (scope.value === 'all' ? eligible.value.length > 0
+    : selectedDocuments.value.length > 0 && selectedDocuments.value.length <= maxSelectedDocuments));
 let submittedWithSelection: string | null | undefined;
+// 侧栏收起状态；进入页面/切换课程时给会话列表加一次扫光（key 变化重新挂载触发动画）。
+const sideCollapsed = ref(false);
+const sweepKey = ref(0);
 
 // 顶部课程栏两个图标：+ 直接新建会话（不弹表单），⇄ 弹出课程切换菜单。
 const { courses, pending: coursesPending, failed: coursesFailed, read: readCourses } = useCourseOptions();
@@ -68,7 +81,7 @@ function itemMenuAction(action: 'rename' | 'delete' | 'reset') {
   if (!current) return;
   if (action === 'rename') manage('rename', current.conversation);
   else if (action === 'delete') manage('delete', current.conversation);
-  else startNew(current.conversation);
+  else openScopeForm(current.conversation);
 }
 
 function onGlobalPointerDown(event: PointerEvent) {
@@ -115,8 +128,7 @@ function showDialog() {
   });
 }
 
-// 直接新建会话：不弹表单，默认喂全部资料（重设参考资料时沿用原会话的资料范围），
-// 标题自动取“我的新会话N”，N 为现有同名单独最大编号 + 1。
+// 直接新建会话：不弹表单，默认喂全部资料，标题自动取“我的新会话N”（N 为现有同名单独最大编号 + 1）。
 function nextConversationNumber() {
   const pattern = /^我的新会话(\d+)$/;
   let max = 0;
@@ -127,16 +139,26 @@ function nextConversationNumber() {
   return max + 1;
 }
 
-function startNew(previous?: Conversation) {
+function startNew() {
   if (writeLocked.value) return;
   const body: ConversationCreate = {
     knowledge_base_id: courseId,
-    scope: previous && previous.document_ids.length ? 'selected' : 'all',
+    scope: 'all',
     title: `我的新会话${nextConversationNumber()}`,
   };
-  if (previous && previous.document_ids.length) body.document_ids = previous.document_ids;
   submittedWithSelection = workspace.conversationId;
   void writes.saveConversation(courseId, { kind: 'create', body });
+}
+
+// 表单式新建（标题栏齿轮 / 会话菜单“重设参考资料”）：先调整资料范围和会话名称，再创建。
+function openScopeForm(previous?: Conversation) {
+  if (writeLocked.value) return;
+  editing.value = { kind: 'create', previous };
+  title.value = `我的新会话${nextConversationNumber()}`;
+  scope.value = previous && previous.document_ids.length ? 'selected' : 'all';
+  if (previous && previous.document_ids.length) workspace.setDocumentIds(previous.document_ids);
+  void readDocuments();
+  showDialog();
 }
 
 function manage(kind: 'rename' | 'delete', conversation: Conversation) {
@@ -147,10 +169,30 @@ function manage(kind: 'rename' | 'delete', conversation: Conversation) {
   showDialog();
 }
 
+function readDocuments() {
+  return documents.load(signal => listAllDocuments(courseId, AbortSignal.any([signal, AbortSignal.timeout(15_000)])), true);
+}
+
+function toggleDocument(id: string, event: Event) {
+  const input = event.target as HTMLInputElement;
+  if (input.checked && (selectedDocuments.value.length >= maxSelectedDocuments || !eligible.value.some(doc => doc.id === id))) {
+    input.checked = selectedIds.value.has(id);
+    return;
+  }
+  workspace.setDocumentIds(input.checked ? [...workspace.documentIds, id] : workspace.documentIds.filter(value => value !== id));
+}
+
 function submitDialog() {
   const current = editing.value;
   if (!current || writeLocked.value || titleLength.value > 80) return;
-  if (current.kind === 'rename') {
+  if (current.kind === 'create') {
+    if (!canCreate.value) return;
+    const body: ConversationCreate = { knowledge_base_id: courseId, scope: scope.value };
+    body.title = titleLength.value ? title.value.trim() : `我的新会话${nextConversationNumber()}`;
+    if (scope.value === 'selected') body.document_ids = selectedDocuments.value.map(doc => doc.id);
+    submittedWithSelection = workspace.conversationId;
+    void writes.saveConversation(courseId, { kind: 'create', body });
+  } else if (current.kind === 'rename') {
     if (!titleLength.value) return;
     void writes.saveConversation(courseId, { kind: 'rename', id: current.conversation.id, title: title.value.trim() });
   } else {
@@ -192,7 +234,11 @@ watch(conversationWrite, result => {
 
 onMounted(() => {
   if (!conversations.pending.value) void readConversations();
+  void readDocuments();
 });
+
+// 每次进入对话页或切换课程时重放一次会话列表扫光。
+watch(() => courseId, () => { sweepKey.value++; });
 </script>
 
 <template>
@@ -208,7 +254,7 @@ onMounted(() => {
     <div class="chat-layout">
       <!-- 侧栏占位（13rem 网格列）；内层 .chat-side 固定钉在视口上，不随页面垂直滚动。 -->
       <aside class="chat-side-slot" :aria-busy="conversations.pending.value">
-        <div class="panel chat-side">
+        <div v-show="!sideCollapsed" class="panel chat-side">
           <!-- 顶部：当前课程名 + 右侧两个图标（+ 直接新建会话，⇄ 弹出课程切换菜单）。 -->
           <h2 id="chat-conversations-heading" class="visually-hidden">会话</h2>
           <div class="chat-course-bar">
@@ -229,8 +275,9 @@ onMounted(() => {
             </RequestError>
             <template v-else-if="conversations.data.value">
               <p v-if="!conversations.data.value.items.length" class="panel-message">本课程暂无会话。</p>
-              <!-- 全部会话的纯文本标题列表：点击即选中；条目右侧 ⋯ 悬停时出现。 -->
-              <ul v-else class="chat-session-list">
+              <!-- 全部会话的纯文本标题列表：点击即选中；条目右侧 ⋯ 悬停时出现。
+                   sweepKey 变化（进入页面/切换课程）时重新挂载以重放扫光动画。 -->
+              <ul v-else :key="sweepKey" class="chat-session-list">
                 <li v-for="item in conversations.data.value.items" :key="item.id">
                   <div class="chat-session-row" :class="{ 'chat-session-row--active': workspace.conversationId === item.id }">
                     <button class="chat-session" type="button" :aria-pressed="workspace.conversationId === item.id"
@@ -251,6 +298,12 @@ onMounted(() => {
             <button class="button button--small" type="button" :disabled="page >= pageCount || conversations.pending.value" @click="readConversations(page + 1)">下一页</button>
           </nav>
         </div>
+        <!-- 会话列表右缘中间的展开/收起小箭头。 -->
+        <button class="chat-side-toggle" :class="{ 'chat-side-toggle--collapsed': sideCollapsed }" type="button"
+          :aria-label="sideCollapsed ? '展开会话列表' : '收起会话列表'" :title="sideCollapsed ? '展开会话列表' : '收起会话列表'"
+          @click="sideCollapsed = !sideCollapsed">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" /></svg>
+        </button>
       </aside>
 
       <!-- 课程切换菜单：固定定位挂在 ⇄ 按钮右侧，向右展开直接列出课程。 -->
@@ -269,19 +322,28 @@ onMounted(() => {
         </div>
       </Teleport>
 
-      <!-- 会话项 ⋯ 操作菜单：固定定位挂在触发按钮右侧。 -->
+      <!-- 会话项 ⋯ 操作菜单：固定定位挂在触发按钮右侧，各项带图标，删除标红。 -->
       <Teleport to="body">
         <div v-if="itemMenu" class="doc-tree-menu chat-item-menu" :style="{ left: `${itemMenu.x}px`, top: `${itemMenu.y}px` }">
-          <button type="button" @click="itemMenuAction('rename')">重新命名</button>
-          <button type="button" @click="itemMenuAction('delete')">删除</button>
-          <button type="button" @click="itemMenuAction('reset')">重设参考资料</button>
+          <button type="button" @click="itemMenuAction('rename')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z" /><path d="M14.5 6.5l3 3" /></svg>
+            重新命名
+          </button>
+          <button type="button" class="doc-tree-menu-danger" @click="itemMenuAction('delete')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></svg>
+            删除
+          </button>
+          <button type="button" @click="itemMenuAction('reset')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3" /></svg>
+            重设参考资料
+          </button>
         </div>
       </Teleport>
 
       <ConversationChat v-if="workspace.conversationId" :key="workspace.conversationId" :course-id="courseId"
         :conversation-id="workspace.conversationId" :write-locked="writeLocked"
         :deleting="deletingCurrent" :refresh-version="refreshVersion" @changed="readConversations()" @missing="clearMissing"
-        @rename="manage('rename', $event)" @new-scope="startNew" />
+        @rename="manage('rename', $event)" @new-scope="openScopeForm" />
       <section v-else class="panel">
         <div class="empty-state">
           <h2>选择会话</h2>
@@ -293,14 +355,36 @@ onMounted(() => {
     <dialog ref="dialog" class="course-dialog chat-scope-dialog" aria-labelledby="chat-dialog-heading"
       @close="editing = null" @cancel="conversationWrite?.phase === 'pending' && $event.preventDefault()">
       <form v-if="editing" class="chat-form" @submit.prevent="submitDialog">
-        <h2 id="chat-dialog-heading">{{ editing.kind === 'rename' ? '修改会话标题' : '删除会话' }}</h2>
-        <template v-if="editing.kind === 'rename'">
+        <h2 id="chat-dialog-heading">{{ editing.kind === 'create' ? '新建会话' : editing.kind === 'rename' ? '修改会话标题' : '删除会话' }}</h2>
+        <template v-if="editing.kind !== 'delete'">
           <div>
-            <label for="chat-title">会话标题</label>
-            <input id="chat-title" v-model="title" required :disabled="writeLocked" autofocus
+            <label for="chat-title">会话标题 <span v-if="editing.kind === 'create'" class="muted">（可修改）</span></label>
+            <input id="chat-title" v-model="title" :required="editing.kind === 'rename'" :disabled="writeLocked" autofocus
               placeholder="会话标题" :aria-invalid="titleLength > 80">
             <p v-if="titleLength > 80" class="field-error">标题最多 80 个字符。</p>
           </div>
+          <template v-if="editing.kind === 'create'">
+            <fieldset class="chat-fieldset" :disabled="writeLocked">
+              <legend>资料范围</legend>
+              <label class="chat-choice"><input v-model="scope" type="radio" value="all">全部可用资料</label>
+              <label class="chat-choice"><input v-model="scope" type="radio" value="selected">选择资料</label>
+            </fieldset>
+            <p v-if="documents.pending.value" class="document-status-note" role="status">正在读取可用资料…</p>
+            <RequestError v-else-if="documents.error.value" :error="documents.error.value">
+              <button class="button button--small" type="button" @click="readDocuments">重新读取资料</button>
+            </RequestError>
+            <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请先在资料页完成导入并启用。</p>
+            <fieldset v-else-if="scope === 'selected'" class="chat-fieldset" :disabled="writeLocked">
+              <legend>可用资料（已选 {{ selectedDocuments.length }} 份，最多 {{ maxSelectedDocuments }} 份）</legend>
+              <label v-for="doc in eligible" :key="doc.id" class="chat-choice">
+                <input type="checkbox" :checked="selectedIds.has(doc.id)"
+                  :disabled="!selectedIds.has(doc.id) && selectedDocuments.length >= maxSelectedDocuments" @change="toggleDocument(doc.id, $event)">
+                <span>{{ doc.file_name }}</span>
+              </label>
+            </fieldset>
+            <p v-else class="document-status-note">当前可用 {{ eligible.length }} 份资料。</p>
+            <p class="document-status-note">创建后资料范围固定，修改范围需要再次新建会话。</p>
+          </template>
         </template>
         <p v-else>确认删除 {{ editing.conversation.title }} 及其问答历史与反馈？</p>
         <RequestError v-if="conversationWrite?.phase === 'rejected'" :error="conversationWrite.error" />
@@ -308,7 +392,8 @@ onMounted(() => {
         <div class="dialog-actions">
           <button class="button" type="button" :disabled="conversationWrite?.phase === 'pending'" @click="dialog?.close()">取消</button>
           <button class="button" :class="editing.kind === 'delete' ? 'button--danger' : 'button--primary'" type="submit"
-            :disabled="writeLocked || (editing.kind === 'rename' && (!titleLength || titleLength > 80))">{{ editing.kind === 'delete' ? '确认删除' : '保存标题' }}</button>
+            :disabled="writeLocked || (editing.kind === 'create' && !canCreate) || (editing.kind !== 'delete' && titleLength > 80)
+              || (editing.kind === 'rename' && !titleLength)">{{ editing.kind === 'delete' ? '确认删除' : editing.kind === 'create' ? '创建会话' : '保存标题' }}</button>
         </div>
       </form>
     </dialog>

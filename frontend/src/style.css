@@ -10,8 +10,8 @@
 }
 
 :root {
-  --font-ui: "ZQKFreefont", "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
-  --font-display: "ZQKFreefont", "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
+  --font-ui: "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
+  --font-display: "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
   --text-page-title: clamp(2rem, 2vw + .5rem, 2.25rem);
   --text-home-title: clamp(2.25rem, 4vw, 2.875rem);
   --text-brand: 1.3125rem;
@@ -207,8 +207,8 @@ html:has(.app-shell--tech) {
 .icon-rail a svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .icon-rail a:hover { background: var(--surface-muted); color: var(--ink); }
 .icon-rail nav { position: relative; display: flex; flex-direction: column; gap: .5rem; }
-.icon-rail a.router-link-exact-active { color: var(--accent); }
-/* 高亮底框改为独立滑块，切换页面时平滑滑到对应图标。 */
+.icon-rail a.router-link-exact-active { color: var(--muted); }
+/* 高亮底框改为独立滑块，切换页面时平滑滑到对应图标；当前页用灰色而非蓝色。 */
 .rail-indicator {
   position: absolute;
   top: 0;
@@ -216,8 +216,8 @@ html:has(.app-shell--tech) {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: .625rem;
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--surface-muted);
+  box-shadow: inset 0 0 0 1px var(--line);
   transform: translate(-50%, var(--rail-step, 0rem));
   transition: transform 320ms cubic-bezier(.22, 1, .36, 1);
 }
@@ -325,7 +325,7 @@ html:has(.app-shell--tech) {
 
 /* 首页科技风首屏：欢迎标题、斜切快捷卡片、城市剪影与数码管数据条。 */
 .tech-hero {
-  --font-tech: "ZQKFreefont", "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-tech: "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   position: relative;
   isolation: isolate;
@@ -466,30 +466,6 @@ html:has(.app-shell--tech) {
 @media (prefers-reduced-motion: reduce) {
   .tech-card, .tech-card-icon { transition: none; }
   .tech-card:hover::after { animation: none; }
-}
-
-/* 实时时间：固定在视口右下角，滚动不移动；纯黄色数字，无边框底色与标签。 */
-.tech-counter {
-  position: fixed;
-  right: clamp(1rem, 2.5vw, 2rem);
-  bottom: clamp(1rem, 2.5vw, 1.75rem);
-  z-index: 20;
-  margin: 0;
-  padding: 0;
-  font-family: var(--font-tech);
-  pointer-events: none;
-}
-.tech-digits { display: inline-flex; gap: .05em; }
-.tech-digit {
-  display: inline;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: #ffd83d;
-  font: 700 1.05rem/1.4 "Consolas", "SF Mono", Menlo, monospace;
-  font-variant-numeric: tabular-nums;
-  text-shadow: none;
 }
 
 /* WELCOME! 入场与悬停动画：整体柔和弹跳两次，随后字母自左向右依次起伏成波浪。 */
@@ -1149,7 +1125,6 @@ html:has(.app-shell--tech) {
   .main-area { padding: var(--space-md) var(--space-md) var(--space-xl); }
   .page-heading { margin-block-start: var(--space-lg); }
   .tech-hero { padding-inline: var(--space-md); }
-  .tech-counter { margin-inline: calc(-1 * var(--space-md)); padding-inline: var(--space-md); }
 }
 
 @media (max-width: 24rem) {
@@ -1683,12 +1658,68 @@ html:has(.app-shell--tech) {
   border: 0;
 }
 .chat-session-list {
-  margin: 0 .25rem;
+  position: relative;
+  margin: 0 .5rem;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
   gap: .125rem;
+}
+/* 进入对话页/切换课程时，整列会话项上方扫过一道柔光。 */
+.chat-session-list::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, rgb(255 210 74 / 10%) 44%, rgb(255 255 255 / 16%) 50%, rgb(255 210 74 / 10%) 56%, transparent 68%);
+  transform: translateX(-130%);
+  animation: chat-sweep 1.1s ease-out .1s 1 both;
+}
+@keyframes chat-sweep { to { transform: translateX(130%); } }
+@media (prefers-reduced-motion: reduce) { .chat-session-list::after { animation: none; content: none; } }
+/* 会话列表右缘中间的展开/收起箭头：半搭在列表边线上，收起时移到图标栏右缘。 */
+.chat-side-toggle {
+  position: fixed;
+  top: 50%;
+  left: calc(3.5rem + 13rem - .625rem);
+  translate: 0 -50%;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: .375rem;
+  background: var(--surface-muted);
+  color: var(--muted);
+  cursor: pointer;
+}
+.chat-side-toggle svg {
+  width: .875rem;
+  height: .875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate 240ms ease;
+}
+.chat-side-toggle--collapsed { left: calc(3.5rem - .625rem); }
+.chat-side-toggle--collapsed svg { rotate: 180deg; }
+.chat-side-toggle:hover { color: var(--ink); background: var(--surface-soft); }
+/* ⋯ 菜单各项的行内图标。 */
+.doc-tree-menu > button { display: flex; align-items: center; gap: .4375rem; }
+.doc-tree-menu > button svg {
+  flex: none;
+  width: .9375rem;
+  height: .9375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 /* 会话行：标题按钮 + 右侧 ⋯ 操作按钮，选中/悬停背景作用于整行。 */
 .chat-session-row {
@@ -1999,8 +2030,6 @@ textarea.chat-input { resize: vertical; }
   .page-veil { inset: 0; }
   /* 底部只给悬浮图标栏留 4.5rem，main-area 自身不再叠加额外留白。 */
   .main-area { padding: 1.25rem 1rem .5rem; }
-  /* 手机首页不显示右下角时间数字 */
-  .tech-counter { display: none; }
   /* 底部图标栏不显示滑出的文字提示 */
   .rail-tip { display: none; }
 
