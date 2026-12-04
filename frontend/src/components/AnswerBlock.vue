@@ -24,6 +24,17 @@ const activeCitation = computed(() =>
 function toggleCitation(id: number) {
   expandedCitation.value = expandedCitation.value === id ? null : id;
 }
+
+// 全部引用编号按出现顺序去重收集，统一放在回答末尾（不穿插在正文之间）。
+const allCitationIds = computed(() => {
+  const ids: number[] = [];
+  for (const block of props.turn.answer_blocks ?? []) {
+    for (const id of block.citation_ids ?? []) {
+      if (citations.value.has(id) && !ids.includes(id)) ids.push(id);
+    }
+  }
+  return ids;
+});
 </script>
 
 <template>
@@ -36,17 +47,17 @@ function toggleCitation(id: number) {
       <template v-if="turn.status === 'answered'">
         <div v-for="(block, index) in turn.answer_blocks" :key="index" class="chat-answer-block">
           <p class="chat-message-text">{{ block.text }}</p>
-          <div v-if="block.citation_ids.length" class="chat-citation-row" aria-label="本段引用">
-            <template v-for="id in block.citation_ids" :key="id">
-              <button v-if="citations.has(id)" class="chat-citation-link" type="button"
-                :aria-expanded="expandedCitation === id"
-                :aria-label="`引用 ${id}，${citations.get(id)?.file_name}，第 ${citations.get(id)?.page_no} 页`"
-                @click="toggleCitation(id)">引用 {{ id }}</button>
-            </template>
+        </div>
+        <!-- 引用编号统一放在回答末尾；点击在末尾的固定区域展开对应片段（带动画）。
+             外面包一层稳定容器，避免 v-for 与 v-if 两个 fragment 相邻导致的补丁竞态。 -->
+        <div class="chat-answer-citations">
+          <div v-if="allCitationIds.length" class="chat-citation-row" aria-label="引用">
+            <button v-for="id in allCitationIds" :key="id" class="chat-citation-link" type="button"
+              :aria-expanded="expandedCitation === id"
+              :aria-label="`引用 ${id}，${citations.get(id)?.file_name}，第 ${citations.get(id)?.page_no} 页`"
+              @click="toggleCitation(id)">引用 {{ id }}</button>
           </div>
-          <!-- 引用片段常渲染，用 class 切换 0fr→1fr 过渡，展开/收起带平滑动画。 -->
-          <div class="chat-citation-collapse"
-            :class="{ 'chat-citation-collapse--open': activeCitation != null }">
+          <div class="chat-citation-collapse" :class="{ 'chat-citation-collapse--open': activeCitation != null }">
             <div class="chat-citation-inline" :aria-hidden="activeCitation == null">
               <p class="chat-citation-meta">{{ activeCitation?.file_name }} · P{{ activeCitation?.page_no }}</p>
               <p class="chat-citation-excerpt">{{ activeCitation?.excerpt }}</p>

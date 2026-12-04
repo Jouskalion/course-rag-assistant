@@ -1993,6 +1993,15 @@ html:has(.app-shell--tech) {
   font-size: var(--text-status);
   box-shadow: var(--shadow-dialog);
 }
+/* 反馈弹窗内的超限提示：右上角（fixed 在顶层 dialog 内仍按视口定位）。 */
+.chat-limit-toast--right {
+  top: 1rem;
+  right: 1rem;
+  left: auto;
+}
+/* 回答气泡末尾的引用编号行与展开区：与正文留一点间距。 */
+.chat-bubble--answer .chat-citation-row { margin-block-start: .25rem; }
+.chat-bubble--answer .chat-citation-collapse { margin-block-start: .125rem; }
 /* 对话区：聊天软件式消息流，垂直滚动。 */
 .chat-thread {
   flex: 1;
