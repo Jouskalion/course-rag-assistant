@@ -2475,7 +2475,8 @@ textarea.chat-input { resize: vertical; }
   inset-inline-start: 50%;
   inline-size: 2.25rem;
   transform: translateX(-50%);
-  block-size: 2.75rem;
+  /* 高度与步骤间距一致，箭头恰好落在两个卡片之间的垂直中点。 */
+  block-size: 6rem;
   inset-block-start: 100%;
   display: grid;
   place-items: center;
@@ -2483,7 +2484,7 @@ textarea.chat-input { resize: vertical; }
   filter: drop-shadow(0 0 7px rgb(255 210 74 / 55%));
 }
 .guide-step:not(:last-child) { margin-block-end: 6rem; }
-.guide-step-arrow svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.guide-step-arrow svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .guide-step-no {
   flex: none;
   display: grid;
@@ -2501,19 +2502,15 @@ textarea.chat-input { resize: vertical; }
 .guide-step-points { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--text-body); line-height: 1.6; }
 .guide-step-points li { padding-inline-start: 1rem; position: relative; }
 .guide-step-points li::before { content: "·"; position: absolute; inset-inline-start: .25rem; color: var(--ink); font-weight: 700; }
-/* 要点内的页面跳转链接：图标内嵌在文字里，点击跳对应页面。 */
+/* 要点内的页面跳转链接：图标内嵌在文字里，点击跳对应页面；保持文字自然基线对齐。 */
 .guide-link {
-  display: inline-flex;
-  align-items: center;
-  gap: .25rem;
-  vertical-align: -0.15em;
   color: #9db4ff;
   text-decoration: none;
   transition: color 150ms ease-out;
 }
-.guide-link:hover { color: #c3d2ff; text-decoration: underline; text-underline-offset: .2em; }
-.guide-link-icon { display: inline-grid; place-items: center; }
-.guide-link-icon svg { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.guide-link:hover { color: #c3d2ff; }
+.guide-link-icon { display: inline-block; }
+.guide-link-icon svg { width: 1.05em; height: 1.05em; vertical-align: -0.14em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 @media (max-width: 36rem) {
   .guide-step { flex-direction: column; gap: var(--space-sm); }
