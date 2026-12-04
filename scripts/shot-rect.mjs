@@ -90,19 +90,47 @@ const rect = await evalJs(`(() => {
   const dr = dlg?.getBoundingClientRect();
   const submit = dlg?.querySelector('.dialog-rect-submit');
   const sr = submit?.getBoundingClientRect();
+  const picks = dlg?.querySelector('.chat-document-picks');
   return JSON.stringify({
     rectOpen: !!dlg, diamondOpen,
     radius: dlg ? getComputedStyle(dlg).borderRadius : null,
-    width: Math.round(dr?.width ?? 0),
-    closeTopRight: cr && dr ? { fromRight: Math.round(dr.right - cr.right), fromTop: Math.round(cr.top - dr.top) } : null,
+    titleLabel: !!dlg && [...(dlg?.querySelectorAll('label') ?? [])].some(l => l.textContent.trim() === '标题'),
+    scopeLegendGone: !(dlg?.querySelector('legend')),
+    scopeChoices: dlg ? [...dlg.querySelectorAll('.chat-scope-choices .chat-choice')].length : 0,
+    picksLabel: [...(dlg?.querySelectorAll('.chat-picks-label') ?? [])].some(p => p.textContent.trim() === '选择参考资料'),
+    picksScrollable: picks ? { client: picks.clientHeight, scroll: picks.scrollHeight,
+      overflowY: getComputedStyle(picks).overflowY } : null,
+    docItems: dlg ? dlg.querySelectorAll('.chat-document-picks .chat-choice').length : 0,
+    noteText: dlg?.querySelector('.document-status-note')?.textContent.trim() ?? null,
     submitText: submit?.textContent.trim() ?? null,
-    submitRadius: submit ? getComputedStyle(submit).borderRadius : null,
     submitCentered: sr && dr ? Math.abs((sr.left + sr.width / 2) - (dr.left + dr.width / 2)) < 8 : null,
     submitNearBottom: sr && dr ? Math.round(dr.bottom - sr.bottom) : null,
   });
 })()`);
 console.log('rect-dialog:', rect);
 await shot('rect-dialog.png');
+await evalJs(`document.querySelector('dialog[open].course-dialog--rect .dialog-close')?.click()`);
+await sleep(400);
+
+// 3) 会话项 ⋯ 菜单 → 删除：确认弹窗应为矩形变体（非菱形），按钮文字“确认删除”。只打开看一眼，不确认。
+await evalJs(`(() => {
+  const more = document.querySelector('.chat-session-row .chat-item-more');
+  more?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+})()`);
+await sleep(400);
+await evalJs(`(() => {
+  const del = [...document.querySelectorAll('.chat-item-menu > button')].find(b => b.textContent.includes('删除'));
+  del?.click();
+})()`);
+await sleep(600);
+const delDlg = await evalJs(`(() => {
+  const rectOpen = !!document.querySelector('dialog[open].course-dialog--rect');
+  const diamondOpen = !!document.querySelector('dialog[open].course-dialog--diamond');
+  const btn = document.querySelector('dialog[open] .dialog-rect-submit');
+  return JSON.stringify({ rectOpen, diamondOpen, submitText: btn?.textContent.trim() ?? null });
+})()`);
+console.log('delete-dialog:', delDlg);
+await shot('rect-delete-dialog.png');
 await evalJs(`document.querySelector('dialog[open].course-dialog--rect .dialog-close')?.click()`);
 await sleep(400);
 

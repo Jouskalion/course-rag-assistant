@@ -1175,6 +1175,20 @@ html:has(.app-shell--tech) {
 }
 .dialog-rect-submit:hover:not(:disabled) { box-shadow: 0 0 0 2px #0a0a0c, 0 4px 16px rgb(255 255 255 / 18%); }
 .dialog-rect-submit:disabled { opacity: .4; cursor: not-allowed; }
+
+/* 资料范围：无外框无标题，两个单选项直接排列。 */
+.chat-scope-choices { display: grid; gap: .375rem; margin-block-start: .5rem; }
+.chat-scope-choices .chat-choice { margin-block: 0; }
+/* “选择参考资料”说明行 + 资料清单框：清单有独立垂直滚动条。 */
+.chat-picks-label { margin-block: .75rem 0; }
+.chat-document-picks {
+  max-height: 10rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #55565c transparent;
+  padding-inline: .625rem;
+}
+.chat-document-picks .chat-choice { margin-block: .25rem; }
 /* 通用弹窗动作区（资料/问答等对话框仍在使用）。 */
 .dialog-actions {
   display: flex;

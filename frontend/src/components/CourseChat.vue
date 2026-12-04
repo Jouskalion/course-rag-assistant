@@ -179,7 +179,11 @@ function toggleDocument(id: string, event: Event) {
     input.checked = selectedIds.value.has(id);
     return;
   }
-  workspace.setDocumentIds(input.checked ? [...workspace.documentIds, id] : workspace.documentIds.filter(value => value !== id));
+  const next = input.checked ? [...workspace.documentIds, id] : workspace.documentIds.filter(value => value !== id);
+  workspace.setDocumentIds(next);
+  // 勾选任何资料自动切到“选择资料”；全部取消则回到“全部可用资料”。
+  if (input.checked) scope.value = 'selected';
+  else if (!next.length && scope.value === 'selected') scope.value = 'all';
 }
 
 function submitDialog() {
@@ -353,9 +357,8 @@ watch(() => courseId, () => { sweepKey.value++; });
       </section>
     </div>
 
-    <!-- 新建/重设资料范围用小圆角矩形弹窗；重命名/删除仍沿用菱形弹窗（课程页同款）。 -->
-    <dialog ref="dialog" class="course-dialog" :class="editing?.kind === 'create' ? 'course-dialog--rect' : 'course-dialog--diamond'"
-      aria-labelledby="chat-dialog-heading"
+    <!-- 会话弹窗统一用小圆角矩形：新建/重设范围、重命名、删除确认。 -->
+    <dialog ref="dialog" class="course-dialog course-dialog--rect" aria-labelledby="chat-dialog-heading"
       @close="editing = null" @cancel="conversationWrite?.phase === 'pending' && $event.preventDefault()">
       <form v-if="editing" @submit.prevent="submitDialog" novalidate>
         <button type="button" class="dialog-close" aria-label="关闭" :disabled="conversationWrite?.phase === 'pending'"
@@ -364,7 +367,7 @@ watch(() => courseId, () => { sweepKey.value++; });
           <h2 id="chat-dialog-heading">{{ editing.kind === 'create' ? '新建会话' : editing.kind === 'rename' ? '修改会话标题' : '删除会话' }}</h2>
           <template v-if="editing.kind !== 'delete'">
             <div class="field-row">
-              <label for="chat-title">会话标题</label>
+              <label for="chat-title">标题</label>
               <div class="field-wrap">
                 <input id="chat-title" v-model="title" :required="editing.kind === 'rename'" :disabled="writeLocked" autofocus
                   placeholder="会话标题" :aria-invalid="titleLength > 80">
@@ -372,40 +375,38 @@ watch(() => courseId, () => { sweepKey.value++; });
             </div>
             <p v-if="titleLength > 80" class="field-error">标题最多 80 个字符。</p>
             <template v-if="editing.kind === 'create'">
-              <fieldset class="chat-fieldset" :disabled="writeLocked">
-                <legend>资料范围</legend>
+              <!-- 资料范围：无外框无标题，就两个单选项；勾选资料时自动切到“选择资料”。 -->
+              <div class="chat-scope-choices">
                 <label class="chat-choice"><input v-model="scope" type="radio" value="all">全部可用资料</label>
                 <label class="chat-choice"><input v-model="scope" type="radio" value="selected">选择资料</label>
-              </fieldset>
+              </div>
               <p v-if="documents.pending.value" class="document-status-note" role="status">正在读取可用资料…</p>
               <RequestError v-else-if="documents.error.value" :error="documents.error.value">
                 <button class="button button--small" type="button" @click="readDocuments">重新读取资料</button>
               </RequestError>
               <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请先在资料页完成导入并启用。</p>
-              <fieldset v-else-if="scope === 'selected'" class="chat-fieldset chat-document-picks" :disabled="writeLocked">
-                <legend>可用资料（已选 {{ selectedDocuments.length }} 份，最多 {{ maxSelectedDocuments }} 份）</legend>
-                <label v-for="doc in eligible" :key="doc.id" class="chat-choice">
-                  <input type="checkbox" :checked="selectedIds.has(doc.id)"
-                    :disabled="!selectedIds.has(doc.id) && selectedDocuments.length >= maxSelectedDocuments" @change="toggleDocument(doc.id, $event)">
-                  <span>{{ doc.file_name }}</span>
-                </label>
-              </fieldset>
-              <p v-else class="document-status-note">当前可用 {{ eligible.length }} 份资料。</p>
-              <p class="document-status-note">创建后资料范围固定，修改范围需要再次新建会话。</p>
+              <template v-else>
+                <p class="chat-picks-label">选择参考资料</p>
+                <fieldset class="chat-fieldset chat-document-picks" :disabled="writeLocked" aria-label="参考资料清单">
+                  <label v-for="doc in eligible" :key="doc.id" class="chat-choice">
+                    <input type="checkbox" :checked="selectedIds.has(doc.id)"
+                      :disabled="!selectedIds.has(doc.id) && selectedDocuments.length >= maxSelectedDocuments" @change="toggleDocument(doc.id, $event)">
+                    <span>{{ doc.file_name }}</span>
+                  </label>
+                </fieldset>
+              </template>
+              <p class="document-status-note">参考资料变动需要建立新会话。</p>
             </template>
           </template>
           <p v-else>确认删除 {{ editing.conversation.title }} 及其问答历史与反馈？</p>
           <RequestError v-if="conversationWrite?.phase === 'rejected'" :error="conversationWrite.error" />
           <p v-if="conversationWrite?.phase === 'pending'" class="document-status-note" role="status">正在提交…</p>
         </div>
-        <!-- 提交按钮放在 .dialog-fields 之外，rect 变体下才能作为 form（flex 列）的直接子项水平居中；
-             diamond 变体是绝对定位，不受位置影响。 -->
-        <button v-if="editing.kind === 'create'" type="submit" class="dialog-rect-submit"
-          :disabled="writeLocked || !canCreate || titleLength > 80">创建会话</button>
-        <button v-else type="submit" class="dialog-diamond-submit"
-          :disabled="writeLocked || titleLength > 80 || (editing.kind === 'rename' && !titleLength)"
-          :aria-label="editing.kind === 'delete' ? '确认删除' : '保存标题'">
-          <span aria-hidden="true">✔</span>
+        <!-- 提交按钮放在 .dialog-fields 之外，作为 form（flex 列）的直接子项水平居中。 -->
+        <button type="submit" class="dialog-rect-submit"
+          :disabled="writeLocked || (editing.kind === 'create' && !canCreate) || (editing.kind !== 'delete' && titleLength > 80)
+            || (editing.kind === 'rename' && !titleLength)">
+          {{ editing.kind === 'create' ? '创建会话' : editing.kind === 'rename' ? '保存标题' : '确认删除' }}
         </button>
       </form>
     </dialog>
