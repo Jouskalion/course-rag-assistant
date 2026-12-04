@@ -1124,6 +1124,57 @@ html:has(.app-shell--tech) {
 }
 .dialog-diamond-submit:hover:not(:disabled) { box-shadow: inset 0 0 0 3px #0a0a0c; }
 .dialog-diamond-submit:disabled { opacity: .4; cursor: not-allowed; }
+
+/* 会话“变更资料范围并新建”变体：小圆角矩形面板（替代菱形，内容不再拥挤）。
+   × 关闭钉在右上角；“创建会话”按钮为圆角矩形，居中放在表单底部。 */
+.course-dialog--rect {
+  position: relative;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: 1.5rem 1.75rem 1.375rem;
+  border-radius: .625rem;
+  overflow-y: auto;
+}
+.course-dialog--rect form { display: flex; flex-direction: column; }
+.course-dialog--rect .dialog-close {
+  position: absolute;
+  top: .5rem;
+  inset-inline-end: .5rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.5rem;
+  font-weight: 300;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 150ms ease-out, background-color 150ms ease-out;
+}
+.course-dialog--rect .dialog-close:hover:not(:disabled) { color: #ffffff; background: rgb(255 255 255 / 8%); }
+.course-dialog--rect .dialog-close:disabled { opacity: .4; cursor: not-allowed; }
+.dialog-rect-submit {
+  align-self: center;
+  margin-block-start: 1rem;
+  min-inline-size: 9rem;
+  padding: .5625rem 1.375rem;
+  border: 0;
+  border-radius: .625rem;
+  background: #ffffff;
+  color: #0a0a0c;
+  font-size: .9375rem;
+  font-weight: 500;
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: box-shadow 180ms ease-out, opacity 180ms ease-out;
+}
+.dialog-rect-submit:hover:not(:disabled) { box-shadow: 0 0 0 2px #0a0a0c, 0 4px 16px rgb(255 255 255 / 18%); }
+.dialog-rect-submit:disabled { opacity: .4; cursor: not-allowed; }
 /* 通用弹窗动作区（资料/问答等对话框仍在使用）。 */
 .dialog-actions {
   display: flex;
@@ -1872,6 +1923,22 @@ html:has(.app-shell--tech) {
 .chat-titlebar-icon:hover:not(:disabled) { color: #ffd24a; background: rgb(255 210 74 / 12%); }
 .chat-titlebar-icon:disabled { opacity: .4; cursor: not-allowed; }
 .chat-titlebar-gear { position: absolute; inset-inline-end: .75rem; }
+/* 标题栏原地重命名输入框：替换会话名，Enter 确认、Esc 取消、失焦确认。 */
+.chat-titlebar-rename {
+  width: min(20rem, 48vw);
+  min-height: 2.125rem;
+  padding: .1875rem .625rem;
+  border: 1px solid var(--accent);
+  border-radius: .5rem;
+  background: #17181c;
+  color: #e9eaee;
+  font-size: var(--text-section);
+  font-weight: 500;
+  text-align: center;
+  transition: box-shadow 150ms ease-out;
+}
+.chat-titlebar-rename:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.chat-titlebar-rename:disabled { opacity: .5; }
 /* 空会话欢迎态：垂直水平居中的小机器人 + 欢迎语。 */
 .chat-empty {
   margin: auto;

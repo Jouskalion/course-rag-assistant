@@ -344,7 +344,7 @@ watch(() => courseId, () => { sweepKey.value++; });
       <ConversationChat v-if="workspace.conversationId" :key="workspace.conversationId" :course-id="courseId"
         :conversation-id="workspace.conversationId" :write-locked="writeLocked"
         :deleting="deletingCurrent" :refresh-version="refreshVersion" @changed="readConversations()" @missing="clearMissing"
-        @rename="manage('rename', $event)" @new-scope="openScopeForm" />
+        @new-scope="openScopeForm" />
       <section v-else class="panel">
         <div class="empty-state">
           <h2>选择会话</h2>
@@ -353,7 +353,9 @@ watch(() => courseId, () => { sweepKey.value++; });
       </section>
     </div>
 
-    <dialog ref="dialog" class="course-dialog course-dialog--diamond" aria-labelledby="chat-dialog-heading"
+    <!-- 新建/重设资料范围用小圆角矩形弹窗；重命名/删除仍沿用菱形弹窗（课程页同款）。 -->
+    <dialog ref="dialog" class="course-dialog" :class="editing?.kind === 'create' ? 'course-dialog--rect' : 'course-dialog--diamond'"
+      aria-labelledby="chat-dialog-heading"
       @close="editing = null" @cancel="conversationWrite?.phase === 'pending' && $event.preventDefault()">
       <form v-if="editing" @submit.prevent="submitDialog" novalidate>
         <button type="button" class="dialog-close" aria-label="关闭" :disabled="conversationWrite?.phase === 'pending'"
@@ -395,13 +397,16 @@ watch(() => courseId, () => { sweepKey.value++; });
           <p v-else>确认删除 {{ editing.conversation.title }} 及其问答历史与反馈？</p>
           <RequestError v-if="conversationWrite?.phase === 'rejected'" :error="conversationWrite.error" />
           <p v-if="conversationWrite?.phase === 'pending'" class="document-status-note" role="status">正在提交…</p>
-          <button type="submit" class="dialog-diamond-submit"
-            :disabled="writeLocked || (editing.kind === 'create' && !canCreate) || (editing.kind !== 'delete' && titleLength > 80)
-              || (editing.kind === 'rename' && !titleLength)"
-            :aria-label="editing.kind === 'delete' ? '确认删除' : editing.kind === 'create' ? '创建会话' : '保存标题'">
-            <span aria-hidden="true">✔</span>
-          </button>
         </div>
+        <!-- 提交按钮放在 .dialog-fields 之外，rect 变体下才能作为 form（flex 列）的直接子项水平居中；
+             diamond 变体是绝对定位，不受位置影响。 -->
+        <button v-if="editing.kind === 'create'" type="submit" class="dialog-rect-submit"
+          :disabled="writeLocked || !canCreate || titleLength > 80">创建会话</button>
+        <button v-else type="submit" class="dialog-diamond-submit"
+          :disabled="writeLocked || titleLength > 80 || (editing.kind === 'rename' && !titleLength)"
+          :aria-label="editing.kind === 'delete' ? '确认删除' : '保存标题'">
+          <span aria-hidden="true">✔</span>
+        </button>
       </form>
     </dialog>
   </div>

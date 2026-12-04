@@ -16,7 +16,7 @@ const props = defineProps<{
 const { courseId, conversationId } = props;
 const emit = defineEmits<{
   changed: []; missing: [conversationId: string];
-  rename: [conversation: Conversation]; newScope: [conversation: Conversation];
+  newScope: [conversation: Conversation];
 }>();
 const workspace = useWorkspace();
 const writes = useQaWrites();
@@ -295,6 +295,36 @@ function onEditorEnter(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229) return;
   ask();
 }
+
+// 标题栏原地重命名：铅笔点开后会话名变成输入框，Enter（或失焦）确认、Esc 取消。
+const renaming = ref(false);
+const renameValue = ref('');
+const renameInput = ref<HTMLInputElement | null>(null);
+
+function startRename() {
+  if (!conversation.data.value || props.writeLocked) return;
+  renameValue.value = conversation.data.value.title;
+  renaming.value = true;
+  void nextTick(() => renameInput.value?.select());
+}
+
+function confirmRename() {
+  const current = conversation.data.value;
+  const value = renameValue.value.trim();
+  if (!renaming.value || !current) return;
+  renaming.value = false;
+  if (!value || value === current.title) return;
+  void writes.saveConversation(courseId, { kind: 'rename', id: current.id, title: value });
+}
+
+function cancelRename() {
+  renaming.value = false;
+}
+
+function onRenameEnter(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return;
+  confirmRename();
+}
 </script>
 
 <template>
@@ -302,10 +332,14 @@ function onEditorEnter(event: KeyboardEvent) {
     <!-- 标题栏：会话名固定顶部、水平置中；名称右侧铅笔=重新命名，最右侧齿轮=变更资料范围并新建。 -->
     <div class="chat-titlebar">
       <div class="chat-titlebar-title">
-        <h2 id="chat-current-heading">{{ conversation.data.value?.title ?? '会话详情' }}</h2>
+        <!-- 原地重命名：点铅笔后输入框替换会话名，Enter 确认、Esc 取消、失焦也确认。 -->
+        <input v-if="renaming" ref="renameInput" v-model="renameValue" class="chat-titlebar-rename" type="text"
+          maxlength="80" aria-label="会话名称" :disabled="writeLocked"
+          @keydown.enter.exact.prevent="onRenameEnter" @keydown.esc.prevent="cancelRename" @blur="confirmRename">
+        <h2 v-else id="chat-current-heading">{{ conversation.data.value?.title ?? '会话详情' }}</h2>
         <button class="chat-titlebar-icon" type="button" aria-label="重新命名会话" title="重新命名"
           :disabled="!conversation.data.value || writeLocked"
-          @click="conversation.data.value && emit('rename', conversation.data.value)">
+          @click="startRename">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z" /><path d="M14.5 6.5l3 3" /></svg>
         </button>
       </div>
