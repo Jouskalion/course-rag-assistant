@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { listAllDocuments } from '../api/documents';
 import type { Document } from '../api/generated';
 import { useDocumentRead } from '../composables/useDocumentRead';
-import { searchStrategies, strategyNames, useRetrievalComparison, type SearchStrategy } from '../composables/useRetrievalComparison';
+import { searchStrategies, useRetrievalComparison } from '../composables/useRetrievalComparison';
 import RequestError from './RequestError.vue';
 import RetrievalResults from './RetrievalResults.vue';
 
@@ -13,7 +13,6 @@ const { lastRun, running, run, cancel } = useRetrievalComparison();
 const maxDocuments = 100;
 const query = ref('');
 const topK = ref<number | string>(6);
-const mode = ref<SearchStrategy | 'compare'>('compare');
 const selected = ref<string[]>([]);
 const selectedIds = computed(() => new Set(selected.value));
 const eligible = computed(() => (documents.data.value ?? []).filter(item => item.status === 'ready' && item.enabled));
@@ -51,8 +50,9 @@ function selectAll() {
 
 function submit() {
   if (!canSearch.value || typeof topK.value !== 'number') return;
+  // 固定三策略并行对比，不再提供单策略选择。
   void run({ knowledge_base_id: courseId, document_ids: selected.value, query: query.value.trim(), top_k: topK.value },
-    mode.value === 'compare' ? searchStrategies : [mode.value]);
+    searchStrategies);
 }
 </script>
 
@@ -64,20 +64,13 @@ function submit() {
         <div class="retrieval-searchbar">
           <input v-model="query" class="retrieval-searchbar-input" type="text" placeholder="检索问题"
             :aria-invalid="queryLength > 2000" aria-label="检索问题">
-          <button class="retrieval-searchbar-go" type="submit" aria-label="运行检索"
-            :title="running ? '检索中…' : mode === 'compare' ? '运行对比' : '运行检索'" :disabled="!canSearch">
+          <button class="retrieval-searchbar-go" type="submit" aria-label="运行对比"
+            :title="running ? '检索中…' : '运行对比'" :disabled="!canSearch">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
           </button>
         </div>
         <p v-if="queryLength > 2000" class="chat-limit-toast chat-limit-toast--right" role="status">最多接收 2000 个字符输入</p>
         <fieldset class="retrieval-fields" :disabled="running">
-          <div>
-            <label for="retrieval-mode">检索策略</label>
-            <select id="retrieval-mode" v-model="mode" class="chat-input">
-              <option value="compare">三策略对比</option>
-              <option v-for="strategy in searchStrategies" :key="strategy" :value="strategy">{{ strategyNames[strategy] }}</option>
-            </select>
-          </div>
           <div>
             <label for="retrieval-top-k">每种策略的片段上限</label>
             <input id="retrieval-top-k" v-model.number="topK" class="chat-input" type="number" min="1" max="10" step="1" required
@@ -118,7 +111,7 @@ function submit() {
           <div class="button-group">
             <button v-if="running" class="button" type="button" @click="cancel">停止等待</button>
             <button class="button button--primary" type="submit" :disabled="!canSearch">
-              {{ running ? '检索中…' : mode === 'compare' ? '运行对比' : '运行检索' }}
+              {{ running ? '检索中…' : '运行对比' }}
             </button>
           </div>
         </div>
