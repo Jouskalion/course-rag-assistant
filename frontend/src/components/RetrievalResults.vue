@@ -55,8 +55,8 @@ function exportResults() {
 
 <template>
   <section class="panel" aria-labelledby="retrieval-results-heading">
-    <div class="panel-heading">
-      <h2 id="retrieval-results-heading">{{ comparison.strategies.length > 1 ? '策略对比' : '检索结果' }}</h2>
+    <div class="panel-heading retrieval-heading-center">
+      <h2 id="retrieval-results-heading">统计</h2>
     </div>
   </section>
 
@@ -65,10 +65,10 @@ function exportResults() {
       :aria-labelledby="`retrieval-${entry.strategy}-heading`">
       <header class="retrieval-card-head">
         <h2 :id="`retrieval-${entry.strategy}-heading`">{{ strategyNames[entry.strategy] }}</h2>
-        <dl v-if="entry.status === 'success'" class="retrieval-stat-chips">
-          <div class="retrieval-stat-chip"><dt>后端检索</dt><dd>{{ formatTime(entry.result.retrieval_ms) }}</dd></div>
-          <div class="retrieval-stat-chip"><dt>问题向量化</dt><dd>{{ formatTime(entry.result.query_embedding_ms) }}</dd></div>
-          <div class="retrieval-stat-chip"><dt>客户端等待</dt><dd>{{ formatTime(entry.clientMs) }}</dd></div>
+        <dl v-if="entry.status === 'success'" class="retrieval-stats">
+          <div><dt>后端检索</dt><dd>{{ formatTime(entry.result.retrieval_ms) }}</dd></div>
+          <div><dt>问题向量化</dt><dd>{{ formatTime(entry.result.query_embedding_ms) }}</dd></div>
+          <div><dt>客户端等待</dt><dd>{{ formatTime(entry.clientMs) }}</dd></div>
         </dl>
       </header>
       <div class="retrieval-card-body">
