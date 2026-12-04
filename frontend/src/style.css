@@ -10,8 +10,8 @@
 }
 
 :root {
-  --font-ui: "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
-  --font-display: "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
+  --font-ui: "ZQKFreefont", "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
+  --font-display: "ZQKFreefont", "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
   --text-page-title: clamp(2rem, 2vw + .5rem, 2.25rem);
   --text-home-title: clamp(2.25rem, 4vw, 2.875rem);
   --text-brand: 1.3125rem;
@@ -325,7 +325,7 @@ html:has(.app-shell--tech) {
 
 /* 首页科技风首屏：欢迎标题、斜切快捷卡片、城市剪影与数码管数据条。 */
 .tech-hero {
-  --font-tech: "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-tech: "ZQKFreefont", "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   position: relative;
   isolation: isolate;
@@ -1599,8 +1599,11 @@ html:has(.app-shell--tech) {
   font-size: var(--text-body);
   font-weight: 500;
 }
-.chat-side-more {
+/* 侧栏顶栏两个图标按钮：+ 新建会话、⇄ 切换课程（弹出课程菜单）。 */
+.chat-side-add, .chat-side-switch {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 1.75rem;
   height: 1.75rem;
   padding: 0;
@@ -1608,14 +1611,20 @@ html:has(.app-shell--tech) {
   border-radius: 50%;
   background: none;
   color: var(--muted);
-  font: inherit;
-  font-size: 1.125rem;
-  line-height: 1;
   cursor: pointer;
 }
-.chat-side-more:hover { color: var(--accent-dark); background: var(--surface-soft); }
+.chat-side-add svg, .chat-side-switch svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chat-side-add:hover:not(:disabled), .chat-side-switch:hover { color: var(--accent-dark); background: var(--surface-soft); }
+.chat-side-add:disabled { opacity: .5; cursor: not-allowed; }
 .chat-side-menu { min-width: 8rem; }
-.chat-side-menu .chat-course-option { padding-inline-start: 1.25rem; }
 .chat-course-menu {
   position: absolute;
   top: calc(100% + .25rem);
@@ -1736,7 +1745,7 @@ html:has(.app-shell--tech) {
 /* 未选课程空态里的下拉选择：按钮 + 弹出课程菜单。 */
 .chat-course-bar--picker { display: inline-flex; position: relative; margin-block-end: 0; }
 .chat-course-bar--picker .chat-course-menu { top: calc(100% + .25rem); inset-inline-start: 0; }
-.chat-conversation h2, .chat-scope, .chat-composer, .chat-citation-content { overflow-wrap: anywhere; }
+.chat-conversation h2, .chat-composer, .chat-citation-content { overflow-wrap: anywhere; }
 /* 会话详情：黑色背景；标题栏固定顶部、会话名水平置中；对话区独立滚动；输入区固定底部。
    用 .panel.chat-conversation 提高特异性，压过 .app-shell--tech .panel 的 transparent 背景。 */
 .panel.chat-conversation {
@@ -1747,6 +1756,7 @@ html:has(.app-shell--tech) {
   background: #1f2023;
 }
 .chat-titlebar {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -1756,6 +1766,34 @@ html:has(.app-shell--tech) {
   border-block-end: 1px solid var(--line);
 }
 .chat-titlebar h2 { font-size: var(--text-section); font-weight: 500; text-align: center; }
+/* 会话名右侧紧跟的铅笔（重命名）；齿轮绝对定位在最右（变更资料范围并新建）。 */
+.chat-titlebar-title { display: inline-flex; align-items: center; gap: .375rem; max-width: 80%; }
+.chat-titlebar-title h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-titlebar-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.chat-titlebar-icon svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chat-titlebar-icon:hover:not(:disabled) { color: #ffd24a; background: rgb(255 210 74 / 12%); }
+.chat-titlebar-icon:disabled { opacity: .4; cursor: not-allowed; }
+.chat-titlebar-gear { position: absolute; inset-inline-end: .75rem; }
 /* 对话区：聊天软件式消息流，垂直滚动。 */
 .chat-thread {
   flex: 1;
@@ -1771,16 +1809,6 @@ html:has(.app-shell--tech) {
 .chat-thread::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
 .chat-thread .pagination { justify-content: center; }
 /* 固定范围信息：细窄条随对话内容滚动。 */
-.chat-scope { display: grid; gap: var(--space-xs); padding: .5rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-soft); }
-.chat-scope-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-xs) var(--space-md);
-}
-.chat-scope-heading summary { color: var(--accent-dark); cursor: pointer; font-weight: 500; }
-.chat-scope-heading ul { margin-block: var(--space-xs) 0; padding-inline-start: 1.25rem; font-size: var(--text-status); }
 /* 聊天气泡：问题靠右、回答靠左，圆角盒子带一个收窄的角，对话文字细一点。 */
 .chat-turns { display: flex; flex-direction: column; gap: var(--space-md); margin: 0; padding: 0; list-style: none; }
 .chat-turn { display: flex; flex-direction: column; gap: var(--space-sm); }
@@ -1892,7 +1920,6 @@ textarea.chat-input { resize: vertical; }
 .chat-fieldset { min-width: 0; margin: 0; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-control); }
 .chat-choice, .course-dialog label.chat-choice { display: flex; align-items: baseline; gap: var(--space-xs); font-weight: 500; }
 .chat-choice input, .course-dialog .chat-choice input { width: auto; min-height: auto; margin: 0; padding: 0; accent-color: var(--accent); }
-.chat-document-picks { max-height: min(32vh, 16rem); overflow-y: auto; }
 .course-dialog.chat-scope-dialog { width: min(34rem, calc(100% - 2rem)); }
 .course-dialog.chat-citation-dialog { width: min(54rem, calc(100% - 2rem)); }
 .chat-citation-content .chat-history-heading h2 { margin: 0; }

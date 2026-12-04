@@ -11,13 +11,13 @@ import CitationCard from './CitationCard.vue';
 import RequestError from './RequestError.vue';
 
 const props = defineProps<{
-  courseId: string; conversationId: string; documentNames: ReadonlyMap<string, string>;
+  courseId: string; conversationId: string;
   writeLocked: boolean; deleting: boolean; refreshVersion: number;
 }>();
 const { courseId, conversationId } = props;
 const emit = defineEmits<{
   changed: []; missing: [conversationId: string];
-  newScope: [conversation: Conversation];
+  rename: [conversation: Conversation]; newScope: [conversation: Conversation];
 }>();
 const workspace = useWorkspace();
 const writes = useQaWrites();
@@ -275,9 +275,24 @@ function onEditorEnter(event: KeyboardEvent) {
 
 <template>
   <section class="panel chat-conversation" aria-labelledby="chat-current-heading">
-    <!-- 标题栏：会话名固定顶部、水平置中。 -->
+    <!-- 标题栏：会话名固定顶部、水平置中；名称右侧铅笔=重新命名，最右侧齿轮=变更资料范围并新建。 -->
     <div class="chat-titlebar">
-      <h2 id="chat-current-heading">{{ conversation.data.value?.title ?? '会话详情' }}</h2>
+      <div class="chat-titlebar-title">
+        <h2 id="chat-current-heading">{{ conversation.data.value?.title ?? '会话详情' }}</h2>
+        <button class="chat-titlebar-icon" type="button" aria-label="重新命名会话" title="重新命名"
+          :disabled="!conversation.data.value || writeLocked"
+          @click="conversation.data.value && emit('rename', conversation.data.value)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z" /><path d="M14.5 6.5l3 3" /></svg>
+        </button>
+      </div>
+      <button class="chat-titlebar-icon chat-titlebar-gear" type="button" aria-label="变更资料范围并新建会话" title="变更资料范围并新建"
+        :disabled="!conversation.data.value || writeLocked"
+        @click="conversation.data.value && emit('newScope', conversation.data.value)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2" />
+          <path d="M19.4 13.6a7.6 7.6 0 000-3.2l2-1.5-2-3.4-2.3.9a7.6 7.6 0 00-2.8-1.6L13.7 2h-3.4l-.6 2.8a7.6 7.6 0 00-2.8 1.6l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 000 3.2l-2 1.5 2 3.4 2.3-.9a7.6 7.6 0 002.8 1.6l.6 2.8h3.4l.6-2.8a7.6 7.6 0 002.8-1.6l2.3.9 2-3.4-2-1.5z" />
+        </svg>
+      </button>
     </div>
     <p v-if="!conversation.data.value && conversation.pending.value" class="panel-message" role="status">正在读取会话…</p>
     <RequestError v-else-if="conversation.error.value" :error="conversation.error.value" unavailable-message="会话接口尚未实现（HTTP 501）。">
@@ -286,20 +301,7 @@ function onEditorEnter(event: KeyboardEvent) {
     <template v-else-if="conversation.data.value">
       <!-- 对话区：聊天软件式消息流，随内容垂直滚动。 -->
       <div ref="historyViewport" class="chat-thread" :aria-busy="history.pending.value" tabindex="0" aria-label="问答消息">
-        <div class="chat-scope">
-          <div class="chat-scope-heading">
-            <details>
-              <summary>固定范围 · {{ conversation.data.value.document_ids.length }} 份资料</summary>
-              <ul>
-                <li v-for="id in conversation.data.value.document_ids" :key="id">
-                  {{ documentNames.get(id) ?? id }}<span v-if="unavailable.includes(id)"> · 当前不可检索</span>
-                </li>
-              </ul>
-            </details>
-            <button class="button button--small" type="button" :disabled="writeLocked" @click="emit('newScope', conversation.data.value)">更换范围并新建</button>
-          </div>
-          <p v-if="unavailable.length" class="request-error" role="status">固定范围有 {{ unavailable.length }} 份资料不可检索。需要重新选择范围才能继续提问，历史回答仍可查看。</p>
-        </div>
+        <p v-if="unavailable.length" class="request-error" role="status">固定范围有 {{ unavailable.length }} 份资料不可检索。需要变更资料范围才能继续提问，历史回答仍可查看。</p>
         <p v-if="history.pending.value && !history.data.value" class="document-status-note" role="status">正在读取问答记录…</p>
         <RequestError v-else-if="history.error.value" :error="history.error.value" unavailable-message="问答历史接口尚未实现（HTTP 501）。" />
         <p v-else-if="!visibleTurns.length && !history.pending.value" class="document-status-note">还没有问答记录，可在下方输入问题。</p>

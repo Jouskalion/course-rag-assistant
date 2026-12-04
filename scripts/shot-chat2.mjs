@@ -71,16 +71,19 @@ const side = await evalJs(`(() => {
 console.log('sidebar:', side);
 await shot('chat4-sidebar.png');
 
-// 2) 顶栏 ⋯ 菜单向右展开：menu.left ≈ button.right + 8。
-await evalJs(`document.querySelector('.chat-side-more')?.click()`);
+// 2) 课程切换菜单（⇄）向右展开：menu.left ≈ button.right + 8。
+await evalJs(`document.querySelector('.chat-side-switch')?.click()`);
 await sleep(500);
 const sideMenu = await evalJs(`(() => {
-  const btn = document.querySelector('.chat-side-more').getBoundingClientRect();
+  const btn = document.querySelector('.chat-side-switch').getBoundingClientRect();
   const menu = document.querySelector('.chat-side-menu');
   const m = menu?.getBoundingClientRect();
-  return JSON.stringify({ open: !!menu, btnRight: Math.round(btn.right), menuLeft: Math.round(m?.left ?? -1), menuTop: Math.round(m?.top ?? -1) });
+  const options = [...(menu?.querySelectorAll('.chat-course-option') ?? [])].map(o => o.textContent.trim());
+  const pressed = menu?.querySelector('.chat-course-option[aria-pressed="true"]');
+  return JSON.stringify({ open: !!menu, btnRight: Math.round(btn.right), menuLeft: Math.round(m?.left ?? -1),
+    menuTop: Math.round(m?.top ?? -1), options, activeHighlighted: pressed?.textContent.trim() ?? null });
 })()`);
-console.log('side menu pos:', sideMenu);
+console.log('course menu:', sideMenu);
 await shot('chat4-sidemenu.png');
 await evalJs(`document.body.click()`);
 await sleep(300);
@@ -99,21 +102,26 @@ const detail = await evalJs(`(() => {
   const thread = document.querySelector('.chat-thread');
   const q = document.querySelector('.chat-bubble--question');
   const a = document.querySelector('.chat-bubble--answer');
-  const editor = document.querySelector('.chat-editor');
-  const send = document.querySelector('.chat-send');
-  const label = document.querySelector('.chat-message-label');
-  const oldSend = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '发送问题');
+  const pencil = document.querySelector('.chat-titlebar-title .chat-titlebar-icon');
+  const gear = document.querySelector('.chat-titlebar-gear');
+  const scopeBar = document.querySelector('.chat-scope');
+  const oldBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('更换范围并新建'));
+  const titleBox = document.querySelector('.chat-titlebar-title');
+  const h2 = document.querySelector('.chat-titlebar h2');
   return JSON.stringify({
     bg: conv ? getComputedStyle(conv).backgroundColor : null,
     titlebar: !!bar,
     titleCentered: bar ? getComputedStyle(bar).justifyContent : null,
+    pencilNextToTitle: !!pencil && !!titleBox?.contains(h2),
+    gearRight: gear ? Math.round(gear.getBoundingClientRect().right) : null,
+    barRight: bar ? Math.round(bar.getBoundingClientRect().right) : null,
+    scopeBarGone: !scopeBar, oldScopeBtnGone: !oldBtn,
     threadOverflow: thread ? getComputedStyle(thread).overflowY : null,
     threadText: (thread?.innerText ?? '').slice(0, 120).replace(/\\n/g, '|'),
     qAlign: q ? getComputedStyle(q).alignSelf : null,
     aAlign: a ? getComputedStyle(a).alignSelf : null,
-    qRadius: q ? getComputedStyle(q).borderRadius : null,
     textWeight: q ? getComputedStyle(q.querySelector('.chat-message-text')).fontWeight : null,
-    editor: !!editor, sendIcon: !!send, oldLabel: !!label, oldSendBtn: !!oldSend,
+    digitFont: h2 ? getComputedStyle(h2).fontFamily.split(',')[0] : null,
   });
 })()`);
 console.log('detail:', detail);
