@@ -116,6 +116,59 @@ const empty = await evalJs(`(() => {
 console.log('empty state:', empty);
 await shot('chat6-empty.png');
 
+// 3.4) 三角形视觉贴边：svg 左缘应等于列表右缘（56+224=280）。
+const tri = await evalJs(`(() => {
+  const svg = document.querySelector('.chat-side-toggle svg');
+  const t = document.querySelector('.chat-side-toggle');
+  return JSON.stringify({ btnLeft: Math.round(t.getBoundingClientRect().left),
+    svgLeft: Math.round(svg.getBoundingClientRect().left),
+    svgSize: Math.round(svg.getBoundingClientRect().width) + 'x' + Math.round(svg.getBoundingClientRect().height) });
+})()`);
+console.log('triangle:', tri);
+
+// 3.45) 引用内联展开：选有问答记录的会话 → 点"引用 1"→ 气泡内出现片段，无弹窗。
+await evalJs(`(() => {
+  const items = [...document.querySelectorAll('.chat-session')];
+  const target = items.find(b => (b.textContent || '').includes('新会话') && !(b.textContent || '').includes('我的新会话'))
+    ?? items.find(b => (b.textContent || '').includes('我的新会话')) ?? items[0];
+  target?.click();
+})()`);
+await sleep(2200);
+await evalJs(`document.querySelector('.chat-citation-link')?.click()`);
+await sleep(600);
+const cite = await evalJs(`(() => {
+  const link = document.querySelector('.chat-citation-link');
+  const ls = link ? getComputedStyle(link) : null;
+  const inline = document.querySelector('.chat-citation-inline');
+  const dialog = document.querySelector('.chat-citation-dialog');
+  return JSON.stringify({
+    linkColor: ls?.color ?? null, linkBorder: ls?.borderTopWidth ?? null, linkBg: ls?.backgroundColor ?? null,
+    inlineShown: !!inline,
+    inlineText: inline ? (inline.textContent || '').slice(0, 60).replace(/\\n/g, '|') : null,
+    popupShown: !!dialog,
+  });
+})()`);
+console.log('citation:', cite);
+await shot('chat8-citation.png');
+
+// 3.47) 齿轮 → 菱形表单（只打开看一眼就关，不提交）。
+await evalJs(`document.querySelector('.chat-titlebar-gear')?.click()`);
+await sleep(700);
+const diamond = await evalJs(`(() => {
+  const dlg = document.querySelector('dialog[open].course-dialog--diamond');
+  const fields = document.querySelector('.dialog-fields');
+  const close = document.querySelector('.dialog-close');
+  const submit = document.querySelector('.dialog-diamond-submit');
+  const picks = document.querySelector('.chat-document-picks');
+  return JSON.stringify({ open: !!dlg, width: Math.round(dlg?.getBoundingClientRect().width ?? 0),
+    hasTitle: !!document.querySelector('#chat-dialog-heading'), hasPicks: !!picks,
+    close: !!close, diamondSubmit: !!submit });
+})()`);
+console.log('diamond:', diamond);
+await shot('chat8-diamond.png');
+await evalJs(`document.querySelector('dialog[open].course-dialog--diamond .dialog-close')?.click()`);
+await sleep(400);
+
 // 3.5) 收起/展开：点三角按钮 → 列宽动画到 0、内容区变宽；内容区占满视口（无上/右缝隙、无圆角）。
 const fill = await evalJs(`(() => {
   const conv = document.querySelector('.panel.chat-conversation');

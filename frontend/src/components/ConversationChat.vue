@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue';
-import type { Citation, Conversation, Feedback, Turn, TurnList } from '../api/generated';
+import type { Conversation, Feedback, Turn, TurnList } from '../api/generated';
 import { ApiFailure } from '../api/http';
 import { assertConversation, assertTurn, getConversation, getTurn, isActiveTurn, listTurns, qaTimeKey } from '../api/qa';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import { useQaWrites } from '../stores/qaWrites';
 import { useWorkspace } from '../stores/workspace';
 import AnswerBlock from './AnswerBlock.vue';
-import CitationCard from './CitationCard.vue';
 import RequestError from './RequestError.vue';
 
 const props = defineProps<{
@@ -43,7 +42,6 @@ const canAsk = computed(() => !!conversation.data.value && !conversation.error.v
   && !props.deleting && !activeId.value && !unavailable.value.length);
 const pollError = shallowRef<Error | null>(null);
 const pollAttempt = ref(0);
-const selectedCitation = shallowRef<{ turnId: string; citation: Citation } | null>(null);
 const historyViewport = ref<HTMLElement | null>(null);
 
 const visibleTurns = computed(() => {
@@ -354,7 +352,7 @@ function onEditorEnter(event: KeyboardEvent) {
         <ol v-if="visibleTurns.length" class="chat-turns">
           <li v-for="turn in visibleTurns" :key="turn.id">
             <AnswerBlock :turn="turn" :feedback="feedbacks.get(turn.id) ?? null" :can-retry="canAsk"
-              @cite="selectedCitation = { turnId: turn.id, citation: $event }" @retry="retry(turn)" @feedback="rememberFeedback" />
+              @retry="retry(turn)" @feedback="rememberFeedback" />
           </li>
         </ol>
         <nav v-if="pageCount > 1" class="pagination" aria-label="问答记录分页">
@@ -409,7 +407,4 @@ function onEditorEnter(event: KeyboardEvent) {
     <!-- 字数超限时左上角弹出的错误提示。 -->
     <p v-if="questionLength > 2000" class="chat-limit-toast" role="alert">最多接收 2000 个字符输入</p>
   </section>
-  <CitationCard v-if="selectedCitation" :key="`${selectedCitation.turnId}-${selectedCitation.citation.citation_id}`"
-    :turn-id="selectedCitation.turnId" :conversation-id="conversationId" :citation="selectedCitation.citation"
-    @close="selectedCitation = null" />
 </template>

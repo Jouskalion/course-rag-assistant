@@ -1719,8 +1719,8 @@ html:has(.app-shell--tech) {
 }
 @keyframes chat-sweep { to { transform: translateY(110%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .chat-session-list::after { animation: none; content: none; } }
-/* 会话列表右缘中间的展开/收起箭头：白色实心三角，完全贴在列表右边缘外侧（按钮左缘=列表右缘），
-   无底框；收起时随列宽动画一起滑到图标栏右缘并翻转。 */
+/* 会话列表右缘的展开/收起箭头：白色实心大三角，三角形本身紧贴列表右边缘线
+   （按钮左缘=交界线，svg 靠按钮左侧对齐）；收起时滑到图标栏右缘并翻转。 */
 .chat-side-toggle {
   position: fixed;
   top: 50%;
@@ -1728,9 +1728,10 @@ html:has(.app-shell--tech) {
   translate: 0 -50%;
   z-index: 55;
   display: grid;
-  place-items: center;
-  width: 2.125rem;
-  height: 4.25rem;
+  justify-items: start;
+  align-items: center;
+  width: 2.75rem;
+  height: 4.75rem;
   padding: 0;
   border: 0;
   background: none;
@@ -1740,8 +1741,8 @@ html:has(.app-shell--tech) {
   transition: left 340ms cubic-bezier(.22, 1, .36, 1), color 150ms ease-out;
 }
 .chat-side-toggle svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
   fill: currentColor;
   stroke: none;
   transition: rotate 240ms ease;
@@ -1948,7 +1949,22 @@ html:has(.app-shell--tech) {
 .chat-feedback { border-block-start: 1px solid var(--line); padding-block-start: var(--space-sm); }
 .chat-feedback > .button { justify-self: start; }
 .chat-feedback-summary { color: var(--muted); font-size: var(--text-status); }
-.chat-citation-link { color: var(--accent-dark); --interaction-border: var(--accent-line); }
+/* 引用编号：淡蓝色纯文字（无按钮框），点击在气泡内展开/收起对应片段。 */
+.chat-citation-row { display: flex; flex-wrap: wrap; gap: .375rem 1rem; }
+.chat-citation-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #7fd4ff;
+  font: inherit;
+  font-size: var(--text-status);
+  cursor: pointer;
+}
+.chat-citation-link:hover { color: #a8e2ff; text-decoration: underline; text-underline-offset: 3px; }
+/* 气泡内展开的引用片段：淡蓝左边框 + 原片段文本 + 文件名/页号小字。 */
+.chat-citation-inline { display: grid; gap: .375rem; padding: .5rem .75rem; border-inline-start: 3px solid rgb(127 212 255 / 55%); background: rgb(127 212 255 / 8%); border-radius: .375rem; }
+.chat-citation-meta { margin: 0; color: #7fd4ff; font-size: var(--text-status); }
+.chat-citation-excerpt { margin: 0; color: var(--ink); font-size: var(--text-status); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-answer-note { color: var(--warning); }
 .chat-form legend { font-weight: 500; }
 .chat-form .field-error, .chat-composer .field-error { color: var(--danger); }
@@ -2035,7 +2051,6 @@ textarea.chat-input { resize: vertical; }
 .chat-fieldset { min-width: 0; margin: 0; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-control); }
 .chat-choice, .course-dialog label.chat-choice { display: flex; align-items: baseline; gap: var(--space-xs); font-weight: 500; }
 .chat-choice input, .course-dialog .chat-choice input { width: auto; min-height: auto; margin: 0; padding: 0; accent-color: var(--accent); }
-.course-dialog.chat-scope-dialog { width: min(34rem, calc(100% - 2rem)); }
 .course-dialog.chat-citation-dialog { width: min(54rem, calc(100% - 2rem)); }
 .chat-citation-content .chat-history-heading h2 { margin: 0; }
 .chat-citation-name { font-weight: 500; }

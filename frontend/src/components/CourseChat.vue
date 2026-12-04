@@ -353,48 +353,54 @@ watch(() => courseId, () => { sweepKey.value++; });
       </section>
     </div>
 
-    <dialog ref="dialog" class="course-dialog chat-scope-dialog" aria-labelledby="chat-dialog-heading"
+    <dialog ref="dialog" class="course-dialog course-dialog--diamond" aria-labelledby="chat-dialog-heading"
       @close="editing = null" @cancel="conversationWrite?.phase === 'pending' && $event.preventDefault()">
-      <form v-if="editing" class="chat-form" @submit.prevent="submitDialog">
-        <h2 id="chat-dialog-heading">{{ editing.kind === 'create' ? '新建会话' : editing.kind === 'rename' ? '修改会话标题' : '删除会话' }}</h2>
-        <template v-if="editing.kind !== 'delete'">
-          <div>
-            <label for="chat-title">会话标题 <span v-if="editing.kind === 'create'" class="muted">（可修改）</span></label>
-            <input id="chat-title" v-model="title" :required="editing.kind === 'rename'" :disabled="writeLocked" autofocus
-              placeholder="会话标题" :aria-invalid="titleLength > 80">
+      <form v-if="editing" @submit.prevent="submitDialog" novalidate>
+        <button type="button" class="dialog-close" aria-label="关闭" :disabled="conversationWrite?.phase === 'pending'"
+          @click="dialog?.close()"><span aria-hidden="true">×</span></button>
+        <div class="dialog-fields">
+          <h2 id="chat-dialog-heading">{{ editing.kind === 'create' ? '新建会话' : editing.kind === 'rename' ? '修改会话标题' : '删除会话' }}</h2>
+          <template v-if="editing.kind !== 'delete'">
+            <div class="field-row">
+              <label for="chat-title">会话标题</label>
+              <div class="field-wrap">
+                <input id="chat-title" v-model="title" :required="editing.kind === 'rename'" :disabled="writeLocked" autofocus
+                  placeholder="会话标题" :aria-invalid="titleLength > 80">
+              </div>
+            </div>
             <p v-if="titleLength > 80" class="field-error">标题最多 80 个字符。</p>
-          </div>
-          <template v-if="editing.kind === 'create'">
-            <fieldset class="chat-fieldset" :disabled="writeLocked">
-              <legend>资料范围</legend>
-              <label class="chat-choice"><input v-model="scope" type="radio" value="all">全部可用资料</label>
-              <label class="chat-choice"><input v-model="scope" type="radio" value="selected">选择资料</label>
-            </fieldset>
-            <p v-if="documents.pending.value" class="document-status-note" role="status">正在读取可用资料…</p>
-            <RequestError v-else-if="documents.error.value" :error="documents.error.value">
-              <button class="button button--small" type="button" @click="readDocuments">重新读取资料</button>
-            </RequestError>
-            <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请先在资料页完成导入并启用。</p>
-            <fieldset v-else-if="scope === 'selected'" class="chat-fieldset" :disabled="writeLocked">
-              <legend>可用资料（已选 {{ selectedDocuments.length }} 份，最多 {{ maxSelectedDocuments }} 份）</legend>
-              <label v-for="doc in eligible" :key="doc.id" class="chat-choice">
-                <input type="checkbox" :checked="selectedIds.has(doc.id)"
-                  :disabled="!selectedIds.has(doc.id) && selectedDocuments.length >= maxSelectedDocuments" @change="toggleDocument(doc.id, $event)">
-                <span>{{ doc.file_name }}</span>
-              </label>
-            </fieldset>
-            <p v-else class="document-status-note">当前可用 {{ eligible.length }} 份资料。</p>
-            <p class="document-status-note">创建后资料范围固定，修改范围需要再次新建会话。</p>
+            <template v-if="editing.kind === 'create'">
+              <fieldset class="chat-fieldset" :disabled="writeLocked">
+                <legend>资料范围</legend>
+                <label class="chat-choice"><input v-model="scope" type="radio" value="all">全部可用资料</label>
+                <label class="chat-choice"><input v-model="scope" type="radio" value="selected">选择资料</label>
+              </fieldset>
+              <p v-if="documents.pending.value" class="document-status-note" role="status">正在读取可用资料…</p>
+              <RequestError v-else-if="documents.error.value" :error="documents.error.value">
+                <button class="button button--small" type="button" @click="readDocuments">重新读取资料</button>
+              </RequestError>
+              <p v-else-if="!eligible.length" class="document-status-note">本课程暂无已就绪且已启用的资料。请先在资料页完成导入并启用。</p>
+              <fieldset v-else-if="scope === 'selected'" class="chat-fieldset chat-document-picks" :disabled="writeLocked">
+                <legend>可用资料（已选 {{ selectedDocuments.length }} 份，最多 {{ maxSelectedDocuments }} 份）</legend>
+                <label v-for="doc in eligible" :key="doc.id" class="chat-choice">
+                  <input type="checkbox" :checked="selectedIds.has(doc.id)"
+                    :disabled="!selectedIds.has(doc.id) && selectedDocuments.length >= maxSelectedDocuments" @change="toggleDocument(doc.id, $event)">
+                  <span>{{ doc.file_name }}</span>
+                </label>
+              </fieldset>
+              <p v-else class="document-status-note">当前可用 {{ eligible.length }} 份资料。</p>
+              <p class="document-status-note">创建后资料范围固定，修改范围需要再次新建会话。</p>
+            </template>
           </template>
-        </template>
-        <p v-else>确认删除 {{ editing.conversation.title }} 及其问答历史与反馈？</p>
-        <RequestError v-if="conversationWrite?.phase === 'rejected'" :error="conversationWrite.error" />
-        <p v-if="conversationWrite?.phase === 'pending'" class="document-status-note" role="status">正在提交…</p>
-        <div class="dialog-actions">
-          <button class="button" type="button" :disabled="conversationWrite?.phase === 'pending'" @click="dialog?.close()">取消</button>
-          <button class="button" :class="editing.kind === 'delete' ? 'button--danger' : 'button--primary'" type="submit"
+          <p v-else>确认删除 {{ editing.conversation.title }} 及其问答历史与反馈？</p>
+          <RequestError v-if="conversationWrite?.phase === 'rejected'" :error="conversationWrite.error" />
+          <p v-if="conversationWrite?.phase === 'pending'" class="document-status-note" role="status">正在提交…</p>
+          <button type="submit" class="dialog-diamond-submit"
             :disabled="writeLocked || (editing.kind === 'create' && !canCreate) || (editing.kind !== 'delete' && titleLength > 80)
-              || (editing.kind === 'rename' && !titleLength)">{{ editing.kind === 'delete' ? '确认删除' : editing.kind === 'create' ? '创建会话' : '保存标题' }}</button>
+              || (editing.kind === 'rename' && !titleLength)"
+            :aria-label="editing.kind === 'delete' ? '确认删除' : editing.kind === 'create' ? '创建会话' : '保存标题'">
+            <span aria-hidden="true">✔</span>
+          </button>
         </div>
       </form>
     </dialog>
