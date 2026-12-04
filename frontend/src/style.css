@@ -2,6 +2,9 @@
   font-family: "ZQKFreefont";
   src: url("./assets/fonts/ZQKfreefont-2.ttf") format("truetype");
   font-display: swap;
+  /* 全站英文生效：只覆盖拉丁字母与常用标点，数字（U+0030-0039）排除在外，
+     仍由栈内更靠前的 DigitsBold 渲染，中文自然回退到界面字体。 */
+  unicode-range: U+0041-005A, U+0061-007A, U+0020-002F, U+003A-0040, U+005B-0060, U+007B-007E;
 }
 @font-face {
   font-family: "DingLieCi";
@@ -19,8 +22,8 @@
 }
 
 :root {
-  --font-ui: "DigitsBold", "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
-  --font-display: "DigitsBold", "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
+  --font-ui: "DigitsBold", "ZQKFreefont", "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
+  --font-display: "DigitsBold", "ZQKFreefont", "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
   --text-page-title: clamp(2rem, 2vw + .5rem, 2.25rem);
   --text-home-title: clamp(2.25rem, 4vw, 2.875rem);
   --text-brand: 1.3125rem;
@@ -338,7 +341,7 @@ html:has(.app-shell--tech) {
 
 /* 首页科技风首屏：欢迎标题、斜切快捷卡片、城市剪影与数码管数据条。 */
 .tech-hero {
-  --font-tech: "DigitsBold", "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-tech: "DigitsBold", "ZQKFreefont", "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   position: relative;
   isolation: isolate;
@@ -1136,6 +1139,8 @@ html:has(.app-shell--tech) {
   overflow-y: auto;
 }
 .course-dialog--rect form { display: flex; flex-direction: column; }
+/* “标题”字段行标签：比通用弹窗 label 大一号、颜色更实。 */
+.course-dialog--rect .field-row > label { font-size: 1rem; font-weight: 450; color: #c9ccd4; }
 .course-dialog--rect .dialog-close {
   position: absolute;
   top: .5rem;
@@ -1160,27 +1165,28 @@ html:has(.app-shell--tech) {
 .course-dialog--rect .dialog-close:disabled { opacity: .4; cursor: not-allowed; }
 .dialog-rect-submit {
   align-self: center;
-  margin-block-start: 1rem;
-  min-inline-size: 9rem;
-  padding: .5625rem 1.375rem;
+  margin-block-start: .875rem;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
   border: 0;
   border-radius: .625rem;
   background: #ffffff;
   color: #0a0a0c;
-  font-size: .9375rem;
-  font-weight: 500;
-  letter-spacing: .02em;
+  font-size: 1.1875rem;
+  line-height: 1;
   cursor: pointer;
   transition: box-shadow 180ms ease-out, opacity 180ms ease-out;
 }
+.dialog-rect-submit span { display: block; }
 .dialog-rect-submit:hover:not(:disabled) { box-shadow: 0 0 0 2px #0a0a0c, 0 4px 16px rgb(255 255 255 / 18%); }
 .dialog-rect-submit:disabled { opacity: .4; cursor: not-allowed; }
 
-/* 资料范围：无外框无标题，两个单选项直接排列。 */
-.chat-scope-choices { display: grid; gap: .375rem; margin-block-start: .5rem; }
+/* 资料范围：无外框无标题，两个单选项直接排列；与下方“选择参考资料”拉开间距。 */
+.chat-scope-choices { display: grid; gap: .375rem; margin-block: .5rem 1rem; }
 .chat-scope-choices .chat-choice { margin-block: 0; }
-/* “选择参考资料”说明行 + 资料清单框：清单有独立垂直滚动条。 */
-.chat-picks-label { margin-block: .75rem 0; }
+/* “选择参考资料”说明行（小号灰字）+ 资料清单框：清单有独立垂直滚动条。 */
+.chat-picks-label { margin-block: 0 .375rem; color: var(--muted); font-size: .8125rem; letter-spacing: .04em; }
 .chat-document-picks {
   max-height: 10rem;
   overflow-y: auto;
@@ -1791,9 +1797,9 @@ html:has(.app-shell--tech) {
   padding: 0;
   border: 0;
   background: none;
-  color: #ffd24a;
+  color: #ffffff;
   cursor: pointer;
-  filter: drop-shadow(0 0 7px rgb(255 210 74 / 55%));
+  filter: drop-shadow(0 0 7px rgb(255 210 74 / 75%));
   transition: left 340ms cubic-bezier(.22, 1, .36, 1), translate 340ms cubic-bezier(.22, 1, .36, 1),
     color 150ms ease-out, filter 150ms ease-out;
 }
@@ -1806,7 +1812,7 @@ html:has(.app-shell--tech) {
 }
 .chat-side-toggle--collapsed { left: 3.5rem; translate: 0 -50%; }
 .chat-side-toggle--collapsed svg { rotate: 180deg; }
-.chat-side-toggle:hover { color: #ffe38a; filter: drop-shadow(0 0 11px rgb(255 210 74 / 85%)); }
+.chat-side-toggle:hover { filter: drop-shadow(0 0 11px rgb(255 210 74 / 95%)); }
 @media (prefers-reduced-motion: reduce) { .chat-side-toggle { transition: none; } }
 /* ⋯ 菜单各项的行内图标。 */
 .doc-tree-menu > button { display: flex; align-items: center; gap: .4375rem; }
@@ -2038,8 +2044,28 @@ html:has(.app-shell--tech) {
   cursor: pointer;
 }
 .chat-citation-link:hover { color: #a8e2ff; text-decoration: underline; text-underline-offset: 3px; }
-/* 气泡内展开的引用片段：淡蓝左边框 + 原片段文本 + 文件名/页号小字。 */
-.chat-citation-inline { display: grid; gap: .375rem; padding: .5rem .75rem; border-inline-start: 3px solid rgb(127 212 255 / 55%); background: rgb(127 212 255 / 8%); border-radius: .375rem; }
+/* 气泡内展开的引用片段：淡蓝左边框 + 原片段文本 + 文件名/页号小字。
+   外层 .chat-citation-collapse 用 grid-template-rows 0fr→1fr 过渡实现平滑展开/收起。 */
+.chat-citation-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 260ms ease, opacity 220ms ease;
+}
+.chat-citation-collapse--open { grid-template-rows: 1fr; opacity: 1; }
+.chat-citation-inline {
+  display: grid;
+  gap: .375rem;
+  min-height: 0;
+  overflow: hidden;
+  padding: .5rem .75rem;
+  border-inline-start: 3px solid rgb(127 212 255 / 55%);
+  background: rgb(127 212 255 / 8%);
+  border-radius: .375rem;
+  transition: padding 260ms ease;
+}
+/* 收起时上下 padding 同步归零，否则 0fr 行仍会被 padding 撑出一截。 */
+.chat-citation-collapse:not(.chat-citation-collapse--open) .chat-citation-inline { padding-block: 0; }
 .chat-citation-meta { margin: 0; color: #7fd4ff; font-size: var(--text-status); }
 .chat-citation-excerpt { margin: 0; color: var(--ink); font-size: var(--text-status); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-answer-note { color: var(--warning); }

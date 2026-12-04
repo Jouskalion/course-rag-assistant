@@ -404,11 +404,12 @@ watch(sideCollapsed, collapsed => { if (!collapsed) sweepKey.value++; });
           <RequestError v-if="conversationWrite?.phase === 'rejected'" :error="conversationWrite.error" />
           <p v-if="conversationWrite?.phase === 'pending'" class="document-status-note" role="status">正在提交…</p>
         </div>
-        <!-- 提交按钮放在 .dialog-fields 之外，作为 form（flex 列）的直接子项水平居中。 -->
+        <!-- 提交按钮放在 .dialog-fields 之外，作为 form（flex 列）的直接子项水平居中；纯 ✔ 图标按钮。 -->
         <button type="submit" class="dialog-rect-submit"
           :disabled="writeLocked || (editing.kind === 'create' && !canCreate) || (editing.kind !== 'delete' && titleLength > 80)
-            || (editing.kind === 'rename' && !titleLength)">
-          {{ editing.kind === 'create' ? '创建会话' : editing.kind === 'rename' ? '保存标题' : '确认删除' }}
+            || (editing.kind === 'rename' && !titleLength)"
+          :aria-label="editing.kind === 'delete' ? '确认删除' : editing.kind === 'create' ? '创建会话' : '保存标题'">
+          <span aria-hidden="true">✔</span>
         </button>
       </form>
     </dialog>

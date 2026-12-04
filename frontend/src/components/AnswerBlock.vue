@@ -17,6 +17,9 @@ const labels: Record<Turn['status'], string> = {
 
 // 点击引用编号：在当前气泡内展开/收起对应引用片段，不再弹窗。
 const expandedCitation = ref<number | null>(null);
+const activeCitation = computed(() =>
+  expandedCitation.value != null && citations.value.has(expandedCitation.value)
+    ? citations.value.get(expandedCitation.value) ?? null : null);
 
 function toggleCitation(id: number) {
   expandedCitation.value = expandedCitation.value === id ? null : id;
@@ -41,9 +44,13 @@ function toggleCitation(id: number) {
                 @click="toggleCitation(id)">引用 {{ id }}</button>
             </template>
           </div>
-          <div v-if="expandedCitation != null && citations.has(expandedCitation)" class="chat-citation-inline">
-            <p class="chat-citation-meta">{{ citations.get(expandedCitation)?.file_name }} · P{{ citations.get(expandedCitation)?.page_no }}</p>
-            <p class="chat-citation-excerpt">{{ citations.get(expandedCitation)?.excerpt }}</p>
+          <!-- 引用片段常渲染，用 class 切换 0fr→1fr 过渡，展开/收起带平滑动画。 -->
+          <div class="chat-citation-collapse"
+            :class="{ 'chat-citation-collapse--open': activeCitation != null }">
+            <div class="chat-citation-inline" :aria-hidden="activeCitation == null">
+              <p class="chat-citation-meta">{{ activeCitation?.file_name }} · P{{ activeCitation?.page_no }}</p>
+              <p class="chat-citation-excerpt">{{ activeCitation?.excerpt }}</p>
+            </div>
           </div>
         </div>
         <TurnFeedback :turn-id="turn.id" :conversation-id="turn.conversation_id" :feedback="feedback" @saved="emit('feedback', $event)" />
