@@ -201,13 +201,13 @@ html:has(.app-shell--tech) {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: .625rem;
-  color: var(--muted);
+  color: #c6cad2; /* 比灰字更亮一档：灰色选中框和荧光容易吞掉暗图标 */
   transition: background-color 150ms ease-out, color 150ms ease-out;
 }
-.icon-rail a svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.icon-rail a:hover { background: var(--surface-muted); color: var(--ink); }
+.icon-rail a svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-rail a:hover { background: var(--surface-muted); color: #ffffff; }
 .icon-rail nav { position: relative; display: flex; flex-direction: column; gap: .5rem; }
-.icon-rail a.router-link-exact-active { color: var(--muted); }
+.icon-rail a.router-link-exact-active { color: var(--ink); }
 /* 当前页图标荧光发光效果。 */
 .icon-rail a.router-link-exact-active svg {
   filter: drop-shadow(0 0 4px rgb(255 255 255 / 55%)) drop-shadow(0 0 10px rgb(255 255 255 / 30%));
@@ -1695,39 +1695,36 @@ html:has(.app-shell--tech) {
   transform: translateY(-110%);
   animation: chat-sweep 1.5s ease-in-out .1s 1 both;
 }
-@keyframes chat-sweep { to { transform: translateY(110%); } }
+@keyframes chat-sweep { to { transform: translateY(110%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .chat-session-list::after { animation: none; content: none; } }
-/* 会话列表右缘中间的展开/收起箭头：半搭在列表边线上，收起时移到图标栏右缘。 */
+/* 会话列表右缘中间的展开/收起箭头：一个白色小实心三角，无底框无边框；收起时移到图标栏右缘。 */
 .chat-side-toggle {
   position: fixed;
   top: 50%;
-  left: calc(3.5rem + 13rem - .625rem);
+  left: calc(3.5rem + 13rem - .75rem);
   translate: 0 -50%;
   z-index: 55;
   display: grid;
   place-items: center;
-  width: 1.25rem;
-  height: 2.75rem;
+  width: 1.5rem;
+  height: 2.5rem;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: .375rem;
-  background: var(--surface-muted);
-  color: var(--muted);
+  border: 0;
+  background: none;
+  color: #ffffff;
   cursor: pointer;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 45%));
 }
 .chat-side-toggle svg {
-  width: .875rem;
-  height: .875rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: .8125rem;
+  height: .8125rem;
+  fill: currentColor;
+  stroke: none;
   transition: rotate 240ms ease;
 }
-.chat-side-toggle--collapsed { left: calc(3.5rem - .625rem); }
+.chat-side-toggle--collapsed { left: calc(3.5rem - .75rem); }
 .chat-side-toggle--collapsed svg { rotate: 180deg; }
-.chat-side-toggle:hover { color: var(--ink); background: var(--surface-soft); }
+.chat-side-toggle:hover { color: #ffd24a; }
 /* ⋯ 菜单各项的行内图标。 */
 .doc-tree-menu > button { display: flex; align-items: center; gap: .4375rem; }
 .doc-tree-menu > button svg {
@@ -1796,14 +1793,15 @@ html:has(.app-shell--tech) {
 .chat-course-bar--picker { display: inline-flex; position: relative; margin-block-end: 0; }
 .chat-course-bar--picker .chat-course-menu { top: calc(100% + .25rem); inset-inline-start: 0; }
 .chat-conversation h2, .chat-composer, .chat-citation-content { overflow-wrap: anywhere; }
-/* 会话详情：黑色背景；标题栏固定顶部、会话名水平置中；对话区独立滚动；输入区固定底部。
-   用 .panel.chat-conversation 提高特异性，压过 .app-shell--tech .panel 的 transparent 背景。 */
+/* 会话详情：黑色背景（比侧栏/画布的 #1f2023 明显更黑，两个区域一眼可分）；标题栏固定顶部、
+   会话名水平置中；对话区独立滚动；输入区固定底部。用 .panel.chat-conversation 提高特异性，
+   压过 .app-shell--tech .panel 的 transparent 背景。 */
 .panel.chat-conversation {
   display: flex;
   flex-direction: column;
   height: calc(100vh - 2.125rem); /* 顶到视口底部，让输入区贴住底边 */
   overflow: hidden;
-  background: #1f2023;
+  background: #0b0c0e;
 }
 .chat-titlebar {
   position: relative;
@@ -1844,15 +1842,35 @@ html:has(.app-shell--tech) {
 .chat-titlebar-icon:hover:not(:disabled) { color: #ffd24a; background: rgb(255 210 74 / 12%); }
 .chat-titlebar-icon:disabled { opacity: .4; cursor: not-allowed; }
 .chat-titlebar-gear { position: absolute; inset-inline-end: .75rem; }
-/* 空会话欢迎态：垂直水平居中的笑脸 + 欢迎语。 */
+/* 空会话欢迎态：垂直水平居中的小机器人 + 欢迎语。 */
 .chat-empty {
   margin: auto;
   display: grid;
   justify-items: center;
-  gap: .75rem;
+  gap: .875rem;
   color: var(--muted);
 }
-.chat-empty-face { font-size: 3.25rem; line-height: 1; filter: grayscale(.15); }
+.chat-empty-face { line-height: 1; }
+.chat-empty-bot {
+  width: 5.25rem;
+  height: 5.25rem;
+  fill: none;
+  stroke: #e8eaee;
+  stroke-width: 3.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chat-empty-bot .chat-empty-eyes circle,
+.chat-empty-bot .chat-empty-antennas circle { fill: #e8eaee; stroke: none; }
+.chat-empty-bot .chat-empty-mouth { fill: #e8eaee; stroke: none; }
+/* 眼睛巡逻动画：向右移出脸外 → 停顿 → 移回来，循环。 */
+.chat-empty-eyes { animation: chat-eyes 2.8s ease-in-out 1s infinite; }
+@keyframes chat-eyes {
+  0%, 26% { transform: translateX(0); }
+  46%, 58% { transform: translateX(24px); }
+  78%, 100% { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) { .chat-empty-eyes { animation: none; } }
 .chat-empty-line { margin: 0; font-size: var(--text-section); color: var(--ink); }
 /* 字数超限错误：左上角弹出提示。 */
 .chat-limit-toast {

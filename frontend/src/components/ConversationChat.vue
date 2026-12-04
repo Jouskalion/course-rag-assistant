@@ -306,7 +306,23 @@ function onEditorEnter(event: KeyboardEvent) {
         <RequestError v-else-if="history.error.value" :error="history.error.value" unavailable-message="问答历史接口尚未实现（HTTP 501）。" />
         <!-- 空会话欢迎态：垂直水平居中，黑色背景上的笑脸 + 欢迎语。 -->
         <div v-else-if="!visibleTurns.length && !history.pending.value" class="chat-empty">
-          <span class="chat-empty-face" aria-hidden="true">😊</span>
+          <span class="chat-empty-face" aria-hidden="true">
+            <!-- 简单小机器人：圆角方脸 + 两根天线 + 眼睛（左右来回巡逻）+ 横条嘴。 -->
+            <svg class="chat-empty-bot" viewBox="0 0 64 64">
+              <g class="chat-empty-antennas">
+                <line x1="24" y1="13" x2="17" y2="6" />
+                <line x1="40" y1="13" x2="47" y2="6" />
+                <circle cx="16" cy="5.5" r="3" />
+                <circle cx="48" cy="5.5" r="3" />
+              </g>
+              <rect class="chat-empty-head" x="10" y="13" width="44" height="42" rx="11" />
+              <g class="chat-empty-eyes">
+                <circle cx="23.5" cy="30" r="3.6" />
+                <circle cx="40.5" cy="30" r="3.6" />
+              </g>
+              <rect class="chat-empty-mouth" x="26" y="38.5" width="12" height="4.8" rx="2.4" />
+            </svg>
+          </span>
           <p class="chat-empty-line">你好，欢迎向我提问</p>
         </div>
         <ol v-if="visibleTurns.length" class="chat-turns">

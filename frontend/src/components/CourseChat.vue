@@ -302,7 +302,7 @@ watch(() => courseId, () => { sweepKey.value++; });
         <button class="chat-side-toggle" :class="{ 'chat-side-toggle--collapsed': sideCollapsed }" type="button"
           :aria-label="sideCollapsed ? '展开会话列表' : '收起会话列表'" :title="sideCollapsed ? '展开会话列表' : '收起会话列表'"
           @click="sideCollapsed = !sideCollapsed">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5 L7.5 12 L16 19 Z" /></svg>
         </button>
       </aside>
 

@@ -100,12 +100,14 @@ if (layout2.sessions) {
 const empty = await evalJs(`(() => {
   const vh = window.innerHeight;
   const empty = document.querySelector('.chat-empty');
-  const face = document.querySelector('.chat-empty-face');
+  const bot = document.querySelector('.chat-empty-bot');
+  const eyes = document.querySelector('.chat-empty-eyes');
   const composer = document.querySelector('.chat-composer');
   const conv = document.querySelector('.panel.chat-conversation');
   const c = composer?.getBoundingClientRect();
   return JSON.stringify({
-    emptyShown: !!empty, face: face?.textContent ?? null,
+    emptyShown: !!empty, bot: !!bot, eyesAnim: eyes ? getComputedStyle(eyes).animationName : null,
+    convBg: conv ? getComputedStyle(conv).backgroundColor : null,
     emptyCentered: empty ? Math.round(empty.getBoundingClientRect().top) : null,
     composerBottomGap: c ? Math.round(vh - c.bottom) : null,
     convBottomGap: conv ? Math.round(vh - conv.getBoundingClientRect().bottom) : null,
@@ -113,6 +115,21 @@ const empty = await evalJs(`(() => {
 })()`);
 console.log('empty state:', empty);
 await shot('chat6-empty.png');
+
+// 3.5) 扫光结束后的残留检查（等 2s 动画播完）：::after 终态 opacity 应为 0；收起按钮样式。
+const sweepEnd = await evalJs(`(() => {
+  const list = document.querySelector('.chat-session-list');
+  const sweep = list ? getComputedStyle(list, '::after') : null;
+  const toggle = document.querySelector('.chat-side-toggle');
+  const ts = toggle ? getComputedStyle(toggle) : null;
+  const rail = [...document.querySelectorAll('.icon-rail a')].map(a => ({
+    color: getComputedStyle(a).color, w: getComputedStyle(a.querySelector('svg')).strokeWidth,
+    active: a.classList.contains('router-link-exact-active'),
+  }));
+  return JSON.stringify({ sweepOpacity: sweep?.opacity ?? null, sweepAnim: sweep?.animationName ?? null,
+    toggleBg: ts?.backgroundColor ?? null, toggleColor: ts?.color ?? null, rail });
+})()`);
+console.log('sweepEnd/toggle/rail:', sweepEnd);
 
 // 4) 输入超长文本 → 左上角 toast（不发送）。
 await evalJs(`(() => {
