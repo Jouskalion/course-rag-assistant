@@ -116,10 +116,10 @@ window.document.addEventListener('pointerdown', onGlobalPointerDown, true);
               </button>
             </div>
           </div>
-          <!-- 资料范围：右侧无框文字“已选 N 份”+箭头靠最右，点开下拉菜单。 -->
+          <!-- 资料范围：无框文字“已选 N 份”居中，下拉箭头钉在行最右，点开下拉菜单。 -->
           <div class="retrieval-setting-row">
             <div class="retrieval-row-name">资料范围</div>
-            <div class="retrieval-row-value retrieval-row-value--end">
+            <div class="retrieval-row-value">
               <button type="button" class="retrieval-scope-trigger" aria-haspopup="menu" :aria-expanded="!!scopeMenu"
                 @click.stop="toggleScopeMenu($event)">
                 <span class="retrieval-scope-label">已选 {{ selected.length }} 份</span>

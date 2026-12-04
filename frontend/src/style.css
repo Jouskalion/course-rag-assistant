@@ -2210,6 +2210,9 @@ textarea.chat-input { resize: vertical; }
   display: flex;
   align-items: center;
   padding-inline: .875rem;
+  /* 该字体字体框上重下轻（ascent 13/descent 4），字形视觉偏高约 4.5px，
+     用顶部内边距把墨迹压回视觉中心。 */
+  padding-block-start: .55rem;
   color: #1c1c20;
   font-weight: 500;
 }
@@ -2232,7 +2235,7 @@ textarea.chat-input { resize: vertical; }
   border: 0;
   color: var(--ink);
 }
-.retrieval-row-value--end { justify-content: flex-end; padding-inline-end: .875rem; }
+.retrieval-scope-trigger svg { position: absolute; right: .875rem; top: 50%; transform: translateY(-50%); }
 .retrieval-topk-arrow {
   display: grid;
   place-items: center;
@@ -2256,11 +2259,12 @@ textarea.chat-input { resize: vertical; }
   user-select: none;
 }
 .retrieval-scope-trigger {
-  display: inline-flex;
+  flex: 1;
+  align-self: stretch;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: .5rem;
-  min-width: 0;
-  max-width: 100%;
+  justify-content: center;
   padding: 0;
   border: 0;
   background: none;
