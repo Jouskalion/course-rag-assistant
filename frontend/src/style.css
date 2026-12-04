@@ -2438,21 +2438,31 @@ textarea.chat-input { resize: vertical; }
 }
 .guide-steps {
   display: grid;
-  gap: var(--space-md);
+  justify-items: start;
   width: min(46rem, 100%);
   margin: var(--space-lg) auto 0;
   padding: 0;
   list-style: none;
 }
+/* 步骤不带框，仅靠向下箭头做垂直区隔；箭头与序号列对齐居中。 */
 .guide-step {
+  position: relative;
   display: flex;
   gap: var(--space-md);
-  padding: var(--space-md);
-  border: 1px solid var(--line);
-  border-radius: .875rem;
-  background: #303236;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 40%);
 }
+.guide-step-arrow {
+  position: absolute;
+  inset-inline-start: 0;
+  inline-size: 2.25rem;
+  block-size: 2rem;
+  inset-block-start: 100%;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  color: #8a8f99;
+}
+.guide-step:not(:last-child) { margin-block-end: 2.5rem; }
+.guide-step-arrow svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .guide-step-no {
   flex: none;
   display: grid;
@@ -2465,7 +2475,7 @@ textarea.chat-input { resize: vertical; }
   font-weight: 700;
   font-size: 1.125rem;
 }
-.guide-step-main { display: grid; gap: var(--space-xs); min-width: 0; }
+.guide-step-main { display: grid; gap: var(--space-xs); min-width: 0; padding-block: .125rem; }
 .guide-step-title { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: var(--text-section); font-weight: 500; color: var(--ink); }
 .guide-step-icon { display: grid; place-items: center; flex: none; color: #9db4ff; }
 .guide-step-icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

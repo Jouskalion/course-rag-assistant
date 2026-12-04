@@ -1,45 +1,45 @@
 <script setup lang="ts">
-// 教学页：纯展示页，教用户按“建课程 → 传资料 → 提问 → 跑策略对比”的顺序使用系统。
+// 教学页：纯展示页，按建课程 → 传资料 → 提问 → 跑策略对比的顺序教用户使用系统。
 type GuideStep = { key: string; title: string; icon: string; points: string[] };
 const icons = {
-  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  course: '<path d="M12 2.5l2.4 7.1 7.1 2.4-7.1 2.4L12 21.5l-2.4-7.1L2.5 12l7.1-2.4z" fill="#ffd24a" stroke="none"/>',
   document: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
-  chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
-  search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+  chat: '<path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.38 8.38 0 0 1-3.7-.9L3 21l1.9-5.8a8.38 8.38 0 0 1-.9-3.7 8.5 8.5 0 0 1 8.5-8.5 8.38 8.38 0 0 1 8.5 8.5z" fill="#ffffff" stroke="#ffffff"/><circle cx="8.3" cy="11.5" r="1.4" fill="#1f2023" stroke="none"/><circle cx="12.5" cy="11.5" r="1.4" fill="#1f2023" stroke="none"/><circle cx="16.7" cy="11.5" r="1.4" fill="#1f2023" stroke="none"/>',
+  search: '<rect x="4" y="9.5" width="6.5" height="10.5" rx="2" fill="currentColor" stroke="none"/><rect x="13.5" y="4" width="6.5" height="16" rx="2" fill="currentColor" stroke="none"/>',
   tips: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none"/>',
 };
 const steps: GuideStep[] = [
   {
-    key: 'courses', title: '第一步 · 建课程', icon: icons.folder,
+    key: 'courses', title: '建课程', icon: icons.course,
     points: [
-      '进入「课程」页，新建一门课程；系统按课程组织资料、会话与检索。',
+      '进入 课程 页，新建一门课程；系统按课程组织资料、会话与检索。',
       '切换课程后，资料、问答和策略页都会跟随当前课程。',
     ],
   },
   {
-    key: 'documents', title: '第二步 · 传资料', icon: icons.document,
+    key: 'documents', title: '传资料', icon: icons.document,
     points: [
-      '进入「资料」页，为当前课程上传 PDF；等待解析完成，状态变为「就绪」。',
-      '保持资料「已启用」，禁用状态的资料不会被检索到。',
+      '进入 资料 页，为当前课程上传 PDF；等待解析完成，状态变为 就绪。',
+      '保持资料 已启用，禁用状态的资料不会被检索到。',
     ],
   },
   {
-    key: 'chat', title: '第三步 · 提问', icon: icons.chat,
+    key: 'chat', title: '提问', icon: icons.chat,
     points: [
-      '进入「问答」页，选择课程后按 + 开启新会话，并勾选本次使用的参考资料。',
+      '进入 问答 页，选择课程后按 + 开启新会话，并勾选本次使用的参考资料。',
       '输入问题得到回答；回答末尾的引用编号可展开查看出处片段。',
       '资料范围只在新建会话时确定，变更范围需要再建一个新会话。',
-      '对回答满意或不满意，都可以用「评价」提交反馈。',
+      '对回答满意或不满意，都可以用 评价 提交反馈。',
     ],
   },
   {
-    key: 'retrieval', title: '第四步 · 跑策略对比', icon: icons.search,
+    key: 'retrieval', title: '跑策略对比', icon: icons.search,
     points: [
-      '进入「策略」页，在搜索条输入检索问题（右端放大镜即运行）。',
-      '「结果条数」控制每种策略返回的片段数（1–10，用上下箭头调整）。',
-      '「资料范围」勾选参与检索的资料，可一键全选或取消全选。',
+      '进入 策略 页，在搜索条输入检索问题（右端放大镜即运行）。',
+      '结果条数 控制每种策略返回的片段数（1–10，用上下箭头调整）。',
+      '资料范围 勾选参与检索的资料，可一键全选或取消全选。',
       '系统并行运行三种策略：BM25 关键词、Dense 向量、Hybrid 混合，点开片段查看原文与相关度。',
-      '页面底部可「导出结果 JSON」保存本次对比数据。',
+      '页面底部可 导出结果 JSON 保存本次对比数据。',
     ],
   },
   {
@@ -62,7 +62,6 @@ const steps: GuideStep[] = [
     </div>
     <div class="tech-hero-copy">
       <h1 id="guide-title" class="guide-title">GUIDE</h1>
-      <p>四步上手：建课程 → 传资料 → 提问 → 跑策略对比</p>
     </div>
 
     <ol class="guide-steps">
@@ -76,6 +75,10 @@ const steps: GuideStep[] = [
           <ul class="guide-step-points">
             <li v-for="point in step.points" :key="point">{{ point }}</li>
           </ul>
+        </div>
+        <!-- 垂直步骤指示：向下箭头指向下一步，最后一步没有。 -->
+        <div v-if="index < steps.length - 1" class="guide-step-arrow" aria-hidden="true">
+          <svg viewBox="0 0 16 16"><path d="M8 2v10M3.5 8.5L8 13l4.5-4.5"/></svg>
         </div>
       </li>
     </ol>
