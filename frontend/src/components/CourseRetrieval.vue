@@ -167,6 +167,6 @@ window.document.addEventListener('pointerdown', onGlobalPointerDown, true);
         </div>
       </div>
     </Teleport>
-    <RetrievalResults v-if="lastRun" :comparison="lastRun" :running="running" :document-names="documentNames" />
+    <RetrievalResults :comparison="lastRun" :running="running" :document-names="documentNames" />
   </div>
 </template>
