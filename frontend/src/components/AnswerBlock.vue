@@ -23,13 +23,12 @@ function showCitation(id: number) {
 
 <template>
   <article class="chat-turn">
-    <div class="chat-question">
-      <p class="chat-message-label">{{ turn.retry_of_turn_id ? '重试问题' : '问题' }}</p>
+    <!-- 聊天式气泡：问题靠右，回答靠左，不显示标签。 -->
+    <div class="chat-bubble chat-bubble--question">
       <p class="chat-message-text">{{ turn.question }}</p>
     </div>
-    <div class="chat-answer">
+    <div class="chat-bubble chat-bubble--answer">
       <template v-if="turn.status === 'answered'">
-        <p class="chat-message-label">回答</p>
         <div v-for="(block, index) in turn.answer_blocks" :key="index" class="chat-answer-block">
           <p class="chat-message-text">{{ block.text }}</p>
           <div v-if="block.citation_ids.length" class="button-group" aria-label="本段引用">

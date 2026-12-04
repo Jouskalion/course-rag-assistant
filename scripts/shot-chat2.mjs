@@ -1,4 +1,5 @@
-// 截图对话页侧栏（只读验证，不创建任何数据）：未选课空态 + 顶栏⋯菜单 + 会话项⋯菜单。
+// 截图对话页（只读验证，不创建/删除任何数据）：固定侧栏+独立滚动、金色选中、悬停⋯、
+// 顶栏菜单向右展开、详情区黑底+置中标题栏+聊天气泡+输入框发送图标。
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,8 +7,8 @@ import path from 'node:path';
 const outDir = path.resolve('scripts/tmp-shots');
 fs.mkdirSync(outDir, { recursive: true });
 const PORT = 9227;
-const profile = path.resolve('scripts/tmp-shots/profile-chat3');
-fs.rmSync(profile, { force: true, recursive: true });
+const profile = path.resolve('scripts/tmp-shots/profile-chat4');
+try { fs.rmSync(profile, { force: true, recursive: true }); } catch { /* 沙箱拦截删除时忽略，复用旧目录 */ }
 
 const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
@@ -36,7 +37,6 @@ socket.addEventListener('message', e => {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 await command('Runtime.enable');
 await command('Page.enable');
-
 const evalJs = async expr => {
   const r = await command('Runtime.evaluate', { expression: expr, returnByValue: true });
   return r.result?.result?.value;
@@ -46,64 +46,80 @@ const shot = async name => {
   fs.writeFileSync(path.join(outDir, name), Buffer.from(s.result.data, 'base64'));
 };
 
-// 场景一：未选课程直接进会话页 → 应显示页内"选择课程"下拉。
-await command('Page.navigate', { url: 'http://localhost:5173/#/chat' });
+await command('Page.navigate', { url: 'http://localhost:5173/#/courses' });
 await sleep(2500);
-const emptyInfo = await evalJs(`(() => {
-  const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '选择课程');
-  return JSON.stringify({ hasPicker: !!btn });
-})()`);
-console.log('empty state:', emptyInfo);
-await evalJs(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '选择课程')?.click()`);
-await sleep(800);
-const menuInfo = await evalJs(`(() => {
-  const menu = document.querySelector('.chat-course-menu');
-  return JSON.stringify({ open: !!menu, options: [...(menu?.querySelectorAll('.chat-course-option') ?? [])].map(b => b.textContent.trim()) });
-})()`);
-console.log('picker menu:', menuInfo);
-await shot('chat-empty-picker.png');
-// 选"项目管理"进入。
-await evalJs(`[...document.querySelectorAll('.chat-course-menu .chat-course-option')].find(b => b.textContent.trim() === '项目管理')?.click()`);
+await evalJs(`[...document.querySelectorAll(".level-diamond")].find(b => b.title === '项目管理')?.click()`);
+await sleep(1200);
+await command('Page.navigate', { url: 'http://localhost:5173/#/chat' });
 await sleep(2000);
 
-// 场景二：已选课程 → 顶栏 ⋯ 菜单。
-const base = await evalJs(`(() => {
-  const rows = [...document.querySelectorAll('.chat-session-row')];
+// 1) 侧栏固定 + 独立滚动 + 金色选中 + ⋯悬停隐藏。
+const side = await evalJs(`(() => {
+  const side = document.querySelector('.chat-side');
+  const body = document.querySelector('.chat-side-body');
+  const row = document.querySelector('.chat-session-row--active');
+  const more = document.querySelector('.chat-item-more');
+  const cs = side ? getComputedStyle(side) : null;
   return JSON.stringify({
-    courseName: document.querySelector('.chat-course-name')?.textContent?.trim(),
-    rows: rows.length,
-    moreBtns: document.querySelectorAll('.chat-item-more').length,
-    sessionWeight: getComputedStyle(document.querySelector('.chat-session')).fontWeight,
-    listMargin: getComputedStyle(document.querySelector('.chat-session-list')).marginInline,
+    position: cs?.position, top: cs?.top, left: Math.round(side?.getBoundingClientRect().left ?? -1),
+    bodyOverflow: body ? getComputedStyle(body).overflowY : null,
+    activeBg: row ? getComputedStyle(row).backgroundColor : null,
+    activeColor: row ? getComputedStyle(row.querySelector('.chat-session')).color : null,
+    moreOpacity: more ? getComputedStyle(more).opacity : null,
   });
 })()`);
-console.log('sidebar:', base);
+console.log('sidebar:', side);
+await shot('chat4-sidebar.png');
+
+// 2) 顶栏 ⋯ 菜单向右展开：menu.left ≈ button.right + 8。
 await evalJs(`document.querySelector('.chat-side-more')?.click()`);
 await sleep(500);
 const sideMenu = await evalJs(`(() => {
+  const btn = document.querySelector('.chat-side-more').getBoundingClientRect();
   const menu = document.querySelector('.chat-side-menu');
-  return JSON.stringify({ open: !!menu, actions: [...(menu?.querySelectorAll('.chat-menu-action') ?? [])].map(b => b.textContent.trim()) });
+  const m = menu?.getBoundingClientRect();
+  return JSON.stringify({ open: !!menu, btnRight: Math.round(btn.right), menuLeft: Math.round(m?.left ?? -1), menuTop: Math.round(m?.top ?? -1) });
 })()`);
-console.log('side menu:', sideMenu);
-await shot('chat-side-menu.png');
-// 展开"切换课程"子列表截图。
-await evalJs(`[...document.querySelectorAll('.chat-menu-action')].find(b => b.textContent.trim() === '切换课程')?.click()`);
-await sleep(800);
-await shot('chat-side-courses.png');
+console.log('side menu pos:', sideMenu);
+await shot('chat4-sidemenu.png');
 await evalJs(`document.body.click()`);
 await sleep(300);
 
-// 场景三：会话项 ⋯ 菜单。
-await evalJs(`document.querySelector('.chat-item-more')?.click()`);
-await sleep(500);
-const itemMenu = await evalJs(`(() => {
-  const menu = document.querySelector('.chat-item-menu');
-  return JSON.stringify({ open: !!menu, actions: [...(menu?.querySelectorAll(':scope > button') ?? [])].map(b => b.textContent.trim()) });
+// 3) 逐个点开会话，找到有问答记录的那个 → 详情区。
+for (let i = 0; i < 3; i++) {
+  await evalJs(`[...document.querySelectorAll('.chat-session')][${i}]?.click()`);
+  await sleep(1800);
+  const probe = await evalJs(`JSON.stringify({ bubbles: document.querySelectorAll('.chat-bubble').length })`);
+  console.log(`session[${i}]:`, probe);
+  if (JSON.parse(probe).bubbles > 0) break;
+}
+const detail = await evalJs(`(() => {
+  const conv = document.querySelector('.chat-conversation');
+  const bar = document.querySelector('.chat-titlebar');
+  const thread = document.querySelector('.chat-thread');
+  const q = document.querySelector('.chat-bubble--question');
+  const a = document.querySelector('.chat-bubble--answer');
+  const editor = document.querySelector('.chat-editor');
+  const send = document.querySelector('.chat-send');
+  const label = document.querySelector('.chat-message-label');
+  const oldSend = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '发送问题');
+  return JSON.stringify({
+    bg: conv ? getComputedStyle(conv).backgroundColor : null,
+    titlebar: !!bar,
+    titleCentered: bar ? getComputedStyle(bar).justifyContent : null,
+    threadOverflow: thread ? getComputedStyle(thread).overflowY : null,
+    threadText: (thread?.innerText ?? '').slice(0, 120).replace(/\\n/g, '|'),
+    qAlign: q ? getComputedStyle(q).alignSelf : null,
+    aAlign: a ? getComputedStyle(a).alignSelf : null,
+    qRadius: q ? getComputedStyle(q).borderRadius : null,
+    textWeight: q ? getComputedStyle(q.querySelector('.chat-message-text')).fontWeight : null,
+    editor: !!editor, sendIcon: !!send, oldLabel: !!label, oldSendBtn: !!oldSend,
+  });
 })()`);
-console.log('item menu:', itemMenu);
-await shot('chat-item-menu.png');
+console.log('detail:', detail);
+await shot('chat4-detail.png');
 
 socket.close();
 chrome.kill();
-fs.rmSync(profile, { force: true, recursive: true, maxRetries: 3 });
+try { fs.rmSync(profile, { force: true, recursive: true, maxRetries: 3 }); } catch { /* 忽略清理失败 */ }
 console.log('saved');

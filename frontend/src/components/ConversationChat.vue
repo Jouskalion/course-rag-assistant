@@ -265,49 +265,50 @@ function resend() {
   const current = write.value;
   if (current?.phase === 'unknown' && !props.deleting) void writes.submitTurn(conversationId, current.command);
 }
+
+// Enter 直接发送，Shift+Enter 换行；中文输入法组词中的回车不触发发送。
+function onEditorEnter(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return;
+  ask();
+}
 </script>
 
 <template>
   <section class="panel chat-conversation" aria-labelledby="chat-current-heading">
-    <div class="panel-heading">
+    <!-- 标题栏：会话名固定顶部、水平置中。 -->
+    <div class="chat-titlebar">
       <h2 id="chat-current-heading">{{ conversation.data.value?.title ?? '会话详情' }}</h2>
     </div>
     <p v-if="!conversation.data.value && conversation.pending.value" class="panel-message" role="status">正在读取会话…</p>
-    <RequestError v-else-if="conversation.error.value" :error="conversation.error.value" unavailable-message="会话详情接口尚未实现（HTTP 501）。">
+    <RequestError v-else-if="conversation.error.value" :error="conversation.error.value" unavailable-message="会话接口尚未实现（HTTP 501）。">
       <button class="button button--small" type="button" @click="refresh">重新读取</button>
     </RequestError>
     <template v-else-if="conversation.data.value">
-      <div class="chat-scope">
-        <div class="chat-scope-heading">
-          <details>
-            <summary>固定范围 · {{ conversation.data.value.document_ids.length }} 份资料</summary>
-            <ul>
-              <li v-for="id in conversation.data.value.document_ids" :key="id">
-                {{ documentNames.get(id) ?? id }}<span v-if="unavailable.includes(id)"> · 当前不可检索</span>
-              </li>
-            </ul>
-          </details>
-          <button class="button button--small" type="button" :disabled="writeLocked" @click="emit('newScope', conversation.data.value)">更换范围并新建</button>
-        </div>
-        <p v-if="unavailable.length" class="request-error" role="status">固定范围有 {{ unavailable.length }} 份资料不可检索。需要重新选择范围才能继续提问，历史回答仍可查看。</p>
-      </div>
-
-      <div class="chat-history" :aria-busy="history.pending.value">
-        <div class="chat-history-heading">
-          <h3>问答记录</h3>
-          <button class="button button--small" type="button" :disabled="history.pending.value" @click="refresh">刷新记录</button>
+      <!-- 对话区：聊天软件式消息流，随内容垂直滚动。 -->
+      <div ref="historyViewport" class="chat-thread" :aria-busy="history.pending.value" tabindex="0" aria-label="问答消息">
+        <div class="chat-scope">
+          <div class="chat-scope-heading">
+            <details>
+              <summary>固定范围 · {{ conversation.data.value.document_ids.length }} 份资料</summary>
+              <ul>
+                <li v-for="id in conversation.data.value.document_ids" :key="id">
+                  {{ documentNames.get(id) ?? id }}<span v-if="unavailable.includes(id)"> · 当前不可检索</span>
+                </li>
+              </ul>
+            </details>
+            <button class="button button--small" type="button" :disabled="writeLocked" @click="emit('newScope', conversation.data.value)">更换范围并新建</button>
+          </div>
+          <p v-if="unavailable.length" class="request-error" role="status">固定范围有 {{ unavailable.length }} 份资料不可检索。需要重新选择范围才能继续提问，历史回答仍可查看。</p>
         </div>
         <p v-if="history.pending.value && !history.data.value" class="document-status-note" role="status">正在读取问答记录…</p>
         <RequestError v-else-if="history.error.value" :error="history.error.value" unavailable-message="问答历史接口尚未实现（HTTP 501）。" />
         <p v-else-if="!visibleTurns.length && !history.pending.value" class="document-status-note">还没有问答记录，可在下方输入问题。</p>
-        <div v-if="visibleTurns.length" ref="historyViewport" class="chat-history-body" tabindex="0" aria-label="问答消息">
-          <ol class="chat-turns">
-            <li v-for="turn in visibleTurns" :key="turn.id">
-              <AnswerBlock :turn="turn" :feedback="feedbacks.get(turn.id) ?? null" :can-retry="canAsk"
-                @cite="selectedCitation = { turnId: turn.id, citation: $event }" @retry="retry(turn)" @feedback="rememberFeedback" />
-            </li>
-          </ol>
-        </div>
+        <ol v-if="visibleTurns.length" class="chat-turns">
+          <li v-for="turn in visibleTurns" :key="turn.id">
+            <AnswerBlock :turn="turn" :feedback="feedbacks.get(turn.id) ?? null" :can-retry="canAsk"
+              @cite="selectedCitation = { turnId: turn.id, citation: $event }" @retry="retry(turn)" @feedback="rememberFeedback" />
+          </li>
+        </ol>
         <nav v-if="pageCount > 1" class="pagination" aria-label="问答记录分页">
           <button class="button button--small" type="button" :disabled="page <= 1 || history.pending.value" @click="readHistory(page - 1)">上一页</button>
           <span>第 {{ page }} / {{ pageCount }} 页</span>
@@ -318,6 +319,7 @@ function resend() {
         </nav>
       </div>
 
+      <!-- 输入区：聊天软件式输入框 + 右侧发送图标。 -->
       <form class="chat-composer" @submit.prevent="ask">
         <RequestError v-if="pollError" :error="pollError" unavailable-message="问答状态接口尚未实现（HTTP 501）。">
           <button class="button button--small" type="button" @click="pollAttempt++">恢复查询</button>
@@ -341,14 +343,19 @@ function resend() {
         </RequestError>
         <RequestError v-else-if="write?.phase === 'rejected'" :error="write.error" unavailable-message="提交问答接口尚未实现（HTTP 501）。" />
         <p v-else-if="write?.phase === 'released'" class="document-status-note" role="status">本地提交锁已解除。再次提交相同操作会沿用原请求编号。</p>
-        <label for="chat-question">问题</label>
-        <textarea id="chat-question" v-model="question" class="chat-input" rows="3" placeholder="输入关于当前资料的问题"
-          :readonly="submitting" :aria-invalid="questionLength > 2000" aria-describedby="chat-question-length" />
-        <div class="chat-composer-actions">
+        <div class="chat-composer-box">
+          <textarea id="chat-question" v-model="question" class="chat-editor" rows="1" placeholder="输入问题，Enter 发送"
+            :readonly="submitting" :aria-invalid="questionLength > 2000" aria-describedby="chat-question-length"
+            @keydown.enter.exact.prevent="onEditorEnter" />
+          <button class="chat-send" type="submit" aria-label="发送问题"
+            :disabled="!canAsk || !questionLength || questionLength > 2000">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13" /><path d="M22 2l-7 20-4-9-9-4z" /></svg>
+          </button>
+        </div>
+        <div class="chat-composer-meta">
           <p id="chat-question-length" class="document-status-note" :class="{ 'field-error': questionLength > 2000 }">{{ questionLength }} / 2000</p>
           <p v-if="write?.phase === 'pending'" class="document-status-note" role="status">正在提交问答…</p>
           <p v-else-if="activeId" class="document-status-note" role="status">当前会话有一条问答正在处理。</p>
-          <button class="button button--primary" type="submit" :disabled="!canAsk || !questionLength || questionLength > 2000">发送问题</button>
         </div>
       </form>
     </template>
