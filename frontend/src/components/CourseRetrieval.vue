@@ -107,7 +107,6 @@ function submit() {
         </fieldset>
 
         <div class="retrieval-actions">
-          <p class="document-status-note">BM25 不调用模型。Dense 和 Hybrid 在范围内有片段时需要问题向量。</p>
           <div class="button-group">
             <button v-if="running" class="button" type="button" @click="cancel">停止等待</button>
             <button class="button button--primary" type="submit" :disabled="!canSearch">
