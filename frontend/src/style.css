@@ -2207,7 +2207,7 @@ textarea.chat-input { resize: vertical; }
   display: flex;
   align-items: center;
   padding-inline: .875rem;
-  background: #1f6df2;
+  background: #17418f;
   color: #ffffff;
   font-weight: 500;
 }
@@ -2300,7 +2300,7 @@ textarea.chat-input { resize: vertical; }
   height: 2.5rem;
   border: 0;
   border-radius: 1.75rem;
-  background: #1f6df2;
+  background: #17418f;
   color: #ffffff;
   cursor: pointer;
   transition: opacity 150ms ease-out, filter 150ms ease-out;
