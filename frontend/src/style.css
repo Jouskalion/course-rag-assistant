@@ -11,6 +11,20 @@
   src: url("./assets/fonts/dinglieciweifont20250217-2.ttf") format("truetype");
   font-display: swap;
 }
+/* 全角标点专用：DingLieCi 的标点笔画过细（汉字又不在其中渲染，粗细脱节），
+   让标点跳过 DingLieCi、直接复用各栈中汉字的回退链，保证与汉字同字体同粗细。 */
+@font-face {
+  font-family: "PunctCJK";
+  src: local("Songti SC"), local("SimSun"), local("Noto Serif CJK SC"), local("Microsoft YaHei");
+  font-display: swap;
+  unicode-range: U+3000-303F, U+FF00-FFEF, U+2010-2027, U+00B7;
+}
+@font-face {
+  font-family: "PunctSans";
+  src: local("PingFang SC"), local("Microsoft YaHei"), local("Noto Sans CJK SC"), local("SimHei");
+  font-display: swap;
+  unicode-range: U+3000-303F, U+FF00-FFEF, U+2010-2027, U+00B7;
+}
 /* 数字专用字体：只覆盖 0-9（unicode-range），全站数字用更粗的无衬线西文字体渲染，
    其余字符（中文、英文、标点）正常回退到各字体栈，观感不受影响。 */
 @font-face {
@@ -22,8 +36,8 @@
 }
 
 :root {
-  --font-ui: "DigitsBold", "ZQKFreefont", "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
-  --font-display: "DigitsBold", "ZQKFreefont", "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
+  --font-ui: "DigitsBold", "ZQKFreefont", "PunctCJK", "DingLieCi", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, "Microsoft YaHei", serif;
+  --font-display: "DigitsBold", "ZQKFreefont", "PunctCJK", "DingLieCi", "STZhongsong", "华文中宋", "KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
   --text-page-title: clamp(2rem, 2vw + .5rem, 2.25rem);
   --text-home-title: clamp(2.25rem, 4vw, 2.875rem);
   --text-brand: 1.3125rem;
@@ -341,7 +355,7 @@ html:has(.app-shell--tech) {
 
 /* 首页科技风首屏：欢迎标题、斜切快捷卡片、城市剪影与数码管数据条。 */
 .tech-hero {
-  --font-tech: "DigitsBold", "ZQKFreefont", "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-tech: "DigitsBold", "ZQKFreefont", "PunctSans", "Segoe UI", "DingLieCi", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   position: relative;
   isolation: isolate;
