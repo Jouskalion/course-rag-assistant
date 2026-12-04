@@ -18,8 +18,6 @@ const successCount = computed(() => props.comparison?.strategies.filter(item => 
 // 折叠态摘要里展示各策略自己的主分数。
 const scoreKey: Record<SearchStrategy, 'bm25_score' | 'dense_score' | 'rrf_score'> = {
   bm25: 'bm25_score', dense: 'dense_score', hybrid: 'rrf_score' };
-const scoreLabels: Record<SearchStrategy, string> = {
-  bm25: 'BM25 分数', dense: '向量点积', hybrid: 'RRF 融合分' };
 const primaryScore = (strategy: SearchStrategy, hit: SearchHit) => hit[scoreKey[strategy]];
 
 // 前三名编号用金/蓝/棕（奖牌色）标示。
@@ -108,7 +106,7 @@ function exportResults() {
                     <div class="retrieval-hit-info">
                       <p class="retrieval-hit-file-full" :title="hit.file_name">{{ hit.file_name }}</p>
                       <p class="retrieval-hit-score-line">
-                        相关度（{{ scoreLabels[entry.strategy] }}）：{{ primaryScore(entry.strategy, hit) === null ? '—' : formatScore(primaryScore(entry.strategy, hit)!) }}
+                        相关度：{{ primaryScore(entry.strategy, hit) === null ? '—' : formatScore(primaryScore(entry.strategy, hit)!) }}
                       </p>
                     </div>
                     <blockquote class="retrieval-excerpt retrieval-hit-text" tabindex="0" aria-label="原文片段">{{ hit.text }}</blockquote>
