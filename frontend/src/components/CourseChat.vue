@@ -349,11 +349,9 @@ watch(() => courseId, () => { sweepKey.value++; });
         :conversation-id="workspace.conversationId" :write-locked="writeLocked"
         :deleting="deletingCurrent" :refresh-version="refreshVersion" @changed="readConversations()" @missing="clearMissing"
         @new-scope="openScopeForm" />
-      <section v-else class="panel">
-        <div class="empty-state">
-          <h2>选择会话</h2>
-          <p>选择左侧已有会话查看问答，或点课程名旁的 + 直接开启新会话。</p>
-        </div>
+      <!-- 未选择会话时的占位区：与详情区一致的黑底占满视口，仅一行居中提示。 -->
+      <section v-else class="panel chat-conversation chat-conversation--blank">
+        <p class="chat-blank-hint" role="status">进入已有的会话，或按 + 直接开启新会话。</p>
       </section>
     </div>
 

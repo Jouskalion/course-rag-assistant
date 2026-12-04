@@ -1937,6 +1937,9 @@ html:has(.app-shell--tech) {
 .chat-titlebar-icon:hover:not(:disabled) { color: #ffd24a; background: rgb(255 210 74 / 12%); }
 .chat-titlebar-icon:disabled { opacity: .4; cursor: not-allowed; }
 .chat-titlebar-gear { position: absolute; inset-inline-end: .75rem; }
+/* 未选择会话时的占位区：复用 chat-conversation 黑底占满，内容垂直水平居中一行提示。 */
+.chat-conversation--blank { display: grid; place-items: center; }
+.chat-blank-hint { margin: 0; color: var(--muted); font-weight: 300; letter-spacing: .02em; }
 /* 标题栏原地重命名输入框：替换会话名，Enter 确认、Esc 取消、失焦确认。 */
 .chat-titlebar-rename {
   width: min(20rem, 48vw);
