@@ -1039,7 +1039,14 @@ html:has(.app-shell--tech) {
   border: 0;
   background: transparent;
   overflow: visible;
+  /* 基类的方形投影画在弹窗矩形（菱形外接正方形）四周，会显出一圈正方形区域；
+     菱形弹窗只保留 ::before 自带的菱形投影。 */
+  box-shadow: none;
 }
+/* Chromium 对 ::backdrop 上 backdrop-filter 的怪癖：弹窗矩形区域内遮罩的变暗+模糊
+   不生效，菱形背后的透明区域会透出未变暗的页面形成"一圈正方形"。菱形弹窗禁用
+   该模糊（很微弱），让遮罩整层均匀变暗，方形区域随之消失。 */
+.course-dialog--diamond::backdrop { backdrop-filter: none; }
 /* 菱形面：边长 = --ds/√2，旋转后外接框恰好填满整个 --ds 区域。 */
 .course-dialog--diamond::before {
   content: "";
