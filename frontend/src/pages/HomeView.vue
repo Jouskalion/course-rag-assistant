@@ -18,7 +18,7 @@ const cards = computed<HomeCard[]>(() => [
   { key: 'courses', label: '课程', caption: `${courseTotal.value} 门课程`, icon: icons.folder, route: '/courses' },
   { key: 'documents', label: '资料', caption: '上传与解析 PDF', icon: icons.document, route: '/documents' },
   { key: 'chat', label: '问答', caption: '检索并生成回答', icon: icons.chat, route: '/chat' },
-  { key: 'retrieval', label: '检索', caption: '对比三种检索策略', icon: icons.search, route: '/retrieval' },
+  { key: 'retrieval', label: '策略', caption: '对比三种检索策略', icon: icons.search, route: '/retrieval' },
 ]);
 
 // 课程总数只用于首页计数条，取一页最小请求即可；列表变更时跟随 revision 刷新。

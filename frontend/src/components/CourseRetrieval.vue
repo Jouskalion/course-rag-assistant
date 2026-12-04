@@ -58,11 +58,7 @@ function submit() {
 
 <template>
   <div class="retrieval-workspace">
-    <section class="panel" aria-labelledby="retrieval-conditions-heading">
-      <div class="panel-heading">
-        <h2 id="retrieval-conditions-heading">检索条件</h2>
-        <button class="button button--small" type="button" :disabled="running || documents.pending.value" @click="readDocuments">刷新资料</button>
-      </div>
+    <section class="panel">
       <form class="retrieval-form" @submit.prevent="submit">
         <fieldset class="retrieval-fields" :disabled="running">
           <div class="retrieval-query">
