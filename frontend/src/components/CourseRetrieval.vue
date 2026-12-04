@@ -54,6 +54,13 @@ function submit() {
   void run({ knowledge_base_id: courseId, document_ids: selected.value, query: query.value.trim(), top_k: topK.value },
     searchStrategies);
 }
+
+// 步进器上下箭头：在 1–10 内加减 1；未输入时先落回默认 6。
+function stepTopK(delta: number) {
+  if (running.value) return;
+  const current = typeof topK.value === 'number' && Number.isInteger(topK.value) ? topK.value : 6;
+  topK.value = Math.min(10, Math.max(1, current + delta));
+}
 </script>
 
 <template>
@@ -71,11 +78,21 @@ function submit() {
         </div>
         <p v-if="queryLength > 2000" class="chat-limit-toast chat-limit-toast--right" role="status">最多接收 2000 个字符输入</p>
         <fieldset class="retrieval-fields" :disabled="running">
-          <div>
-            <label for="retrieval-top-k">每种策略的片段上限</label>
-            <input id="retrieval-top-k" v-model.number="topK" class="chat-input" type="number" min="1" max="10" step="1" required
-              :aria-invalid="!validTopK" aria-describedby="retrieval-top-k-hint">
-            <p id="retrieval-top-k-hint" class="document-status-note" :class="{ 'field-error': !validTopK }">1–10 的整数，默认 6。</p>
+          <!-- 设置行：左边设置项名，右边数字步进器（数字 + 上下箭头），参考系统设置样式。 -->
+          <div class="retrieval-topk-row">
+            <label for="retrieval-top-k">结果条数</label>
+            <div class="retrieval-topk-stepper">
+              <input id="retrieval-top-k" v-model.number="topK" class="retrieval-topk-input" type="number" min="1" max="10" step="1"
+                :aria-invalid="!validTopK">
+              <div class="retrieval-topk-arrows">
+                <button type="button" class="retrieval-topk-arrow" aria-label="增加" @click="stepTopK(1)">
+                  <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M4 0l4 5H0z" /></svg>
+                </button>
+                <button type="button" class="retrieval-topk-arrow" aria-label="减少" @click="stepTopK(-1)">
+                  <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M4 5L0 0h8z" /></svg>
+                </button>
+              </div>
+            </div>
           </div>
         </fieldset>
 

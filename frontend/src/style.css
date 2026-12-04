@@ -2184,7 +2184,7 @@ textarea.chat-input { resize: vertical; }
 .retrieval-form, .retrieval-summary, .retrieval-result { padding: var(--panel-padding); }
 .retrieval-fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--space-sm);
   min-width: 0;
@@ -2192,6 +2192,59 @@ textarea.chat-input { resize: vertical; }
   padding: 0;
   border: 0;
 }
+/* 结果条数设置行：左设置项名、右数字步进器（数字 + 上下箭头），系统设置风格。 */
+.retrieval-topk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: .35rem .45rem .35rem .875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+.retrieval-topk-row > label { font-weight: 500; }
+.retrieval-topk-stepper {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: .375rem;
+  background: #26262b;
+}
+.retrieval-topk-input {
+  width: 3.25rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.retrieval-topk-input::-webkit-inner-spin-button,
+.retrieval-topk-input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.retrieval-topk-input:focus { outline: none; }
+.retrieval-topk-arrows {
+  display: grid;
+  grid-auto-rows: 1fr;
+  border-inline-start: 1px solid var(--line);
+}
+.retrieval-topk-arrow {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 150ms ease-out, color 150ms ease-out;
+}
+.retrieval-topk-arrow svg { width: .5rem; height: .375rem; fill: currentColor; stroke: none; }
+.retrieval-topk-arrow:hover:not(:disabled) { color: var(--ink); background: rgb(255 255 255 / 8%); }
+.retrieval-topk-arrow:disabled { opacity: .4; cursor: not-allowed; }
 /* 检索问题搜索胶囊条：画面置中的深色圆角长条，右端内嵌蓝色放大镜提交按钮。 */
 .retrieval-searchbar {
   display: flex;
