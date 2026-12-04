@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { listAllDocuments } from '../api/documents';
 import type { Conversation, ConversationCreate, ConversationList, Document, KnowledgeBase } from '../api/generated';
+import { ApiFailure } from '../api/http';
 import { assertConversation, listConversations } from '../api/qa';
 import { useDocumentRead } from '../composables/useDocumentRead';
 import { useQaWrites } from '../stores/qaWrites';
@@ -245,6 +246,24 @@ onMounted(() => {
 watch(() => courseId, () => { sweepKey.value++; });
 // 展开会话列表时也重放一次（收起时列表不可见，无需播放）。
 watch(sideCollapsed, collapsed => { if (!collapsed) sweepKey.value++; });
+
+// 会话操作失败（如课程暂无可用资料）时改为右上角弹窗提示，5 秒自动消失。
+const writeErrorToast = ref<{ message: string; requestId: string | null } | null>(null);
+let writeErrorTimer: ReturnType<typeof setTimeout> | undefined;
+watch(conversationWrite, result => {
+  if (result?.phase === 'rejected') {
+    const failure = result.error instanceof ApiFailure ? result.error : null;
+    writeErrorToast.value = {
+      message: result.error.message,
+      requestId: failure?.payload?.request_id ?? null,
+    };
+    clearTimeout(writeErrorTimer);
+    writeErrorTimer = setTimeout(() => { writeErrorToast.value = null; }, 5000);
+  } else if (result?.phase === 'pending') {
+    writeErrorToast.value = null;
+  }
+});
+onScopeDispose(() => clearTimeout(writeErrorTimer));
 </script>
 
 <template>
@@ -256,7 +275,16 @@ watch(sideCollapsed, collapsed => { if (!collapsed) sweepKey.value++; });
         <button v-if="reviewReady" class="button button--small" type="button" @click="acknowledgeReview">我已核对会话</button>
       </div>
     </RequestError>
-    <RequestError v-if="conversationWrite?.phase === 'rejected' && !editing" :error="conversationWrite.error" />
+    <!-- 会话操作失败（如课程暂无可用资料）：右上角弹窗，5 秒自动消失；弹窗打开时错误改在弹窗内显示。 -->
+    <transition name="toast">
+      <div v-if="writeErrorToast && conversationWrite?.phase === 'rejected' && !editing" class="action-toast"
+        data-variant="error" role="alert">
+        <div class="action-toast-body">
+          <p>{{ writeErrorToast.message }}</p>
+          <small v-if="writeErrorToast.requestId">请求编号 {{ writeErrorToast.requestId }}</small>
+        </div>
+      </div>
+    </transition>
     <div class="chat-layout" :class="{ 'chat-layout--collapsed': sideCollapsed }">
       <!-- 侧栏占位（13rem 网格列）；内层 .chat-side 固定钉在视口上，不随页面垂直滚动；
            收起时列宽动画到 0、面板滑出，右侧内容区自动变宽占满。 -->

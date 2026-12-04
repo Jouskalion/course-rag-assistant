@@ -937,6 +937,10 @@ html:has(.app-shell--tech) {
 }
 /* 上传结果错误态：红色描边 + 红字，不加打勾。 */
 .action-toast[data-variant="error"] { border-color: var(--danger-line); color: var(--danger-dark); }
+/* 错误弹窗正文：消息 + 请求编号两行竖排。 */
+.action-toast-body { display: grid; gap: .25rem; }
+.action-toast-body p { margin: 0; }
+.action-toast-body small { opacity: .75; }
 .toast-enter-active, .toast-leave-active { transition: opacity 220ms ease-out, transform 220ms ease-out; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(-.5rem); }
 .pagination {
@@ -1240,18 +1244,23 @@ html:has(.app-shell--tech) {
   .app-shell { padding-inline-start: 3rem; }
 }
 
-.documents-stack, .documents-layout { display: grid; gap: var(--space-lg); }
+.documents-stack { display: grid; gap: var(--space-lg); }
 /* 左列为二级菜单栏（资料列表），右列资料详情占满剩余空间；列宽定死以便侧栏内层
    fixed 容器精确对齐。列表收起时左列收窄为 0，详情区自动变宽占满。 */
 .documents-layout {
-  grid-template-columns: 21rem minmax(0, 1fr);
+  display: grid;
+  gap: 0; /* 列间不留缝，详情区黑底才能贴住侧栏右缘 */
+  grid-template-columns: 23rem minmax(0, 1fr); /* 3.5rem 图标栏 + 23rem = 侧栏内层右缘 26.5rem，恰好对齐详情区左缘 */
   align-items: start;
   transition: grid-template-columns 340ms cubic-bezier(.22, 1, .36, 1);
 }
 .documents-layout--collapsed { grid-template-columns: 0rem minmax(0, 1fr); }
 @media (prefers-reduced-motion: reduce) { .documents-layout { transition: none; } }
-/* 资料页把内容整体向图标栏收拢，缩小一级菜单与资料列表之间的间距。 */
-.main-area:has(.doc-sidebar) { padding-inline-start: 1.5rem; }
+/* 资料页贴边（同问答页）：去掉 main-area 的内边距和限宽，详情区从图标栏右缘起
+   占满整个剩余画面。仅桌面端（图标栏在左侧）生效。 */
+@media (min-width: 640px) {
+  .main-area:has(.documents-layout) { width: 100%; max-width: none; padding: 0; }
+}
 
 /* 资料页左侧二级菜单栏（资料列表）：外层 aside 仅占位，内层 fixed 容器钉在视口上，
    不随页面垂直滚动条移动；顶部课程名置中+刷新图标，右缘花边分隔，上传按钮固定底部。 */
@@ -1503,7 +1512,8 @@ html:has(.app-shell--tech) {
    双类提升特异性压过 tech 主题透明面板。 */
 .panel.document-detail-panel {
   background: #0b0c0e;
-  min-height: calc(100vh - 1rem);
+  border-radius: 0; /* 贴边后不留圆角缝隙 */
+  min-height: 100vh; /* main-area 上下内边距已清零，直接占满视口高度 */
 }
 .document-detail-panel .panel-heading { justify-content: center; border-block-end: 0; }
 .document-detail-panel .document-section { border-block-start: 0; }
