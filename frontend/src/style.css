@@ -2366,7 +2366,7 @@ textarea.chat-input { resize: vertical; }
   box-shadow: 0 14px 30px rgb(0 0 0 / 50%);
   transition: background 200ms ease-out, border-color 200ms ease-out;
 }
-.panel.retrieval-strategy-card:hover { background: #383b40; border-color: #4a4d53; }
+.panel.retrieval-strategy-card:hover { background: #3b3626; border-color: #5f552f; }
 /* 每 5 秒一次的扫光：一条斜向高光带从左到右掠过卡片，扫过后空闲到下一个周期。 */
 .panel.retrieval-strategy-card::after {
   content: "";
