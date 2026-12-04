@@ -116,20 +116,57 @@ const empty = await evalJs(`(() => {
 console.log('empty state:', empty);
 await shot('chat6-empty.png');
 
-// 3.5) 扫光结束后的残留检查（等 2s 动画播完）：::after 终态 opacity 应为 0；收起按钮样式。
-const sweepEnd = await evalJs(`(() => {
-  const list = document.querySelector('.chat-session-list');
-  const sweep = list ? getComputedStyle(list, '::after') : null;
-  const toggle = document.querySelector('.chat-side-toggle');
-  const ts = toggle ? getComputedStyle(toggle) : null;
-  const rail = [...document.querySelectorAll('.icon-rail a')].map(a => ({
-    color: getComputedStyle(a).color, w: getComputedStyle(a.querySelector('svg')).strokeWidth,
-    active: a.classList.contains('router-link-exact-active'),
-  }));
-  return JSON.stringify({ sweepOpacity: sweep?.opacity ?? null, sweepAnim: sweep?.animationName ?? null,
-    toggleBg: ts?.backgroundColor ?? null, toggleColor: ts?.color ?? null, rail });
+// 3.5) 收起/展开：点三角按钮 → 列宽动画到 0、内容区变宽；内容区占满视口（无上/右缝隙、无圆角）。
+const fill = await evalJs(`(() => {
+  const conv = document.querySelector('.panel.chat-conversation');
+  const r = conv?.getBoundingClientRect();
+  const layout = document.querySelector('.chat-layout');
+  return JSON.stringify({
+    top: Math.round(r?.top ?? -1), right: Math.round(window.innerWidth - (r?.right ?? -1)),
+    bottom: Math.round(window.innerHeight - (r?.bottom ?? -1)),
+    leftGap: Math.round((r?.left ?? 0) - 56),
+    radius: conv ? getComputedStyle(conv).borderRadius : null,
+    cols: getComputedStyle(layout).gridTemplateColumns,
+  });
 })()`);
-console.log('sweepEnd/toggle/rail:', sweepEnd);
+console.log('fill:', fill);
+await evalJs(`document.querySelector('.chat-side-toggle')?.click()`);
+await sleep(700);
+const collapsed = await evalJs(`(() => {
+  const layout = document.querySelector('.chat-layout');
+  const side = document.querySelector('.chat-side');
+  const conv = document.querySelector('.panel.chat-conversation');
+  const r = conv?.getBoundingClientRect();
+  const toggle = document.querySelector('.chat-side-toggle');
+  return JSON.stringify({
+    cols: getComputedStyle(layout).gridTemplateColumns,
+    sideX: side ? Math.round(side.getBoundingClientRect().left) : null,
+    sideOpacity: side ? getComputedStyle(side).opacity : null,
+    convWidth: Math.round(r?.width ?? 0),
+    convLeft: Math.round(r?.left ?? 0),
+    toggleLeft: Math.round(toggle.getBoundingClientRect().left),
+    toggleSize: toggle ? Math.round(toggle.getBoundingClientRect().width) + 'x' + Math.round(toggle.getBoundingClientRect().height) : null,
+  });
+})()`);
+console.log('collapsed:', collapsed);
+await shot('chat7-collapsed.png');
+await evalJs(`document.querySelector('.chat-side-toggle')?.click()`);
+await sleep(700);
+const expanded = await evalJs(`(() => {
+  const layout = document.querySelector('.chat-layout');
+  const conv = document.querySelector('.panel.chat-conversation');
+  return JSON.stringify({ cols: getComputedStyle(layout).gridTemplateColumns,
+    convWidth: Math.round(conv.getBoundingClientRect().width) });
+})()`);
+console.log('expanded:', expanded);
+await shot('chat7-expanded.png');
+
+// 3.6) 机器人眼睛随机方向：记录两轮 transform 采样。
+const eyes = await evalJs(`(() => {
+  const g = document.querySelector('.chat-empty-eyes');
+  return JSON.stringify({ inlineTransform: g?.style.transform ?? null });
+})()`);
+console.log('eyes:', eyes);
 
 // 4) 输入超长文本 → 左上角 toast（不发送）。
 await evalJs(`(() => {

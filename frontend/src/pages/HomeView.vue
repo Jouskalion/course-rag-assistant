@@ -6,7 +6,7 @@ import { listKnowledgeBases } from '../api/knowledgeBases';
 import { useWorkspace } from '../stores/workspace';
 
 const workspace = useWorkspace();
-// 首页仅做展示与跳转，课程的新建/选择在课程管理页完成；只有“课程”按钮保留“x门课程”小字。
+// 首页仅做展示与跳转，课程的新建/选择在课程管理页完成；四张卡片都带说明小字。
 type HomeCard = { key: string; label: string; caption?: string; icon: string; route: string };
 const icons = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -16,9 +16,9 @@ const icons = {
 };
 const cards = computed<HomeCard[]>(() => [
   { key: 'courses', label: '课程', caption: `${courseTotal.value} 门课程`, icon: icons.folder, route: '/courses' },
-  { key: 'documents', label: '资料', icon: icons.document, route: '/documents' },
-  { key: 'chat', label: '问答', icon: icons.chat, route: '/chat' },
-  { key: 'retrieval', label: '检索', icon: icons.search, route: '/retrieval' },
+  { key: 'documents', label: '资料', caption: '上传与解析 PDF', icon: icons.document, route: '/documents' },
+  { key: 'chat', label: '问答', caption: '检索并生成回答', icon: icons.chat, route: '/chat' },
+  { key: 'retrieval', label: '检索', caption: '对比三种检索策略', icon: icons.search, route: '/retrieval' },
 ]);
 
 // 课程总数只用于首页计数条，取一页最小请求即可；列表变更时跟随 revision 刷新。

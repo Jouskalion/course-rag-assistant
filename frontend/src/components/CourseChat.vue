@@ -251,10 +251,11 @@ watch(() => courseId, () => { sweepKey.value++; });
       </div>
     </RequestError>
     <RequestError v-if="conversationWrite?.phase === 'rejected' && !editing" :error="conversationWrite.error" />
-    <div class="chat-layout">
-      <!-- 侧栏占位（13rem 网格列）；内层 .chat-side 固定钉在视口上，不随页面垂直滚动。 -->
+    <div class="chat-layout" :class="{ 'chat-layout--collapsed': sideCollapsed }">
+      <!-- 侧栏占位（13rem 网格列）；内层 .chat-side 固定钉在视口上，不随页面垂直滚动；
+           收起时列宽动画到 0、面板滑出，右侧内容区自动变宽占满。 -->
       <aside class="chat-side-slot" :aria-busy="conversations.pending.value">
-        <div v-show="!sideCollapsed" class="panel chat-side">
+        <div class="panel chat-side">
           <!-- 顶部：当前课程名 + 右侧两个图标（+ 直接新建会话，⇄ 弹出课程切换菜单）。 -->
           <h2 id="chat-conversations-heading" class="visually-hidden">会话</h2>
           <div class="chat-course-bar">

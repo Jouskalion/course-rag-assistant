@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue';
 import type { Citation, Conversation, Feedback, Turn, TurnList } from '../api/generated';
 import { ApiFailure } from '../api/http';
 import { assertConversation, assertTurn, getConversation, getTurn, isActiveTurn, listTurns, qaTimeKey } from '../api/qa';
@@ -244,10 +244,37 @@ function refresh() {
 }
 
 watch(() => props.refreshVersion, refresh);
+
+// 机器人眼睛巡逻：每轮随机一个方向（上下左右）移出脸外再移回来，循环间隔也随机。
+const eyesEl = ref<SVGGElement | null>(null);
+let eyesTimer: ReturnType<typeof setTimeout> | undefined;
+const EYE_STEP = 24; /* 眼睛移出脸边缘所需的位移（px） */
+
+async function eyesRound() {
+  const el = eyesEl.value;
+  if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const horizontal = Math.random() < .5;
+  const positive = Math.random() < .5;
+  const dx = horizontal ? (positive ? EYE_STEP : -EYE_STEP) : 0;
+  const dy = horizontal ? 0 : (positive ? EYE_STEP : -EYE_STEP);
+  el.style.transition = 'transform 850ms ease-in-out';
+  el.style.transform = `translate(${dx}px, ${dy}px)`;
+  await new Promise(resolve => setTimeout(resolve, 1050));
+  el.style.transform = 'translate(0px, 0px)';
+}
+
+function eyesLoop() {
+  eyesTimer = setTimeout(() => {
+    void eyesRound().then(eyesLoop);
+  }, 1400 + Math.random() * 1600);
+}
+
 onMounted(() => {
   if (!conversation.pending.value) void readConversation();
   if (!history.pending.value) void readHistory();
+  eyesLoop();
 });
+onBeforeUnmount(() => clearTimeout(eyesTimer));
 
 function ask() {
   if (!canAsk.value || !questionLength.value || questionLength.value > 2000) return;
@@ -316,7 +343,7 @@ function onEditorEnter(event: KeyboardEvent) {
                 <circle cx="48" cy="5.5" r="3" />
               </g>
               <rect class="chat-empty-head" x="10" y="13" width="44" height="42" rx="11" />
-              <g class="chat-empty-eyes">
+              <g ref="eyesEl" class="chat-empty-eyes">
                 <circle cx="23.5" cy="30" r="3.6" />
                 <circle cx="40.5" cy="30" r="3.6" />
               </g>

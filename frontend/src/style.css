@@ -1532,12 +1532,20 @@ html:has(.app-shell--tech) {
   .doc-sidebar-inner::after { content: none; }
 }
 
-.chat-workspace, .chat-layout { display: grid; gap: var(--space-lg); }
-.chat-layout { grid-template-columns: 13rem minmax(0, 1fr); align-items: start; }
-/* 对话页贴边：去掉 main-area 的左内边距，侧栏面板左缘正好齐平图标栏右缘（3.5rem），
-   会话条目才能占满从图标栏边开始的整行。仅桌面端（图标栏在左侧）生效。 */
+.chat-workspace { display: grid; gap: var(--space-lg); }
+/* 对话页布局：侧栏 13rem 列 + 内容区占满剩余。收起时列宽动画到 0，内容区自动变宽。 */
+.chat-layout {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  align-items: start;
+  transition: grid-template-columns 340ms cubic-bezier(.22, 1, .36, 1);
+}
+.chat-layout--collapsed { grid-template-columns: 0rem minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) { .chat-layout { transition: none; } }
+/* 对话页贴边：去掉 main-area 的内边距和限宽，内容区从图标栏右缘起占满整个剩余画面。
+   仅桌面端（图标栏在左侧）生效。 */
 @media (min-width: 640px) {
-  .main-area:has(.chat-layout) { padding-inline-start: 0; padding-block-end: 0; }
+  .main-area:has(.chat-layout) { width: 100%; max-width: none; padding: 0; }
 }
 /* 对话页侧栏（截图风格）：顶部整行圆角胶囊“开启新对话”，下方纯文本会话列表。
    侧栏左右内边距去掉，让按钮和会话条目占满整行；内部元素自带边距。 */
@@ -1546,7 +1554,7 @@ html:has(.app-shell--tech) {
 .chat-side-slot { min-width: 0; }
 .chat-side {
   position: fixed;
-  top: 2.125rem;
+  top: 0;
   bottom: 0;
   inset-inline-start: 3.5rem;
   width: 13rem;
@@ -1555,7 +1563,11 @@ html:has(.app-shell--tech) {
   gap: var(--space-sm);
   padding: .5rem 0 .625rem;
   overflow: hidden;
+  transition: transform 340ms cubic-bezier(.22, 1, .36, 1), opacity 280ms ease-out;
 }
+/* 收起：整块滑出图标栏后面并淡出，网格列同时收窄为 0。 */
+.chat-layout--collapsed .chat-side { transform: translateX(-110%); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .chat-side { transition: none; } }
 .chat-side-body {
   flex: 1;
   min-height: 0;
@@ -1697,34 +1709,37 @@ html:has(.app-shell--tech) {
 }
 @keyframes chat-sweep { to { transform: translateY(110%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .chat-session-list::after { animation: none; content: none; } }
-/* 会话列表右缘中间的展开/收起箭头：一个白色小实心三角，无底框无边框；收起时移到图标栏右缘。 */
+/* 会话列表右缘中间的展开/收起箭头：白色实心三角骑在列表右边缘线上（半内半外），无底框；
+   收起时随列宽动画一起滑到图标栏右缘并翻转。 */
 .chat-side-toggle {
   position: fixed;
   top: 50%;
-  left: calc(3.5rem + 13rem - .75rem);
+  left: calc(3.5rem + 13rem - .875rem);
   translate: 0 -50%;
   z-index: 55;
   display: grid;
   place-items: center;
-  width: 1.5rem;
-  height: 2.5rem;
+  width: 1.75rem;
+  height: 3.75rem;
   padding: 0;
   border: 0;
   background: none;
   color: #ffffff;
   cursor: pointer;
-  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 45%));
+  filter: drop-shadow(0 1px 4px rgb(0 0 0 / 55%));
+  transition: left 340ms cubic-bezier(.22, 1, .36, 1), color 150ms ease-out;
 }
 .chat-side-toggle svg {
-  width: .8125rem;
-  height: .8125rem;
+  width: 1.125rem;
+  height: 1.125rem;
   fill: currentColor;
   stroke: none;
   transition: rotate 240ms ease;
 }
-.chat-side-toggle--collapsed { left: calc(3.5rem - .75rem); }
+.chat-side-toggle--collapsed { left: calc(3.5rem - .875rem); }
 .chat-side-toggle--collapsed svg { rotate: 180deg; }
 .chat-side-toggle:hover { color: #ffd24a; }
+@media (prefers-reduced-motion: reduce) { .chat-side-toggle { transition: none; } }
 /* ⋯ 菜单各项的行内图标。 */
 .doc-tree-menu > button { display: flex; align-items: center; gap: .4375rem; }
 .doc-tree-menu > button svg {
@@ -1793,14 +1808,17 @@ html:has(.app-shell--tech) {
 .chat-course-bar--picker { display: inline-flex; position: relative; margin-block-end: 0; }
 .chat-course-bar--picker .chat-course-menu { top: calc(100% + .25rem); inset-inline-start: 0; }
 .chat-conversation h2, .chat-composer, .chat-citation-content { overflow-wrap: anywhere; }
-/* 会话详情：黑色背景（比侧栏/画布的 #1f2023 明显更黑，两个区域一眼可分）；标题栏固定顶部、
-   会话名水平置中；对话区独立滚动；输入区固定底部。用 .panel.chat-conversation 提高特异性，
-   压过 .app-shell--tech .panel 的 transparent 背景。 */
+/* 会话详情：黑色背景（比侧栏/画布的 #1f2023 明显更黑，两个区域一眼可分）；
+   占满剩余画面（main-area 的内边距已在对话页清零），无圆角无缝隙；
+   标题栏固定顶部、会话名水平置中；对话区独立滚动；输入区固定底部。
+   用 .panel.chat-conversation 提高特异性，压过 .app-shell--tech .panel 的 transparent 背景。 */
 .panel.chat-conversation {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 2.125rem); /* 顶到视口底部，让输入区贴住底边 */
+  width: 100%;
+  height: 100vh; /* main-area 上下内边距已清零，直接占满视口高度 */
   overflow: hidden;
+  border-radius: 0;
   background: #0b0c0e;
 }
 .chat-titlebar {
@@ -1863,14 +1881,8 @@ html:has(.app-shell--tech) {
 .chat-empty-bot .chat-empty-eyes circle,
 .chat-empty-bot .chat-empty-antennas circle { fill: #e8eaee; stroke: none; }
 .chat-empty-bot .chat-empty-mouth { fill: #e8eaee; stroke: none; }
-/* 眼睛巡逻动画：向右移出脸外 → 停顿 → 移回来，循环。 */
-.chat-empty-eyes { animation: chat-eyes 2.8s ease-in-out 1s infinite; }
-@keyframes chat-eyes {
-  0%, 26% { transform: translateX(0); }
-  46%, 58% { transform: translateX(24px); }
-  78%, 100% { transform: translateX(0); }
-}
-@media (prefers-reduced-motion: reduce) { .chat-empty-eyes { animation: none; } }
+/* 眼睛巡逻动画由组件 JS 驱动（每轮随机方向），CSS 不再定义固定方向 keyframes。 */
+.chat-empty-eyes { will-change: transform; }
 .chat-empty-line { margin: 0; font-size: var(--text-section); color: var(--ink); }
 /* 字数超限错误：左上角弹出提示。 */
 .chat-limit-toast {
