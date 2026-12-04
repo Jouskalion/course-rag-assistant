@@ -1764,26 +1764,16 @@ html:has(.app-shell--tech) {
   flex-direction: column;
   gap: .125rem;
 }
-/* 进入对话页/切换课程时，一道彩虹色光幕自上而下扫过整列会话项。 */
-.chat-session-list::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg,
-    transparent 0%,
-    rgb(255 96 96 / 16%) 16%,
-    rgb(255 168 64 / 16%) 30%,
-    rgb(255 226 88 / 20%) 44%,
-    rgb(120 235 150 / 16%) 58%,
-    rgb(96 188 255 / 16%) 72%,
-    rgb(178 128 255 / 16%) 86%,
-    transparent 100%);
-  transform: translateY(-110%);
-  animation: chat-sweep 1.5s ease-in-out .1s 1 both;
+/* 进入对话页/切换课程/展开列表时：每个会话项从上到下依次轻微抖动一下
+   （列表 ul 带 :key 重新挂载触发动画，逐项 animationDelay 形成自上而下节奏）。 */
+.chat-session-list > li { animation: chat-item-shake 460ms ease-in-out both; }
+@keyframes chat-item-shake {
+  0% { transform: translateY(0); }
+  30% { transform: translateY(-5px); }
+  60% { transform: translateY(4px); }
+  100% { transform: translateY(0); }
 }
-@keyframes chat-sweep { to { transform: translateY(110%); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .chat-session-list::after { animation: none; content: none; } }
+@media (prefers-reduced-motion: reduce) { .chat-session-list > li { animation: none; } }
 /* 会话列表右缘的展开/收起箭头：白色实心大三角，宽度=三角形本身。
    展开时三角朝左、右缘贴住列表与内容区的交界线（整个三角在列表内侧）；
    收起时滑到图标栏右缘、朝右、左缘贴住交界线（三角在内容区内侧）。 */
@@ -1801,10 +1791,11 @@ html:has(.app-shell--tech) {
   padding: 0;
   border: 0;
   background: none;
-  color: #ffffff;
+  color: #ffd24a;
   cursor: pointer;
-  filter: drop-shadow(0 1px 4px rgb(0 0 0 / 55%));
-  transition: left 340ms cubic-bezier(.22, 1, .36, 1), translate 340ms cubic-bezier(.22, 1, .36, 1), color 150ms ease-out;
+  filter: drop-shadow(0 0 7px rgb(255 210 74 / 55%));
+  transition: left 340ms cubic-bezier(.22, 1, .36, 1), translate 340ms cubic-bezier(.22, 1, .36, 1),
+    color 150ms ease-out, filter 150ms ease-out;
 }
 .chat-side-toggle svg {
   width: 1.75rem;
@@ -1815,7 +1806,7 @@ html:has(.app-shell--tech) {
 }
 .chat-side-toggle--collapsed { left: 3.5rem; translate: 0 -50%; }
 .chat-side-toggle--collapsed svg { rotate: 180deg; }
-.chat-side-toggle:hover { color: #ffd24a; }
+.chat-side-toggle:hover { color: #ffe38a; filter: drop-shadow(0 0 11px rgb(255 210 74 / 85%)); }
 @media (prefers-reduced-motion: reduce) { .chat-side-toggle { transition: none; } }
 /* ⋯ 菜单各项的行内图标。 */
 .doc-tree-menu > button { display: flex; align-items: center; gap: .4375rem; }
@@ -1937,8 +1928,9 @@ html:has(.app-shell--tech) {
 .chat-titlebar-icon:hover:not(:disabled) { color: #ffd24a; background: rgb(255 210 74 / 12%); }
 .chat-titlebar-icon:disabled { opacity: .4; cursor: not-allowed; }
 .chat-titlebar-gear { position: absolute; inset-inline-end: .75rem; }
-/* 未选择会话时的占位区：复用 chat-conversation 黑底占满，内容垂直水平居中一行提示。 */
-.chat-conversation--blank { display: grid; place-items: center; }
+/* 未选择会话时的占位区：复用 chat-conversation 黑底占满，内容垂直水平居中一行提示。
+   同样用 .panel 前缀提高特异性，否则 display:flex（column）会压过 grid 让提示贴顶。 */
+.panel.chat-conversation--blank { display: grid; place-items: center; }
 .chat-blank-hint { margin: 0; color: var(--muted); font-weight: 300; letter-spacing: .02em; }
 /* 标题栏原地重命名输入框：替换会话名，Enter 确认、Esc 取消、失焦确认。 */
 .chat-titlebar-rename {

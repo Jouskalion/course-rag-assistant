@@ -241,8 +241,10 @@ onMounted(() => {
   void readDocuments();
 });
 
-// 每次进入对话页或切换课程时重放一次会话列表扫光。
+// 每次进入对话页或切换课程时重放一次会话列表动画（逐项抖动）。
 watch(() => courseId, () => { sweepKey.value++; });
+// 展开会话列表时也重放一次（收起时列表不可见，无需播放）。
+watch(sideCollapsed, collapsed => { if (!collapsed) sweepKey.value++; });
 </script>
 
 <template>
@@ -283,7 +285,8 @@ watch(() => courseId, () => { sweepKey.value++; });
               <!-- 全部会话的纯文本标题列表：点击即选中；条目右侧 ⋯ 悬停时出现。
                    sweepKey 变化（进入页面/切换课程）时重新挂载以重放扫光动画。 -->
               <ul v-else :key="sweepKey" class="chat-session-list">
-                <li v-for="item in conversations.data.value.items" :key="item.id">
+                <li v-for="(item, index) in conversations.data.value.items" :key="item.id"
+                  :style="{ animationDelay: `${index * 55}ms` }">
                   <div class="chat-session-row" :class="{ 'chat-session-row--active': workspace.conversationId === item.id }">
                     <button class="chat-session" type="button" :aria-pressed="workspace.conversationId === item.id"
                       :title="item.title"
@@ -307,7 +310,8 @@ watch(() => courseId, () => { sweepKey.value++; });
         <button class="chat-side-toggle" :class="{ 'chat-side-toggle--collapsed': sideCollapsed }" type="button"
           :aria-label="sideCollapsed ? '展开会话列表' : '收起会话列表'" :title="sideCollapsed ? '展开会话列表' : '收起会话列表'"
           @click="sideCollapsed = !sideCollapsed">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5 L7.5 12 L16 19 Z" /></svg>
+          <!-- 三角 + 一杠（收起方向指示）：展开时 ◀|，收起时整体旋转 180° 变 |▶。 -->
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L7 12 L15 19 Z" /><rect x="18.5" y="4.5" width="2.5" height="15" rx="1.25" /></svg>
         </button>
       </aside>
 
