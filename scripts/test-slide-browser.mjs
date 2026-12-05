@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
-export async function checkSlideBrowser({ directory, question, click, clickText, evaluate, wait, command, fill, viewport, capture }) {
+export async function checkSlideBrowser({ directory, question, click, clickText, navigate, evaluate, wait, command, fill, viewport, capture }) {
   async function files(selector, names) {
     await wait(() => evaluate('!!document.querySelector(' + JSON.stringify(selector) + ')'), selector);
     const dom = await command('DOM.getDocument');
@@ -41,14 +41,14 @@ export async function checkSlideBrowser({ directory, question, click, clickText,
     await capture(name);
   };
   await click('dialog[open] button[autofocus]');
-  await clickText('课程资料');
+  await navigate('课程资料');
   await files('.upload-zone input[type=file]', ['事务基础.ppt','并发控制.pptx']);
   await clickText('上传所选文件');
   await wait(() => evaluate('document.querySelectorAll(".map-select").length===2 && !!document.querySelector(\'[aria-label="就《事务基础.ppt》提问"]\')'), 'both slide decks are imported');
   await click('[aria-label="就《事务基础.ppt》提问"]');
   await fill('#chat-question', question);
   await click('.chat-composer button[type=submit]');
-  await wait(() => evaluate('[...document.querySelectorAll(".citation-page")].some(b=>b.textContent.includes("第 3 张"))'), 'PowerPoint answer cites slide 3',90000);
+  await wait(() => evaluate('[...document.querySelectorAll(".citation-page")].some(b=>b.ariaLabel.includes("第 3 张"))'), 'PowerPoint answer cites slide 3',90000);
   await click('.citation-page[aria-label*="事务基础.ppt"]');
   await slide(3);
   await click('dialog[open] [aria-label="上一张"]');
@@ -57,7 +57,7 @@ export async function checkSlideBrowser({ directory, question, click, clickText,
   await slide(3);
   await capture('mind-map-slide-reader');
   await click('dialog[open] button[autofocus]');
-  await clickText('课程资料');
+  await navigate('课程资料');
   await click('[aria-label="选择 事务基础.ppt 生成导图"]');
   await click('[aria-label="选择 并发控制.pptx 生成导图"]');
   await clickText('生成导图');

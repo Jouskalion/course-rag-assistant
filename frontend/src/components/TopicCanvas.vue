@@ -52,7 +52,7 @@ const maximum = 2.8;
 const palette = ['var(--ink-200)'];
 const color = ref('var(--brand-600)');
 const editDialog = ref<HTMLDialogElement | null>(null), editName = ref(''), adding = ref(false);
-const sideTab = ref<'outline'|'detail'>('outline');
+const sideTab = ref<'outline'|'detail'>(props.version && props.savedFocus !== null ? 'detail' : 'outline');
 const exportPanel = ref<HTMLElement | null>(null);
 async function showExport() {
   sideTab.value = 'outline';
@@ -270,6 +270,7 @@ onMounted(async () => {
 });
 watch([() => props.root, () => props.savedFocus], ([value], [previousRoot]) => {
   const selected = startingTopic(value);
+  if (props.version && props.savedFocus !== null) sideTab.value = 'detail';
   active.value = selected;
   if (value !== previousRoot) {
     draftRevision.value++;

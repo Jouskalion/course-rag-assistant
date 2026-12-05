@@ -13,7 +13,13 @@ export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, lega
   const pass=label=>onPass(label);
   const button=(name,where=page)=>where.getByRole('button',{name,exact:true});
   const link=name=>page.getByRole('link',{name,exact:true});
-  const nav=async name=>{await page.getByRole('navigation',{name:'主导航'}).getByRole('link',{name,exact:true}).click();};
+  async function nav(name, tab = page) {
+    const direct = tab.getByRole('navigation', { name:'主导航' }).getByRole('link', { name, exact:true });
+    if (await direct.count()) return direct.click();
+    await tab.locator('.global-search').click();
+    await tab.getByRole('dialog', { name:'搜索工作区' }).getByRole('button', { name, exact:true }).click();
+  }
+  const selectedCourse = name => page.getByRole('button', { name, exact:true, pressed:true });
   const tab=async name=>{await page.getByRole('navigation',{name:'学习工具'}).getByRole('link',{name,exact:true}).click();};
   const waitText=async text=>{await page.getByText(text,{exact:false}).first().waitFor();};
   const shelf=()=>page.locator('.study-shelf');
@@ -31,7 +37,7 @@ export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, lega
   await page.getByRole('heading',{name:'先选择一门课程'}).waitFor();
   await link('前往课程管理').click(); await button('新建课程').first().click();
   await page.locator('#course-name').fill(course);await button('保存课程').click();
-  await page.getByRole('heading',{name:course,exact:true}).waitFor();
+  await selectedCourse(course).waitFor();
   await nav('学习工作台');await waitText('本课程还没有可检索的资料');
   assert.equal(await button('逐题查找课件').isEnabled(),false);
   pass('首次访问、建课、空资料状态和导入入口');
@@ -271,7 +277,7 @@ export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, lega
   try {
     await second.goto(origin+'/#/');
     await second.locator('.course-row').filter({hasText:course}).first().click();
-    await second.getByRole('navigation',{name:'主导航'}).getByRole('link',{name:'学习工作台'}).click();
+    await nav('学习工作台',second);
     await second.locator('.study-history summary').click();
     await button('第一次数据库作业',second).click();await second.locator('.study-table').waitFor();
     await second.locator('.study-history summary').click();
@@ -284,8 +290,8 @@ export async function exerciseStudy(page, origin, {pdf, deck, docx, raster, lega
     pass('两个独立窗口同时修改，原修订保留，过期编辑可另存副本');
   } finally {await second.close();}
 
-  await nav('课程首页');await button('新建课程').first().click();await page.locator('#course-name').fill(course+' 第二门');
-  await button('保存课程').click();await page.getByRole('heading',{name:course+' 第二门',exact:true}).waitFor();
+  await nav('课程概览');await button('新建课程').first().click();await page.locator('#course-name').fill(course+' 第二门');
+  await button('保存课程').click();await selectedCourse(course+' 第二门').waitFor();
   await nav('学习工作台');await page.locator('.study-shelf').waitFor();await waitText('本课程还没有可检索的资料');
   assert.equal(await page.locator('#study-lines').inputValue(),'');
   await tab('框选摘录');await waitText('本课程尚未保存框选摘录');
