@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { usePreferences, type Preferences } from './preferences';
 import { shallowReactive } from 'vue';
 import type { Conversation, ConversationCreate, Feedback, FeedbackWrite, Turn } from '../api/generated';
 import { ApiFailure } from '../api/http';
@@ -9,7 +10,7 @@ import {
 
 type ConversationCommand = { kind: 'create'; body: ConversationCreate; firstQuestion: string; draftId?: number }
   | { kind: 'rename'; id: string; title: string } | { kind: 'delete'; id: string };
-type TurnCommand = { kind: 'ask'; question: string; requestId: string } | { kind: 'retry'; id: string; requestId: string };
+type TurnCommand = { kind: 'ask'; question: string; requestId: string; retrieval?: Pick<Preferences,'strategy' | 'topK'> } | { kind: 'retry'; id: string; requestId: string };
 type WriteState<Command, Value> = { command: Command } & (
   { phase: 'pending' } | { phase: 'done'; value: Value } | { phase: 'unknown' | 'rejected'; error: Error }
 );
@@ -46,6 +47,7 @@ function observedFeedbackWrite(feedback: Feedback, command: FeedbackCommand) {
 }
 
 export const useQaWrites = defineStore('qaWrites', () => {
+  const preferences = usePreferences();
   const conversations = shallowReactive(new Map<string, WriteState<ConversationCommand, Conversation | null>>());
   const turns = shallowReactive(new Map<string, TurnWrite>());
   const drafts = shallowReactive(new Map<string, string>());
@@ -88,12 +90,13 @@ export const useQaWrites = defineStore('qaWrites', () => {
     if (previous?.phase === 'pending' || previous?.phase === 'review'
       || (previous?.phase === 'unknown' && previous.command !== input)) return;
     const reuse = previous?.phase === 'released' && sameTurnCommand(previous.command, input);
-    const command = reuse ? previous.command : input;
+    const command: TurnCommand = reuse ? previous.command : input.kind === 'ask' && !input.retrieval
+      ? { ...input, retrieval: { strategy: preferences.saved.strategy, topK: preferences.saved.topK } } : input;
     turns.set(conversationId, { phase: 'pending', command });
     const signal = AbortSignal.timeout(30_000);
     try {
       const value = command.kind === 'ask'
-        ? await createTurn(conversationId, { question: command.question, client_request_id: command.requestId }, signal)
+        ? await createTurn(conversationId, { question: command.question, client_request_id: command.requestId, strategy: command.retrieval?.strategy, top_k: command.retrieval?.topK }, signal)
         : await retryTurn(command.id, { client_request_id: command.requestId }, signal);
       signal.throwIfAborted();
       assertTurn(value, conversationId);

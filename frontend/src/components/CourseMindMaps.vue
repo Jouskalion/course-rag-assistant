@@ -177,6 +177,25 @@ function toggle(key: number) {
   else next.add(key);
   excluded.value = next;
 }
+function editTopic(path: number[], add: boolean, label: string) {
+  if (!root.value || busy.value || !label.trim()) return;
+  const current = snapshot(root.value,excluded.value);
+  let node = current;
+  for (const index of path) { if (!node.children[index]) return; node = node.children[index]; }
+  if (add) node.children.push({ title:label, notes:'', sources:[], children:[] });
+  else node.title = label;
+  if (!path.length && !add) title.value = label;
+  try {
+    root.value = prepareReview(current);
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '无法更新主题。'; return;
+  }
+  excluded.value = new Set();
+  savedFocus.value = add ? [...path,node.children.length-1] : path;
+  mode.value = 'new'; stage.value = 'preview';
+  notice.value = '修改已加入预览，可另存为新版本。';
+  changeUrl();
+}
 async function save(branch?: BranchSupplement, focus: number[] | null = null) {
   if (!root.value || !title.value.trim()) return;
   const body = snapshot(root.value, excluded.value, branch);
@@ -241,6 +260,8 @@ onMounted(async () => {
     const requestedIds = Array.isArray(requested) ? requested : [requested];
     ids.value = available.value.filter(doc => requestedIds.includes(doc.id)).map(doc => doc.id);
     stage.value = 'setup';
+  } else if (shelf.data.value?.[0]) {
+    await openSaved(shelf.data.value[0].id);
   }
 });
 </script>
@@ -311,7 +332,7 @@ onMounted(async () => {
       <TopicCanvas :root="root" :title="title" :course-id="courseId" :documents="docs.data.value ?? []"
         :version="stage === 'saved' ? openedId : undefined" :saved-focus="savedFocus" :saving="!!busy || !title.trim()"
         :blocked="blocked" :excluded="omitted" :review="stage==='preview' && mode==='supplement' && !busy"
-        @toggle="toggle" @source="openSource" @supplement="(branch, focus) => save(branch, focus)" />
+        @edit="editTopic" @toggle="toggle" @source="openSource" @supplement="(branch, focus) => save(branch, focus)" />
       <details v-if="stage==='preview' && mode==='supplement'" class="map-review"><summary>逐项核对补充内容（{{ changes.length }}）</summary>
         <p v-if="!changes.length">所选课件没有带来新的主题或出处。</p>
         <label v-for="{n,depth,blocked} in changes" :key="n.key" :style="{paddingInlineStart:Math.min(depth,4)*.75+'rem'}">

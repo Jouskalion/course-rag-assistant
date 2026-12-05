@@ -24,7 +24,7 @@ function send() {
 }
 
 function handleKey(event: KeyboardEvent) {
-  if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.isComposing || event.repeat) return;
+  if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.isComposing || event.keyCode === 229 || event.repeat) return;
   event.preventDefault();
   send();
 }
@@ -46,7 +46,7 @@ defineExpose({ focus: () => input.value?.focus() });
         @keydown="handleKey" />
       <div class="chat-composer-actions">
         <span id="chat-question-length" class="document-status-note" :class="{ 'field-error': length > 2000 }">{{ length }} / 2000</span>
-        <span id="chat-shortcut" class="keyboard-hint">Ctrl / ⌘ + Enter 发送</span>
+        <span id="chat-shortcut" class="keyboard-hint">Enter 发送 / Shift + Enter 换行</span>
         <button class="button button--primary" type="submit" :disabled="!canSend"><UiIcon name="send" />发送问题</button>
       </div>
     </div>

@@ -8,6 +8,7 @@ import { useQaWrites } from '../stores/qaWrites';
 import { useWorkspace } from '../stores/workspace';
 import AnswerBlock from './AnswerBlock.vue';
 import CitationCard from './CitationCard.vue';
+import CitationRail from './CitationRail.vue';
 import QuestionComposer from './QuestionComposer.vue';
 import RequestError from './RequestError.vue';
 import UiIcon from './UiIcon.vue';
@@ -18,7 +19,7 @@ const props = defineProps<{
 }>();
 const { courseId, conversationId } = props;
 const emit = defineEmits<{
-  changed: []; missing: [conversationId: string];
+  scope: [ids: string[]]; changed: []; missing: [conversationId: string];
   manage: [kind: 'rename' | 'delete', conversation: Conversation]; newScope: [conversation: Conversation];
 }>();
 const settings = ref<HTMLDetailsElement | null>(null);
@@ -61,7 +62,10 @@ const selectedCitation = shallowRef<{ turnId: string; citation: Citation; openSo
 const readerRequest = ref(0);
 const historyViewport = ref<HTMLElement | null>(null);
 
+const citationTurnId = ref('');
+watch(() => conversation.data.value?.document_ids, ids => { if (ids) emit('scope', [...ids]); }, { immediate:true });
 function showCitation(turnId: string, citation: Citation, openSource: boolean, trigger: HTMLElement) {
+  citationTurnId.value = turnId;
   readerRequest.value++;
   selectedCitation.value = { turnId, citation, openSource, trigger };
 }
@@ -82,6 +86,8 @@ const visibleTurns = computed(() => {
   return turns;
 });
 
+const railTurn = computed(() => visibleTurns.value.find(t => t.id === citationTurnId.value) ??
+  [...visibleTurns.value].reverse().find(t => t.citations.length) ?? visibleTurns.value.at(-1));
 watch(() => visibleTurns.value.at(-1)?.id, id => {
   if (!id || !followingLatest.value) return;
   void nextTick(() => {
@@ -330,7 +336,7 @@ function resend() {
         <p v-if="unavailable.length" class="request-error" role="status">固定范围有 {{ unavailable.length }} 份资料不可检索。需要重新选择范围才能继续提问，历史回答仍可查看。</p>
       </div>
 
-      <div class="chat-history" aria-label="问答记录" :aria-busy="history.pending.value">
+      <div class="chat-history" aria-label="问答记录" aria-live="polite" :aria-busy="history.pending.value">
         <p v-if="history.pending.value && !history.data.value" class="document-status-note" role="status">正在读取问答记录…</p>
         <RequestError v-else-if="history.error.value" :error="history.error.value" unavailable-message="问答历史接口尚未实现（HTTP 501）。">
           <button v-if="embedded" class="text-action" type="button" @click="refresh">重新读取</button>
@@ -382,6 +388,7 @@ function resend() {
       </QuestionComposer>
     </template>
   </section>
+  <CitationRail v-if="!embedded" :turn="railTurn" @open="(citation,trigger) => railTurn && showCitation(railTurn.id,citation,citation.source_available,trigger)" />
   <CitationCard v-if="selectedCitation" :key="readerRequest" :from-map="embedded"
     :turn-id="selectedCitation.turnId" :conversation-id="conversationId" :citation="selectedCitation.citation" :open-source="selectedCitation.openSource"
     @close="closeCitation" />

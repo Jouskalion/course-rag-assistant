@@ -8,6 +8,8 @@ import { useQaWrites } from '../stores/qaWrites';
 import { useWorkspace } from '../stores/workspace';
 import ConversationChat from './ConversationChat.vue';
 import ChatSourcePicker from './ChatSourcePicker.vue';
+import ChatContext from './ChatContext.vue';
+import CitationRail from './CitationRail.vue';
 import QuestionComposer from './QuestionComposer.vue';
 import RequestError from './RequestError.vue';
 import UiIcon from './UiIcon.vue';
@@ -23,6 +25,9 @@ const maxSelectedDocuments = 100;
 const localDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 const pageCount = computed(() => Math.max(1, Math.ceil((conversations.data.value?.total ?? 0) / pageSize)));
 const eligible = computed(() => (documents.data.value ?? []).filter(doc => doc.status === 'ready' && doc.enabled));
+const activeScope = ref<string[]>();
+watch(() => workspace.conversationId, () => { activeScope.value = undefined; }, { flush:'sync' });
+const contextOpen = ref(false);
 const draft = computed(() => workspace.newQuestion);
 const selectedIds = computed(() => new Set(draft.value.sourceIds));
 const selectedDocuments = computed(() => eligible.value.filter(doc => selectedIds.value.has(doc.id)));
@@ -177,8 +182,16 @@ onMounted(() => {
       </div>
     </RequestError>
     <RequestError v-if="conversationWrite?.phase === 'rejected' && !editing" :error="conversationWrite.error" />
-    <div class="chat-layout">
+    <button class="context-trigger btn btn-outline btn-sm" :aria-expanded="contextOpen" @click="contextOpen=!contextOpen"><UiIcon name="layers"/>上下文与历史会话</button>
+    <div class="chat-layout" :class="{ 'show-context': contextOpen }">
       <section class="panel session-panel" aria-labelledby="chat-conversations-heading" :aria-busy="conversations.pending.value">
+        <ChatContext :documents="eligible" :fixed-ids="workspace.conversationId ? (activeScope ?? []) : undefined" :locked="writeLocked" />
+        <template v-if="!workspace.conversationId && eligible.length">          <div class="chat-start-sources">
+            <ChatSourcePicker v-model="draft.sourceIds" :documents="eligible" :disabled="writeLocked" :limit="maxSelectedDocuments" />
+            <p v-if="missingSelected" class="document-status-note" role="status">所选资料中有 {{ missingSelected }} 份已不可用。
+              <button type="button" class="text-action" :disabled="writeLocked" @click="draft.sourceIds = selectedDocuments.map(doc => doc.id)">移除不可用资料</button></p>
+          </div>
+        </template>
         <div class="panel-heading">
           <h2 id="chat-conversations-heading"><UiIcon name="chat" />历史会话</h2>
           <button class="button button--small button--primary" type="button" :disabled="writeLocked" @click="startNew()"><UiIcon name="add" />新建会话</button>
@@ -212,7 +225,7 @@ onMounted(() => {
       <ConversationChat v-if="workspace.conversationId" :key="workspace.conversationId" :course-id="courseId"
         :conversation-id="workspace.conversationId" :document-names="documentNames" :write-locked="writeLocked"
         :deleting="deletingCurrent" :refresh-version="refreshVersion" @changed="readConversations()" @missing="clearMissing"
-        @manage="manage" @new-scope="startNew" />
+        @manage="manage" @new-scope="startNew" @scope="activeScope = $event" />
       <section v-else class="panel chat-start" aria-labelledby="new-question-heading">
         <div class="chat-start-heading">
           <span class="page-symbol"><UiIcon name="book" /></span>
@@ -229,11 +242,6 @@ onMounted(() => {
           <RouterLink to="/documents" class="button button--primary"><UiIcon name="upload" />前往资料管理</RouterLink>
         </div>
         <template v-else>
-          <div class="chat-start-sources">
-            <ChatSourcePicker v-model="draft.sourceIds" :documents="eligible" :disabled="writeLocked" :limit="maxSelectedDocuments" />
-            <p v-if="missingSelected" class="document-status-note" role="status">所选资料中有 {{ missingSelected }} 份已不可用。
-              <button type="button" class="text-action" :disabled="writeLocked" @click="draft.sourceIds = selectedDocuments.map(doc => doc.id)">移除不可用资料</button></p>
-          </div>
           <QuestionComposer ref="composer" v-model="draft.question" :enabled="canCreate" :locked="writeLocked" suggestions
             :status="conversationWrite?.phase === 'pending' ? '正在建立会话…' : ''" @send="createChat(true)" />
           <details class="new-chat-options">
@@ -245,6 +253,7 @@ onMounted(() => {
           </details>
         </template>
       </section>
+      <CitationRail v-if="!workspace.conversationId" />
     </div>
 
     <dialog ref="dialog" class="course-dialog chat-scope-dialog" aria-labelledby="chat-dialog-heading"

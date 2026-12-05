@@ -1,0 +1,93 @@
+/* ============================================================
+   学习助手 · 设计令牌 (Design Tokens)
+   风格：靛蓝科技风 (Indigo Tech) — 白底 + 靛蓝主色 + 冷灰层级
+   ============================================================ */
+:root {
+  /* ---------- 品牌色 Brand ---------- */
+  --brand-50:  #EEF2FF;
+  --brand-100: #E0E7FF;
+  --brand-200: #C7D2FE;
+  --brand-300: #A5B4FC;
+  --brand-400: #818CF8;
+  --brand-500: #6366F1;
+  --brand-600: #4F46E5;
+  --brand-700: #4338CA;
+  --brand-800: #3730A3;
+  --brand-900: #312E81;
+
+  /* ---------- 辅助色 Accent (AI / 知识高亮) ---------- */
+  --accent-50:  #F0F9FF;
+  --accent-100: #E0F2FE;
+  --accent-200: #BAE6FD;
+  --accent-500: #0EA5E9;
+  --accent-600: #0284C7;
+  --accent-700: #0369A1;
+
+  /* ---------- 语义色 Semantic ---------- */
+  --success-50: #ECFDF5; --success-500: #10B981; --success-600: #059669; --success-700: #047857;
+  --warn-50:    #FFFBEB; --warn-500:    #F59E0B; --warn-600:    #D97706; --warn-700:    #B45309;
+  --danger-50:  #FEF2F2; --danger-500:  #EF4444; --danger-600:  #DC2626; --danger-700:  #B91C1C;
+  --violet-50:  #F5F3FF; --violet-500:  #8B5CF6; --violet-600:  #7C3AED;
+  --rose-50:    #FFF1F2; --rose-500:    #F43F5E; --rose-600:    #E11D48;
+  --teal-50:    #F0FDFA; --teal-500:    #14B8A6; --teal-600:    #0D9488;
+
+  /* ---------- 中性色 Neutrals ---------- */
+  --ink-900: #0F172A;
+  --ink-800: #1E293B;
+  --ink-700: #334155;
+  --ink-600: #475569;
+  --ink-500: #64748B;
+  --ink-400: #94A3B8;
+  --ink-300: #CBD5E1;
+  --ink-200: #E2E8F0;
+  --ink-150: #EDF1F6;
+  --ink-100: #F1F5F9;
+  --ink-50:  #F8FAFC;
+  --white:   #FFFFFF;
+  --canvas:  #F6F7FB;   /* 页面画布底色 */
+
+  /* ---------- 字体 Typography ---------- */
+  --font-sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui,
+               -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Mono", Consolas, monospace;
+
+  --fs-display: 28px;  --lh-display: 36px;
+  --fs-h1:      24px;  --lh-h1:      32px;
+  --fs-h2:      20px;  --lh-h2:      28px;
+  --fs-h3:      16px;  --lh-h3:      24px;
+  --fs-body-lg: 16px;  --lh-body-lg: 26px;
+  --fs-body:    14px;  --lh-body:    22px;
+  --fs-sm:      13px;  --lh-sm:      20px;
+  --fs-xs:      12px;  --lh-xs:      18px;
+  --fs-2xs:     11px;  --lh-2xs:     16px;
+
+  /* ---------- 圆角 Radius ---------- */
+  --r-xs: 6px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-full: 999px;
+
+  /* ---------- 阴影 Elevation ---------- */
+  --sh-xs:   0 1px 2px rgba(15,23,42,.06);
+  --sh-sm:   0 1px 3px rgba(15,23,42,.08), 0 1px 2px rgba(15,23,42,.04);
+  --sh-md:   0 4px 16px rgba(15,23,42,.08);
+  --sh-lg:   0 12px 32px rgba(15,23,42,.12);
+  --sh-xl:   0 24px 56px rgba(15,23,42,.16);
+  --sh-brand:0 4px 14px rgba(79,70,229,.28);
+  --ring:    0 0 0 3px rgba(79,70,229,.25);
+  --ring-danger: 0 0 0 3px rgba(239,68,68,.22);
+
+  /* ---------- 动效 Motion ---------- */
+  --dur-1: 120ms;  /* 微交互 hover */
+  --dur-2: 200ms;  /* 标准过渡 */
+  --dur-3: 320ms;  /* 强调 / 页面切换 */
+  --dur-4: 600ms;  /* 进度条 / 滚动定位 */
+  --ease:      cubic-bezier(.2,.8,.2,1);
+  --ease-out:  cubic-bezier(.16,1,.3,1);
+  --ease-spring: cubic-bezier(.34,1.56,.64,1);
+
+  /* ---------- 布局 Layout ---------- */
+  --sidebar-w: 248px;
+  --topbar-h: 60px;
+  --gap-1: 4px; --gap-2: 8px; --gap-3: 12px; --gap-4: 16px; --gap-5: 20px;
+  --gap-6: 24px; --gap-7: 32px; --gap-8: 40px; --gap-9: 56px;
+
+  --z-nav: 20; --z-sticky: 30; --z-overlay: 40; --z-toast: 50;
+}

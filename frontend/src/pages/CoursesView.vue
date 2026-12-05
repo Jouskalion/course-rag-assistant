@@ -11,7 +11,11 @@ import { listConversations } from '../api/qa';
 import RequestError from '../components/RequestError.vue';
 import HomeDocuments from '../components/HomeDocuments.vue';
 import UiIcon from '../components/UiIcon.vue';
-import readingTable from '../assets/reading-table.webp';
+import OverviewUpload from '../components/OverviewUpload.vue';
+import FeatureLinks from '../components/FeatureLinks.vue';
+import { listMaps } from '../api/mindMaps';
+import { useDocumentRead } from '../composables/useDocumentRead';
+import { useMaterials } from '../stores/materials';
 import { useWorkspace } from '../stores/workspace';
 
 const router = useRouter();
@@ -43,8 +47,39 @@ function askFromDesk() {
 }
 
 const catalog = ref<HTMLElement | null>(null);
+const uploader = ref<InstanceType<typeof OverviewUpload> | null>(null);
+const materials = useMaterials();
+const mapCount = useDocumentRead<number>();
+const sessionTotal = ref<number | null>(null);
+const search = ref('');
+const expanded = ref(false);
+const matches = useDocumentRead<KnowledgeBase[]>();
+const filtered = computed(() => {
+  const term = search.value.trim().toLocaleLowerCase();
+  if (term) return (matches.data.value ?? []).filter(item => (item.name+' '+item.description).toLocaleLowerCase().includes(term));
+  return expanded.value ? list.value?.items ?? [] : (list.value?.items ?? []).slice(0, 4);
+});
+watch([() => !!search.value.trim(), () => workspace.courseListRevision], ([enabled]) => {
+  matches.reset();
+  if (enabled) void findCourses();
+});
+function findCourses() {
+  return matches.load(async signal => {
+    const all: KnowledgeBase[] = [];
+    let total = 0;
+    for (let n = 1; n === 1 || all.length < total; n++) {
+      const result = await listKnowledgeBases(n, pageSize, signal);
+      total = result.total;
+      all.push(...result.items);
+      if (!result.items.length) break;
+    }
+    return all;
+  });
+}
 function focusCatalog() {
-  catalog.value?.querySelector<HTMLElement>('.course-row')?.focus();
+  expanded.value = true;
+  catalog.value?.scrollIntoView({ block: 'start' });
+  catalog.value?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
 }
 const page = ref(1);
 const list = ref<KnowledgeBaseList | null>(null);
@@ -140,7 +175,7 @@ async function loadRecent(id: string) {
   recentError.value = null;
   try {
     const result = await listConversations(id, 1, 3, controller.signal);
-    if (!controller.signal.aborted && workspace.knowledgeBaseId === id) recent.value = result.items;
+    if (!controller.signal.aborted && workspace.knowledgeBaseId === id) { recent.value = result.items; sessionTotal.value = result.total; }
   } catch (error) {
     if (!controller.signal.aborted && workspace.knowledgeBaseId === id) recentError.value = asError(error);
   } finally {
@@ -160,7 +195,12 @@ watch(() => workspace.knowledgeBaseId, id => {
   recentPending.value = false;
   recentError.value = null;
   recent.value = [];
-  if (id) void loadRecent(id);
+  sessionTotal.value = null;
+  mapCount.reset();
+  if (id) {
+    void loadRecent(id);
+    void mapCount.load(async signal => (await listMaps(id, signal)).items.length);
+  }
 }, { immediate: true });
 
 watch(() => workspace.courseListRevision, () => void loadCourses());
@@ -255,7 +295,7 @@ async function submit() {
           description.value ? { name: updatedName, description: description.value } : { name: updatedName },
         );
         if (typeof created?.id !== 'string' || !created.id) throw new Error('后端未返回新建课程编号。');
-        if (!disposed) workspace.selectCourse(created);
+        if (!disposed) { workspace.selectCourse(created); uploader.value?.resume(created); }
         notice.value = '课程已创建。';
       }
     }
@@ -283,12 +323,10 @@ async function submit() {
 </script>
 
 <template>
-  <header class="home-heading">
-    <h1>学习工作台</h1>
-    <button class="button button--primary course-hero-action" type="button"
-      :disabled="!!listError || !list || saving || !!workspace.unconfirmedCourseName" @click="openDialog({ kind: 'create' })">
-      <UiIcon name="add" />新建课程
-    </button>
+  <header class="spec-page-head">
+    <div><h1 class="page-title">课程概览</h1><p class="page-desc">上传课件后，系统自动整理知识点并建立可提问的知识索引。</p></div>
+    <div class="button-group"><button class="btn btn-outline" @click="uploader?.browse()">批量导入</button>
+      <button class="btn btn-primary course-hero-action" :disabled="!!listError || !list || saving || !!workspace.unconfirmedCourseName" @click="openDialog({ kind: 'create' })">新建课程</button></div>
   </header>
 
   <div v-if="workspace.unconfirmedCourseName" class="request-error notice">
@@ -305,106 +343,48 @@ async function submit() {
   <p v-if="saving" class="notice" role="status">正在提交课程变更…</p>
   <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 
-  <div class="study-dashboard">
-    <section class="study-desk" aria-labelledby="desk-title">
-      <div class="desk-cover">
-        <img :src="readingTable" width="1610" height="700" alt="" fetchpriority="high" />
-        <div class="desk-copy">
-          <span class="desk-kicker"><i aria-hidden="true"></i>{{ course ? '当前课程' : '课程工作区' }}</span>
-          <h2 id="desk-title">{{ course?.name || '打开你的课程' }}</h2>
-          <p v-if="course?.description" class="desk-description" :title="course.description">{{ course.description }}</p>
-          <p v-else-if="!course" class="desk-description">选择课程后，可以向讲义提问，也可以从课件生成导图。</p>
-        </div>
-      </div>
-      <div class="desk-input">
-        <template v-if="course?.ready_document_count">
-          <label for="desk-question"><UiIcon name="chat" />向课程提问<span>使用 {{ course.ready_document_count }} 份课程资料</span></label>
-          <form class="quick-question" @submit.prevent="askFromDesk">
-            <input id="desk-question" v-model="workspace.newQuestion.question" required maxlength="4000" autocomplete="off"
-              :placeholder="'关于' + course.name + '，你想了解什么？'" />
-            <button type="submit" class="ask-submit" :disabled="questionLocked || !quickQuestionValid" aria-label="发送课程问题" title="发送课程问题"><UiIcon name="send" /></button>
-          </form>
-          <p v-if="Array.from(workspace.newQuestion.question.trim()).length > 2000" class="field-error">问题最多 2000 个字符。</p>
-          <RouterLink v-if="questionLocked" to="/chat" class="text-action">去问答查看会话状态</RouterLink>
-        </template>
-        <template v-else-if="course">
-          <p>导入第一份可用资料，即可开始提问。</p>
-          <RouterLink class="button button--primary button--small" to="/documents"><UiIcon name="upload" />导入课程资料</RouterLink>
-        </template>
-        <template v-else-if="list?.total"><p>从下方课程目录选择一门课程。</p>
-          <button class="button button--small" type="button" @click="focusCatalog">选择课程</button></template>
-        <template v-else><p>为一门课程建立独立的资料和问答空间。</p>
-          <button class="button button--small" type="button" :disabled="saving || !list || !!workspace.unconfirmedCourseName" @click="openDialog({ kind: 'create' })">创建第一门课程</button></template>
-      </div>
-    </section>
-
-    <section ref="catalog" class="course-library-panel" aria-labelledby="course-list-heading" :aria-busy="listPending">
-      <header class="section-line"><h2 id="course-list-heading">课程目录</h2>
-        <span v-if="list && !listError" class="catalog-count">{{ list.total }} 门课程</span></header>
-      <p v-if="listPending" class="panel-message" role="status">正在加载课程…</p>
-      <RequestError v-else-if="listError" :error="listError">
-        <button type="button" class="button button--small" @click="loadCourses()">重试</button>
-      </RequestError>
-      <template v-else-if="list">
-        <p v-if="!list.items.length" class="home-hint">还没有课程。点击「新建课程」开始。</p>
-        <ul v-else class="catalog-list">
-          <li v-for="item in list.items" :key="item.id">
-            <button type="button" class="course-row" :aria-pressed="item.id === workspace.knowledgeBaseId" @click="selectCourse(item)">
-              <span class="catalog-book" aria-hidden="true"><i></i><i></i></span>
-              <span class="course-row-copy"><strong class="course-row-name">{{ item.name }}</strong></span>
-              <span class="catalog-quantity">{{ item.document_count }} 份资料</span>
-              <span class="row-indicator"><UiIcon :name="item.id === workspace.knowledgeBaseId ? 'check' : 'chevron'" /></span>
-            </button>
-          </li>
-        </ul>
-        <nav v-if="lastPage > 1" class="pagination" aria-label="课程列表分页">
-          <button type="button" class="button button--small" :disabled="page <= 1" @click="loadCourses(page - 1)">上一页</button>
-          <span>第 {{ page }} / {{ lastPage }} 页</span>
-          <button type="button" class="button button--small" :disabled="page >= lastPage" @click="loadCourses(page + 1)">下一页</button>
-        </nav>
-      </template>
-      <div v-if="course" class="catalog-actions">
-        <span class="catalog-current">已选<strong>{{ course.name }}</strong></span>
-        <button type="button" class="text-action" :disabled="saving || detailPending || !!detailError" @click="openDialog({ kind: 'edit', target: course })">编辑课程</button>
-        <button type="button" class="text-action danger-link" :disabled="saving || detailPending || !!detailError || course.document_count > 0"
-          :title="course.document_count > 0 ? '移除课程资料后可以删除课程' : undefined" @click="openDialog({ kind: 'delete', target: course })">删除</button>
-      </div>
-      <p v-if="detailPending" class="home-hint" role="status">正在读取课程详情…</p>
-      <RequestError v-else-if="detailError && course" :error="detailError"><button type="button" class="button button--small" @click="loadDetail(course.id)">重新读取</button></RequestError>
-    </section>
-
-    <aside class="study-side">
-    <section class="recent-panel" aria-labelledby="recent-heading">
-      <header class="section-line"><h2 id="recent-heading">最近问答</h2><RouterLink v-if="course" to="/chat">全部会话</RouterLink></header>
-      <p v-if="!course" class="home-hint">选择课程后，这里会显示最近的会话。</p>
-      <p v-else-if="recentPending" class="home-hint" role="status">正在加载会话…</p>
-      <RequestError v-else-if="recentError" :error="recentError">
-        <button type="button" class="button button--small" @click="loadRecent(course.id)">重试</button>
-      </RequestError>
-      <ul v-else-if="recent.length" class="recent-list">
-        <li v-for="item in recent" :key="item.id">
-          <RouterLink to="/chat" class="recent-title" @click="workspace.selectConversation(item)">
-            <strong>{{ item.title }}</strong>
-            <span><time :datetime="item.updated_at">{{ localDate.format(new Date(item.updated_at)) }}</time></span>
-          </RouterLink>
-        </li>
-      </ul>
-      <p v-else class="home-hint">这门课还没有会话。发送第一个问题后，可以在这里继续。</p>
-    </section>
-
-      <HomeDocuments v-if="course" :key="course.id" :course-id="course.id" />
-      <RouterLink v-if="course" to="/study/assignment" class="map-shortcut">
-        <span class="tool-icon mapping"><UiIcon name="book" /></span><span><strong>作业与复习</strong><small>按题找课件，按大纲查漏补缺</small></span>
-        <UiIcon name="chevron" />
-      </RouterLink>
-      <RouterLink v-if="course" to="/documents/maps" class="map-shortcut">
-        <span class="tool-icon mapping"><UiIcon name="map" /></span><span><strong>课件思维导图</strong><small>梳理知识点，回看对应幻灯片</small></span>
-        <UiIcon name="chevron" />
-      </RouterLink>
-    </aside>
+  <div class="metric-grid">
+    <div class="card card-hover metric"><div>课程总数<span class="tag tag-brand">课程库</span></div><b>{{ list?.total ?? '—' }}</b><small>当前工作区的全部课程</small></div>
+    <div class="card card-hover metric"><div>课程会话<span class="tag tag-accent">AI 问答</span></div><b>{{ sessionTotal ?? '—' }}</b><small>{{ course?.name ?? '选课后查看会话数' }}</small></div>
+    <div class="card card-hover metric"><div>知识点片段<span class="tag tag-success">已索引</span></div><b>{{ course?.ready_chunk_count ?? '—' }}</b><small>{{ course ? '来自 ' + materials.published.length + ' 份已解析资料' : '选课后查看课件索引' }}</small></div>
+    <div class="card card-hover metric"><div>思维导图<span class="tag tag-violet">已保存</span></div><b>{{ mapCount.data.value ?? '—' }}</b><small>{{ course ? '当前课程的导图版本' : '选课后查看导图版本' }}</small></div>
   </div>
+  <div class="overview-middle"><OverviewUpload ref="uploader" :courses="list?.items ?? []" @create="openDialog({ kind: 'create' })" @catalog="focusCatalog" /><FeatureLinks /></div>
+  <section ref="catalog" class="card course-table" aria-labelledby="course-list-heading">
+    <header class="catalog-head"><h2 id="course-list-heading" class="section-title">最近课程</h2>
+      <div class="button-group"><label class="searchbox"><UiIcon name="search"/><input v-model="search" type="search" placeholder="搜索课程" aria-label="搜索课程" /></label>
+      <button class="btn btn-outline btn-sm" @click="expanded = !expanded; if (!expanded) { search = ''; loadCourses(1); }">{{ expanded ? '收起' : '查看全部' }}</button></div></header>
+    <p v-if="listPending || (search && matches.pending.value)" class="panel-message" role="status">正在加载课程…</p>
+    <RequestError v-else-if="listError || matches.error.value" :error="(listError ?? matches.error.value)!"><button class="btn btn-outline btn-sm" @click="search ? findCourses() : loadCourses()">重试</button></RequestError>
+    <template v-else>
+      <div class="table-scroll"><table class="table"><thead><tr><th>课程名称</th><th>课件</th><th>知识点片段</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead>
+        <tbody><tr v-for="item in filtered" :key="item.id" :class="{ 'selected-course': item.id === course?.id }">
+          <td><button type="button" class="course-row table-name" :aria-pressed="item.id === course?.id" @click="selectCourse(item)"><strong class="course-row-name">{{ item.name }}</strong><small v-if="item.description">{{ item.description }}</small></button></td>
+          <td>{{ item.document_count }} 份</td><td>{{ item.ready_chunk_count }} 个</td>
+          <td><span class="tag" :class="item.ready_document_count ? 'tag-success' : 'tag-outline'"><i class="dotc"></i>{{ item.ready_document_count ? '可提问' : '待导入' }}</span></td>
+          <td><time :datetime="item.updated_at">{{ localDate.format(new Date(item.updated_at)) }}</time></td>
+          <td><div class="button-group"><button class="btn btn-soft btn-sm" @click="selectCourse(item); router.push(item.ready_document_count ? '/chat' : '/documents')">{{ item.ready_document_count ? '提问' : '导入' }}</button>
+            <button class="icon-btn" :aria-label="'编辑课程 ' + item.name" title="编辑课程" @click="openDialog({kind:'edit',target:item})"><UiIcon name="edit"/></button></div></td>
+        </tr></tbody></table></div>
+      <p v-if="!filtered.length" class="panel-message">{{ search ? '没有匹配的课程。' : '还没有课程。点击「新建课程」开始。' }}</p>
+      <nav v-if="expanded && !search && lastPage > 1" class="pagination" aria-label="课程列表分页"><button class="btn btn-outline btn-sm" :disabled="page <= 1" @click="loadCourses(page-1)">上一页</button><span>{{ page }} / {{ lastPage }}</span><button class="btn btn-outline btn-sm" :disabled="page >= lastPage" @click="loadCourses(page+1)">下一页</button></nav>
+    </template>
+    <div v-if="course" class="catalog-actions"><span>当前课程 <strong>{{ course.name }}</strong></span>
+      <RouterLink to="/documents" class="text-action">课程资料</RouterLink><button class="text-action" :disabled="saving || detailPending || !!detailError" @click="openDialog({kind:'edit',target:course})">编辑课程</button>
+      <button class="text-action danger-link" :disabled="saving || detailPending || !!detailError || course.document_count > 0" @click="openDialog({kind:'delete',target:course})">删除</button></div>
+    <RequestError v-if="detailError && course" :error="detailError"><button class="btn btn-outline" @click="loadDetail(course.id)">重新读取</button></RequestError>
+  </section>
+  <section v-if="course" class="overview-continuation card">
+    <header class="catalog-head"><h2 class="section-title">继续学习</h2><div class="button-group"><RouterLink to="/study/assignment" class="btn btn-soft btn-sm">学习工作台</RouterLink><RouterLink to="/retrieval" class="btn btn-outline btn-sm">检索调试</RouterLink></div></header>
+    <div class="continue-grid"><div><h3>最近问答</h3><RequestError v-if="recentError" :error="recentError"><button class="text-action" @click="loadRecent(course.id)">重试</button></RequestError>
+      <p v-else-if="recentPending">正在加载会话…</p>
+      <ul v-else-if="recent.length" class="recent-list"><li v-for="item in recent" :key="item.id"><RouterLink to="/chat" class="recent-title" @click="workspace.selectConversation(item)">{{ item.title }}</RouterLink></li></ul>
+      <p v-else>这门课还没有会话。</p>
+      <form v-if="course.ready_document_count" class="quick-question" @submit.prevent="askFromDesk"><input id="desk-question" v-model="workspace.newQuestion.question" placeholder="向当前课程提问" aria-label="向课程提问" /><button class="btn btn-primary btn-sm" aria-label="发送课程问题" :disabled="questionLocked || !quickQuestionValid">发送</button></form>
+    </div><HomeDocuments :key="course.id" :course-id="course.id" /></div>
+  </section>
 
-  <dialog ref="dialog" class="course-dialog" aria-labelledby="dialog-title" @cancel="preventCloseWhileSaving">
+  <dialog ref="dialog" class="course-dialog" aria-labelledby="dialog-title" @cancel="preventCloseWhileSaving" @close="uploader?.clearFiles()">
     <form v-if="action" @submit.prevent="submit" novalidate>
       <h2 id="dialog-title">{{ dialogTitle }}</h2>
       <template v-if="action.kind === 'delete'">

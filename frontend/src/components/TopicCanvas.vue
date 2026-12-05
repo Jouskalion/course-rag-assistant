@@ -3,15 +3,17 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId,
 import MindElixir, { type NodeObj, type Theme, type Topic } from 'mind-elixir';
 import 'mind-elixir/style.css';
 import type { Document, MapSource, MapTopic } from '../api/generated';
-import type { BranchSupplement, ReviewTopic } from '../mindmap/topics';
+import { snapshot, type BranchSupplement, type ReviewTopic } from '../mindmap/topics';
 import { indexTopics, type RecallMask } from '../mindmap/study';
 import MapRecallPanel from './MapRecallPanel.vue';
 import TopicStudyPanel from './TopicStudyPanel.vue';
 import UiIcon from './UiIcon.vue';
+import MapOutline from './MapOutline.vue';
+import { exportCanvas, exportOutline } from '../mindmap/export';
 
 const props = defineProps<{ root: ReviewTopic; title: string; courseId: string; documents: Document[];
   version?: string; savedFocus: number[] | null; saving: boolean; review: boolean; excluded: ReadonlySet<number>; blocked: ReadonlySet<number> }>();
-const emit = defineEmits<{ source: [value: MapSource]; toggle: [id: number]; supplement: [branch: BranchSupplement, focus: number[]] }>();
+const emit = defineEmits<{ edit: [path:number[], add:boolean, label:string]; source: [value: MapSource]; toggle: [id: number]; supplement: [branch: BranchSupplement, focus: number[]] }>();
 const host = ref<HTMLDivElement | null>(null);
 const frame = ref<HTMLElement | null>(null);
 function startingTopic(root: ReviewTopic) {
@@ -47,15 +49,39 @@ const full = ref(false);
 const status = ref('');
 const minimum = .2;
 const maximum = 2.8;
-const palette = ['#5476a2','#568578','#b78c4d','#7288a7','#917590','#648595'];
+const palette = ['var(--ink-200)'];
+const color = ref('var(--brand-600)');
+const editDialog = ref<HTMLDialogElement | null>(null), editName = ref(''), adding = ref(false);
+const sideTab = ref<'outline'|'detail'>('outline');
+const exportPanel = ref<HTMLElement | null>(null);
+async function showExport() {
+  sideTab.value = 'outline';
+  await nextTick();
+  exportPanel.value?.querySelector<HTMLButtonElement>('button')?.focus();
+}
+function startEdit(add: boolean) {
+  adding.value = add; editName.value = add ? '' : active.value.title; editDialog.value?.showModal();
+}
+function commitEdit() {
+  if (!editName.value.trim()) return;
+  const path: number[] = [], current = [...entry.value.parents,active.value];
+  for (let i=1;i<current.length;i++) path.push(current[i-1].children.findIndex(n => n.key === current[i].key));
+  emit('edit',path,adding.value,editName.value.trim()); editDialog.value?.close();
+}
+async function output(format: 'PNG'|'PDF'|'Markdown') {
+  try {
+    if (format === 'Markdown') { const tree=snapshot(props.root,props.excluded); tree.title=props.title; exportOutline(tree); }
+    else if (host.value) await exportCanvas(host.value,props.root,props.title,format==='PDF');
+  } catch (cause) { status.value=cause instanceof Error ? cause.message : '导出失败，请重试。'; }
+}
 const theme: Theme = {
-  name: 'Reading desk', type: 'light', palette,
+  name:'StudyMate', type:'light', palette,
   cssVar: {
-    '--root-bgcolor': '#273e59', '--root-color': '#fffaf2', '--root-border-color': '#273e59', '--root-radius': '5px',
-    '--main-color': '#263d54', '--main-bgcolor': '#f0f4f3', '--main-border': '1px solid #b6c6c4',
-    '--main-radius': '4px', '--color': '#283742', '--bgcolor': '#f8faf8', '--selected': '#8c692e',
-    '--node-gap-x': '18px', '--node-gap-y': '4px', '--main-gap-x': '28px', '--main-gap-y': '12px',
-    '--topic-padding': '4px 7px', '--map-padding': '22px 30px',
+    '--root-bgcolor':'var(--map-root, var(--brand-600))', '--root-color':'#fff', '--root-border-color':'transparent', '--root-radius':'10px',
+    '--main-color':'var(--brand-800)', '--main-bgcolor':'var(--brand-50)', '--main-border':'1px solid var(--brand-200)',
+    '--main-radius':'10px', '--color':'var(--ink-800)', '--bgcolor':'var(--white)', '--selected':'var(--brand-400)',
+    '--node-gap-x':'26px', '--node-gap-y':'10px', '--main-gap-x':'36px', '--main-gap-y':'18px',
+    '--topic-padding':'7px 12px', '--map-padding':'22px 30px',
   },
 };
 let engine: MindElixir | undefined;
@@ -63,23 +89,23 @@ let ready = false;
 
 function diagram(root: ReviewTopic) {
   let openBranches = 0;
-  function bind(item: ReviewTopic, depth: number, order: number): NodeObj {
+  function bind(item: ReviewTopic, depth: number): NodeObj {
     const id = String(item.key);
     const node: NodeObj = { id, topic: depth ? item.title : (props.title.trim() || root.title) };
     if (depth === 1) {
-      node.direction = order % 2 === 0 ? MindElixir.RIGHT : MindElixir.LEFT;
-      node.branchColor = palette[order % palette.length];
+      node.direction = MindElixir.RIGHT;
+      node.branchColor = palette[0];
     }
     if (item.children.length) {
       node.expanded = displayLevel.value === 'auto'
         ? depth === 0 || (depth === 1 && root.children.length <= 8 && item.children.length <= 3 && openBranches < 2)
         : depth < Number(displayLevel.value);
       if (depth === 1 && node.expanded) openBranches++;
-      node.children = item.children.map((child, index) => bind(child, depth + 1, index));
+      node.children = item.children.map(child => bind(child, depth + 1));
     }
     return node;
   }
-  return { nodeData: bind(root, 0, 0) };
+  return { nodeData: bind(root, 0) };
 }
 
 // The engine owns these DOM nodes. Add accessible names and expose selection to the source inspector.
@@ -114,7 +140,7 @@ function syncControls() {
 
 function choose(topic: Topic) {
   const item = entries.value.get(Number(topic.nodeObj.id));
-  if (item && !quiz.value) active.value = item.node;
+  if (item && !quiz.value) { active.value = item.node; sideTab.value='detail'; }
 }
 function element(item: ReviewTopic) {
   return host.value?.querySelector<Topic>('[data-nodeid="me' + item.key + '"]');
@@ -140,6 +166,7 @@ function jump(item: ReviewTopic) {
   query.value = '';
   searchOpen.value = false;
   locate(item);
+  sideTab.value='detail';
   element(item)?.focus({preventScroll: true});
 }
 function levels() {
@@ -218,7 +245,7 @@ async function toggleFullscreen() {
 
 onMounted(async () => {
   if (!host.value) return;
-  const map = new MindElixir({ el: host.value, direction: MindElixir.SIDE, editable: false, contextMenu: false,
+  const map = new MindElixir({ el: host.value, direction: MindElixir.RIGHT, editable: false, contextMenu: false,
     toolBar: false, keypress: false, allowUndo: false, theme, scaleMin: minimum, scaleMax: maximum });
   engine = map;
   map.bus.addListener('scale', value => { scale.value = value; });
@@ -265,10 +292,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="frame" class="atlas" :class="{ 'is-recalling': quiz }" aria-label="思维导图画布"
+  <section ref="frame" class="atlas" :class="{ 'is-recalling': quiz }" :style="{ '--map-root': color }" aria-label="思维导图画布"
     @keydown.ctrl.f="!quiz && ($event.preventDefault(), searchBox?.focus())">
     <header class="atlas-tools">
-      <div class="atlas-overview"><UiIcon name="map" /><strong>知识结构</strong><span>{{ count }} 个可见主题</span></div>
+      <div v-if="!quiz" class="map-edit-tools"><button class="btn btn-soft btn-sm" @click="levels">自动布局</button><button class="btn btn-outline btn-sm" :disabled="saving || review || entry.parents.length>=32 || entries.size>=2500" @click="startEdit(true)">添加子节点</button><button class="btn btn-outline btn-sm" :disabled="saving || review" @click="startEdit(false)">重命名</button><button class="btn btn-outline btn-sm" @click="showExport"><UiIcon name="download" />导出</button></div>
       <div v-if="!quiz" class="atlas-study-tools">
         <div class="atlas-search" @focusin="searchOpen = true" @focusout="($event.currentTarget as HTMLElement).contains($event.relatedTarget as Node) || (searchOpen = false)">
           <UiIcon name="search" /><input ref="searchBox" v-model="query" type="search" aria-label="查找知识点" placeholder="查找知识点"
@@ -287,24 +314,34 @@ onBeforeUnmount(() => {
       <button v-if="!quiz" ref="quizButton" type="button" class="button button--small atlas-quiz" :disabled="!quizScope" @click="startRecall">
         <UiIcon name="book" />开始自测</button>
       <span v-else class="atlas-recall-mode"><UiIcon name="book" />回忆模式</span>
-      <div class="atlas-zoom" role="group" aria-label="画布工具">
-        <button type="button" aria-label="缩小导图" :disabled="scale <= minimum" @click="zoom(-.2)">−</button>
-        <span aria-label="当前缩放比例">{{ Math.round(scale * 100) }}%</span>
-        <button type="button" aria-label="放大导图" :disabled="scale >= maximum" @click="zoom(.2)">＋</button>
-        <button class="atlas-fit" type="button" @click="fit">适应画布</button>
-        <button v-if="frame?.requestFullscreen" class="atlas-full" type="button" @click="toggleFullscreen">{{ full ? '退出全屏' : '全屏' }}</button>
-      </div>
     </header>
     <p v-if="status" class="notice" role="status">{{ status }}</p>
     <div class="atlas-desk">
-      <div ref="host" class="atlas-viewport" role="region" tabindex="0" aria-label="知识节点，可拖动空白处或使用方向键平移"
-        @click="inspect" @keydown="useKeyboard"></div>
+      <div class="atlas-canvas">
+        <div ref="host" class="atlas-viewport" role="region" tabindex="0" aria-label="知识节点，可拖动空白处或使用方向键平移"
+          @click="inspect" @keydown="useKeyboard"></div>
+        <div class="atlas-zoom" role="group" aria-label="画布工具">
+          <button type="button" aria-label="放大导图" title="放大" :disabled="scale >= maximum" @click="zoom(.2)">＋</button>
+          <button type="button" aria-label="缩小导图" title="缩小" :disabled="scale <= minimum" @click="zoom(-.2)">−</button>
+          <span aria-label="当前缩放比例">{{ Math.round(scale * 100) }}%</span>
+          <button type="button" class="atlas-fit" title="适应画布" aria-label="适应画布" @click="fit"><UiIcon name="dashboard" /></button>
+          <button v-if="frame?.requestFullscreen" type="button" class="atlas-full" :title="full ? '退出全屏' : '全屏'" :aria-label="full ? '退出全屏' : '全屏'" @click="toggleFullscreen">⛶</button>
+        </div>
+      </div>
       <MapRecallPanel v-if="quiz" :scope="quiz" :excluded="excluded" :storage-key="storageKey"
         @mask="showMask" @exit="endRecall" @source="emit('source', $event)" />
-      <TopicStudyPanel v-else :entry="entry" :heading="active.key === root.key ? (title.trim() || root.title) : active.title"
+      <div v-else class="map-sidebar"><header class="map-sidebar-head"><h2>思维导图</h2><p>{{ count }} 个可见主题 · {{ root.children.length }} 个一级主题</p></header>
+        <div class="map-side-tabs"><button class="btn btn-sm" :class="sideTab==='outline'?'btn-soft':'btn-ghost'" @click="sideTab='outline'">大纲与折叠</button><button class="btn btn-sm" :class="sideTab==='detail'?'btn-soft':'btn-ghost'" @click="sideTab='detail'">知识点详情</button></div>
+        <template v-if="sideTab==='outline'"><ul class="map-outline"><MapOutline :node="root" :active="active.key" @locate="locate($event)" /></ul>
+          <section class="outline-settings"><h3>主题配色</h3><div class="map-colors"><button v-for="tone in ['brand','accent','teal','rose','warn']" :key="tone" :style="{background:'var(--'+tone+'-500)'}" :aria-label="'选择'+({ brand:'靛蓝',accent:'蓝色',teal:'青色',rose:'玫红',warn:'琥珀' }[tone])+'主题色'" @click="color='var(--'+tone+'-500)'"></button></div>
+          <h3>导出</h3><div ref="exportPanel" class="button-group"><button v-for="format in (['PNG','PDF','Markdown'] as const)" :key="format" class="btn btn-outline btn-sm" @click="output(format)">{{ format }}</button></div></section></template>
+      <TopicStudyPanel v-show="sideTab==='detail'" :entry="entry" :heading="active.key === root.key ? (title.trim() || root.title) : active.title"
         :map-key="mapKey" :course-id="courseId" :documents="documents" :omitted="excluded"
         :review="review" :blocked="blocked.has(active.key)" :saving="saving" @source="emit('source', $event)"
         @toggle="emit('toggle', $event)" @add="supplement" />
+      </div>
     </div>
+    <dialog ref="editDialog" class="course-dialog"><form @submit.prevent="commitEdit"><h2>{{ adding ? '添加子节点' : '重命名主题' }}</h2><label>主题名称<input v-model="editName" class="input" required maxlength="500" autofocus /></label>
+      <div class="dialog-actions"><button type="button" class="btn btn-outline" @click="editDialog?.close()">取消</button><button class="btn btn-primary" :disabled="!editName.trim()">应用</button></div></form></dialog>
   </section>
 </template>
