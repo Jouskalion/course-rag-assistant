@@ -12,8 +12,8 @@ const workspace = useWorkspace();
   <section class="panel">
     <div class="empty-state">
       <h2>{{ workspace.course ? '功能尚未开放' : '未选择课程' }}</h2>
-      <p>{{ workspace.course ? status : '请先在课程管理中选择一门课程。' }}</p>
-      <RouterLink v-if="!workspace.course" to="/" class="button">前往课程管理</RouterLink>
+      <p>{{ workspace.course ? status : '请先在课程页选择一门课程。' }}</p>
+      <RouterLink v-if="!workspace.course" to="/" class="button">前往课程</RouterLink>
     </div>
   </section>
 </template>
