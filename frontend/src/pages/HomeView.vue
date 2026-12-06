@@ -65,6 +65,7 @@ onUnmounted(() => {
         <span v-for="(char, index) in welcomeChars" :key="index" class="hero-char"
           :style="{ '--char-i': index }" aria-hidden="true">{{ char }}</span>
       </h1>
+      <p class="tech-hero-sub">欢迎使用课程资料智能问答系统。</p>
     </div>
 
     <ul class="tech-cards" aria-label="快捷入口">

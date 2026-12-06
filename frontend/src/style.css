@@ -679,6 +679,9 @@ html:has(.app-shell--tech) {
   flex: none;
   transform: translateY(var(--lift, 0rem));
 }
+/* 图标按钮展开时（点按菱形获得焦点）把整个节点抬到相邻节点之上：
+   相邻菱形（兄弟堆叠上下文按 DOM 顺序后画的盖前面）不能再盖住右侧伸出的三个圆形图标。 */
+.level-node:focus-within { z-index: 5; }
 /* 当前选中课程的菱形：黄色描边发光 + 菱形下方一枚持续上下浮动的宽箭头。 */
 .level-node--selected::before {
   content: "";
